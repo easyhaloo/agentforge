@@ -1,14 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Code2, Copy, Ellipsis, FileText, Folder, GitBranch, GitCommit, Link2, Tag, UserRound } from "lucide-react";
+import { Ellipsis, GitCommit, KeyRound, Link2, UserRound } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { repositoryPreviewAPI, type OrganizationSummary, type RepositoryBlameLine, type RepositoryCommit, type RepositoryPreviewBlob, type RepositoryPreviewRefs, type RepositoryPreviewTree } from "../../shared/api/identity";
 import { notificationsAPI } from "../../shared/api/notifications";
 import { translateError } from "../../shared/api/errors";
 import { useDateFormatting } from "../../shared/i18n/format";
 import { issueDetailPath, organizationHandle, orgPath, repositorySettingsPath, webIDEPath } from "../../shared/routing";
-import { Button, Popover, SearchInput, Select } from "../../shared/ui";
-import { RepositoryCloneDialog } from "./RepositoryCloneDialog";
+import { ActionList, ActionListItem, ActionMenu, Button, CopyField, LatestCommitBar, Octicon, Popover, SearchInput, SegmentedControl, Select, Tabs } from "../../shared/ui";
+import { RepositoryCloneDialog, repositoryCloneURL } from "./RepositoryCloneDialog";
 import { RepositoryDiffViewer } from "./RepositoryDiffViewer";
 import { RepositoryFileTree } from "./RepositoryFileTree";
 import { RepositoryReadme } from "./RepositoryReadme";
@@ -108,15 +108,36 @@ export function RepositoryBrowserPage({ organization, repository, onNotify }: Pr
   const currentRef = refs?.items.find(ref => refValue(ref) === selectedRef)
     ?? refs?.items.find(ref => ref.name === (selectedRef || refs.default_branch));
   const refPicker = refs && refs.items.length > 0 && <RepositoryRefPicker refs={refs} selected={currentRef}
+    allBranchesHref={repositorySettingsPath(handle, repository, "branches")}
+    allTagsHref={repositorySettingsPath(handle, repository, "tags")}
     onSelect={ref => setSearch(makeQuery({ ref: refValue(ref), commit: "", path: isFilePreview ? file : "", view: isHistory ? "commits" : "" }).slice(1))}/>;
   const refDetails = snapshot && <span className="repo-meta" title={snapshot}>{t("repositories:preview.pinnedCommit", { commit: snapshot.slice(0, 12) })}</span>;
   const referencePicker = <div className="repo-reference">{refPicker}{refDetails}</div>;
   const watchLabel = watching === undefined && watchError ? t("browser.retryWatch") : watching ? t("browser.unwatch") : t("browser.watch");
+  const workspaceHref = `${orgPath(handle, "webide")}/${repository.split("/").map(encodeURIComponent).join("/")}`;
+  const editFileHref = (action: "create" | "upload", baseRef: string) => {
+    const params = new URLSearchParams({ add: action });
+    if (baseRef) params.set("ref", baseRef);
+    if (directory) params.set("dir", directory);
+    return `${workspaceHref}?${params}`;
+  };
+  const webIDEHref = webIDEPath(handle, { repository, commit: change || snapshot || currentRef?.sha, path: file });
+  const canClone = refs?.git_credentials_available === true;
+  const codeMenu = <RepositoryCodeMenu cloneURL={canClone ? repositoryCloneURL(organization.id, repository) : undefined} webIDEHref={webIDEHref}
+    onManageCredentials={() => setCloneOpen(true)}/>;
+  // Use the preview's peeled commit for tags on registered repositories. Their workspace resolver accepts commits and branches.
+  const remoteTag = refs?.hosting_kind === "registered" && !snapshot && selectedRef.startsWith("refs/tags/");
+  const addFileMenu = (commit: string) => organization.role !== "viewer" && (!remoteTag || Boolean(commit)) && <div className="repo-add-file">
+    <ActionMenu ariaLabel={t("browser.addFile")} trigger={<>{t("browser.addFile")}<Octicon name="chevron-down"/></>}
+      items={[
+        { id: "create", label: t("browser.createFile"), icon: <Octicon name="plus"/>, to: editFileHref("create", remoteTag ? commit : refName) },
+        { id: "upload", label: t("browser.uploadFiles"), icon: <Octicon name="upload"/>, to: editFileHref("upload", remoteTag ? commit : refName) },
+      ]}/>
+  </div>;
   return <section className={`repo-layout repo-browser${isFilePreview ? " repo-file-preview" : ""}`} aria-label={t("repositories:preview.ariaLabel")}>
     {!isFilePreview && <div className="repo-code-actions">
       <Button variant="secondary" loading={watchPending} disabled={watchPending} onClick={() => void toggleWatch()}>{watchLabel}</Button>
-      <Button onClick={() => setCloneOpen(true)}>{t("clone.title")}</Button>
-      <Link className="af-button af-button--secondary af-button--middle" to={webIDEPath(handle, { repository, commit: change || snapshot || currentRef?.sha, path: file })}>{t("repositories:page.openWebide")}</Link>
+      {isHistory && codeMenu}
     </div>}
     <RepositoryCloneDialog open={cloneOpen} onClose={() => setCloneOpen(false)} organization={organization} repository={repository} />
     {watchError && <p className="org-error" role="alert">{watchError}</p>}
@@ -131,18 +152,61 @@ export function RepositoryBrowserPage({ organization, repository, onNotify }: Pr
         {file && <RepositoryFileTree key={refName} organizationID={organization.id} repository={repository} refName={refName}
           selectedFile={file} fileHref={path => makeQuery({ path })} referencePicker={refPicker}
           referenceDetails={snapshot ? <div className="repo-reference">{refDetails}</div> : undefined}
-          workspaceHref={`${orgPath(handle, "webide")}/${repository.split("/").map(encodeURIComponent).join("/")}`}/>}
+          workspaceHref={workspaceHref}/>}
         <CodeBrowser key={`${refName}:${directory}:${file}`} {...browse} refs={refs} referencePicker={file ? null : referencePicker}
-          file={file} directory={directory} handle={handle} onCopy={copyPermalink} fileActions={file && <Popover
+          file={file} directory={directory} handle={handle} onCopy={copyPermalink} toolbarActions={commit => <>{addFileMenu(commit)}{codeMenu}</>} fileActions={file && <Popover
             trigger={<><Ellipsis size={16} aria-hidden="true"/><span className="repo-file-extra-label">{t("common:components.additionalOptions")}</span></>}
             triggerClassName="af-button repo-file-icon-button">
             {dismiss => <div className="repo-file-extra-actions">
               <Button variant="ghost" disabled={watchPending} loading={watchPending} onClick={() => { dismiss(); void toggleWatch(); }}>{watchLabel}</Button>
-              <Button variant="ghost" onClick={() => { dismiss(); setCloneOpen(true); }}>{t("clone.title")}</Button>
+              {canClone && <Button variant="ghost" onClick={() => { dismiss(); setCloneOpen(true); }}>{t("clone.title")}</Button>}
             </div>}
           </Popover>}/>
       </div>}
   </section>;
+}
+
+function RepositoryCodeMenu({ cloneURL, webIDEHref, onManageCredentials }: {
+  cloneURL?: string; webIDEHref: string; onManageCredentials: () => void;
+}) {
+  const { t } = useTranslation("repositories");
+  return <div className="repo-code-menu">
+    <Popover ariaLabel={t("clone.title")} triggerClassName="af-button af-button--primary af-button--middle"
+      trigger={<><Octicon name="code"/>{t("browser.code")}<Octicon name="chevron-down"/></>}>
+      {dismiss => <RepositoryCodePanel cloneURL={cloneURL} webIDEHref={webIDEHref}
+        onManageCredentials={() => { dismiss(); onManageCredentials(); }} dismiss={dismiss}/>}
+    </Popover>
+  </div>;
+}
+
+function RepositoryCodePanel({ cloneURL, webIDEHref, onManageCredentials, dismiss }: {
+  cloneURL?: string; webIDEHref: string; onManageCredentials: () => void; dismiss: () => void;
+}) {
+  const { t } = useTranslation("repositories");
+  const localId = useId();
+  const protocolId = useId();
+  const [protocol, setProtocol] = useState("https");
+  return <>
+    <Tabs id={localId} className="repo-code-tabs" ariaLabel={t("clone.options")} value="local" onChange={() => {}}
+      items={[{ key: "local", label: t("clone.local") }]}/>
+    <div className="repo-code-panel" id={`${localId}-panel`} role="tabpanel" aria-labelledby={`${localId}-tab-local`}>
+      <h3 className="repo-clone-heading"><Octicon name="terminal"/>{t("clone.title")}</h3>
+      <SegmentedControl id={protocolId} ariaLabel={t("clone.protocol")} value={protocol} onChange={setProtocol}
+        items={[{ key: "https", label: "HTTPS" }, { key: "ssh", label: "SSH" }, { key: "cli", label: "CLI" }]}/>
+      <div id={`${protocolId}-panel`} role="tabpanel" aria-labelledby={`${protocolId}-tab-${protocol}`} tabIndex={protocol === "ssh" || !cloneURL ? 0 : undefined}>
+        {!cloneURL || protocol === "ssh" ? <p className="repo-meta">{t(cloneURL ? "clone.sshUnavailable" : "clone.transportUnavailable")}</p> : <CopyField
+          value={protocol === "cli" ? `git clone "${cloneURL}"` : cloneURL}
+          ariaLabel={t(protocol === "cli" ? "clone.command" : "clone.url")}
+          copyAriaLabel={t(protocol === "cli" ? "clone.copyCommand" : "clone.copyUrl")} copiedLabel={t("clone.copied")}/>}
+      </div>
+    </div>
+    <ActionList className="repo-code-menu__actions">
+      <Link className="af-action-list__item" to={webIDEHref} onClick={dismiss}>
+        <span className="af-action-list__lead"><Octicon name="code"/>{t("file.openInWebIDE")}</span>
+      </Link>
+      {cloneURL && <ActionListItem leadingIcon={<KeyRound size={16}/>} onClick={onManageCredentials}>{t("clone.manageCredentials")}</ActionListItem>}
+    </ActionList>
+  </>;
 }
 
 // ponytail: The history API caps results at 100. Add cursor paging on the server for older commits.
@@ -202,10 +266,10 @@ function CommitHistory({ organizationID, repository, refName, makeQuery, referen
             {commit.sha !== history.commit_sha && <Link className="repo-quiet-action" to={makeQuery({ change: history.commit_sha, base: commit.sha, author, day })}>{t("repositories:history.compareToCurrent")}</Link>}
             <div className="repo-sha-group">
               <Link className="repo-sha" to={makeQuery({ change: commit.sha, author, day })} title={commit.sha}>{commit.sha.slice(0, 7)}</Link>
-              <Button size="small" variant="ghost" className="repo-diff-icon" aria-label={t("repositories:browser.copySHA", { sha: commit.sha.slice(0, 7) })} title={t("repositories:browser.copySHA", { sha: commit.sha.slice(0, 7) })} onClick={() => onCopySHA(commit.sha)}><Copy size={14} aria-hidden="true"/></Button>
+              <Button size="small" variant="ghost" className="repo-diff-icon" aria-label={t("repositories:browser.copySHA", { sha: commit.sha.slice(0, 7) })} title={t("repositories:browser.copySHA", { sha: commit.sha.slice(0, 7) })} onClick={() => onCopySHA(commit.sha)}><Octicon name="copy"/></Button>
             </div>
             <Link className="af-button af-button--secondary af-button--small repo-commit-icon-action" to={makeQuery({ commit: commit.sha })}
-              aria-label={t("repositories:browser.browseAtCommit")} title={t("repositories:browser.browseAtCommit")}><Code2 size={15} aria-hidden="true"/></Link>
+              aria-label={t("repositories:browser.browseAtCommit")} title={t("repositories:browser.browseAtCommit")}><Octicon name="code"/></Link>
           </div>
         </li>)}</ol>
       </div>)}</div>}
@@ -275,7 +339,7 @@ function CommitDetails({ organizationID, repository, makeQuery, handle, change, 
             {t("repositories:browser.parentCommit")}: <code title={sha}>{sha.slice(0, 7)}</code>
           </Link>)}
         <span className="repo-commit-identity">{t("repositories:browser.commitSHA")} <code title={commit.sha}>{commit.sha.slice(0, 7)}</code>
-          <Button size="small" variant="ghost" className="repo-diff-icon" aria-label={t("repositories:browser.copySHA", { sha: commit.sha.slice(0, 7) })} title={t("repositories:browser.copySHA", { sha: commit.sha.slice(0, 7) })} onClick={() => onCopySHA(commit.sha)}><Copy size={15}/></Button>
+          <Button size="small" variant="ghost" className="repo-diff-icon" aria-label={t("repositories:browser.copySHA", { sha: commit.sha.slice(0, 7) })} title={t("repositories:browser.copySHA", { sha: commit.sha.slice(0, 7) })} onClick={() => onCopySHA(commit.sha)}><Octicon name="copy"/></Button>
         </span>
       </div>
     </div>}
@@ -284,12 +348,11 @@ function CommitDetails({ organizationID, repository, makeQuery, handle, change, 
   </section>;
 }
 
-function CodeBrowser({ organizationID, repository, refName, makeQuery, directory, file, handle, onCopy, refs, referencePicker, fileActions }: BrowseProps & {
+function CodeBrowser({ organizationID, repository, refName, makeQuery, directory, file, handle, onCopy, refs, referencePicker, toolbarActions, fileActions }: BrowseProps & {
   refs?: RepositoryPreviewRefs; referencePicker: React.ReactNode; directory: string; file: string; handle: string; onCopy: (sha: string) => void;
-  fileActions: React.ReactNode;
+  toolbarActions: (commit: string) => React.ReactNode; fileActions: React.ReactNode;
 }) {
   const { t } = useTranslation("repositories");
-  const { formatDateTime, formatRelativeTime } = useDateFormatting();
   const navigate = useNavigate();
   const [tree, setTree] = useState<RepositoryPreviewTree>();
   const [latestCommit, setLatestCommit] = useState<RepositoryCommit>();
@@ -363,14 +426,14 @@ function CodeBrowser({ organizationID, repository, refName, makeQuery, directory
           <div className="repo-toolbar">
             {referencePicker}
             {isRoot && refs && <span className="repo-ref-summary">
-              <Link to={repositorySettingsPath(handle, repository, "branches")}><GitBranch size={15} aria-hidden="true"/>{t("repositories:browser.branches", { count: refs.items.filter(ref => ref.kind === "branch").length })}</Link>
-              <Link to={repositorySettingsPath(handle, repository, "tags")}><Tag size={15} aria-hidden="true"/>{t("repositories:browser.tags", { count: refs.items.filter(ref => ref.kind === "tag").length })}</Link>
+              <Link to={repositorySettingsPath(handle, repository, "branches")}><Octicon name="git-branch"/>{t("repositories:browser.branches", { count: refs.items.filter(ref => ref.kind === "branch").length })}</Link>
+              <Link to={repositorySettingsPath(handle, repository, "tags")}><Octicon name="tag"/>{t("repositories:browser.tags", { count: refs.items.filter(ref => ref.kind === "tag").length })}</Link>
             </span>}
           </div>
           <div className="repo-toolbar repo-file-controls">
             <SearchInput placeholder={t("common:components.goToFile")} ariaLabel={t("common:components.goToFile")}
               value={query} onChange={setQuery} debounceMs={0} shortcut={{ key: "T", placement: "trailing", globalListen: true }}/>
-            <Select aria-label={t("repositories:browser.sortFiles")} value={sort} onChange={event => setSort(event.target.value)} options={[{ value: "name", label: t("repositories:browser.sortName") }, { value: "size", label: t("repositories:browser.sortSize") }]}/>
+            {toolbarActions(sha)}
           </div>
         </div>
         {breadcrumbs}
@@ -378,30 +441,31 @@ function CodeBrowser({ organizationID, repository, refName, makeQuery, directory
     {error && <p className="org-error" role="alert">{error}</p>}
     {!tree && !blob && !error && <p className="repo-empty" role="status">{t("repositories:preview.loading")}</p>}
     {tree && <section className="repo-panel" aria-label={t("repositories:browser.files")}>
-      <header className="repo-panel-header repo-latest-commit">
-        <div className="repo-row-main">
-          {latestCommit ? <><span className="repo-latest-author"><UserRound size={16}/>{latestCommit.author}</span>
-            <Link className="repo-link" to={makeQuery({ change: sha })}>{latestCommit.subject || t("repositories:history.noSubject")}</Link></> : <h2>{t("repositories:browser.files")}</h2>}
-        </div>
-        <div className="repo-toolbar">
-          {latestCommit && <time className="repo-meta" dateTime={latestCommit.authored_at} title={formatDateTime(latestCommit.authored_at)}>{formatRelativeTime(latestCommit.authored_at)}</time>}
-          <Link className="repo-sha" to={makeQuery({ change: sha })} title={sha}>{sha.slice(0, 7)}</Link>
-          <Button size="small" aria-label={t("repositories:preview.copyPermalink")} title={t("repositories:preview.copyPermalink")} onClick={() => onCopy(sha)}><Link2 size={15}/></Button>
-          <Link className="repo-link repo-history-entry" to={makeQuery({ view: "commits" })}>{t("repositories:history.title")}</Link>
-        </div>
-      </header>
+      <LatestCommitBar className="repo-panel-header repo-latest-commit" sha={sha}
+        commitTo={makeQuery({ change: sha })} historyTo={makeQuery({ view: "commits" })}
+        fallback={<h2>{t("repositories:browser.files")}</h2>}
+        commit={latestCommit?.sha === sha ? {
+          author: latestCommit.author,
+          subject: latestCommit.subject || t("repositories:history.noSubject"),
+          authoredAt: latestCommit.authored_at,
+          body: latestCommit.body,
+        } : undefined}/>
       <ul className="repo-rows">
         {directory && <li className="repo-row"><Link className="repo-link" to={makeQuery({ dir: segments.slice(0, -1).join("/") })}>{t("repositories:preview.parent")}</Link></li>}
         {visibleEntries.map(entry => <li className="repo-row repo-file-row" key={entry.path}>
           <div className="repo-row-main">
             {entry.kind === "tree" || entry.kind === "file" ? <Link className="repo-link" to={makeQuery(entry.kind === "tree" ? { dir: entry.path } : { dir: directory, path: entry.path })}>
-              {entry.kind === "tree" ? <Folder size={17} className="repo-folder-icon" aria-hidden="true"/> : <FileText size={16} aria-hidden="true"/>}{entry.name}
+              <Octicon name={entry.kind === "tree" ? "file-directory-fill" : "file"}/>{entry.name}
             </Link> : <span className="repo-meta">{entry.name} · {entry.kind === "symlink" ? t("repositories:preview.kindSymlink") : t("repositories:preview.kindBlob")}</span>}
           </div>
           {entry.size !== undefined && <span className="repo-meta">{formatRepositoryFileSize(entry.size)}</span>}
         </li>)}
         {!visibleEntries.length && <li className="repo-empty">{tree.items.length ? t("repositories:preview.noMatch", { query }) : t("repositories:preview.emptyDirectory")}</li>}
       </ul>
+      <div className="repo-toolbar repo-file-list-tools">
+        <Select aria-label={t("repositories:browser.sortFiles")} value={sort} onChange={event => setSort(event.target.value)} options={[{ value: "name", label: t("repositories:browser.sortName") }, { value: "size", label: t("repositories:browser.sortSize") }]}/>
+        <Button size="small" aria-label={t("repositories:preview.copyPermalink")} title={t("repositories:preview.copyPermalink")} onClick={() => onCopy(sha)}><Link2 size={16} aria-hidden="true"/></Button>
+      </div>
     </section>}
     {readmeError && <p className="repo-meta" role="status">{readmeError}</p>}
     {blob && <section id={file ? undefined : "repository-readme"} className={file ? "repo-file-content" : "repo-panel repo-file-content repo-readme"} aria-label={file || t("repositories:preview.readmeAriaLabel")}>
@@ -421,7 +485,7 @@ function CodeBrowser({ organizationID, repository, refName, makeQuery, directory
       </dl>}
       <div className="repo-about-links">
         {blob && <a className="repo-quiet-action" href="#repository-readme">README</a>}
-        <Link className="repo-quiet-action" to={makeQuery({ view: "commits" })}>{t("repositories:history.title")}</Link>
+        <Link className="repo-quiet-action" to={makeQuery({ view: "commits" })}><Octicon name="history"/>{t("repositories:history.title")}</Link>
       </div>
     </aside>}
   </div>;

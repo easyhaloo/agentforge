@@ -1,9 +1,17 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import "@testing-library/jest-dom/vitest";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useState } from "react";
+import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
+import { Modal } from "./index";
 import {
   ActionList,
   ActionListGroup,
   ActionListItem,
+  ActionMenu,
+  CopyField,
+  SegmentedControl,
   BorderBox,
   BorderBoxHeader,
   BorderBoxRow,
@@ -14,6 +22,7 @@ import {
   FileStatusBadge,
   FilterBar,
   Label,
+  LatestCommitBar,
   StateLabel,
   Subhead,
   UnderlineNav,
@@ -21,6 +30,87 @@ import {
 } from "./primer";
 
 describe("GitHub Primer shared primitives", () => {
+  it("previews commit metadata on focus and expands the full multiline message on demand", async () => {
+    const user = userEvent.setup();
+    const body = "Describe the change.\n\nInclude follow-up notes.";
+    render(<MemoryRouter><LatestCommitBar sha="abcdef012345" commitTo="/commit/abcdef012345"
+      historyTo="/history" commitCount={693} commit={{
+        author: "Alex", subject: "Align navigation", authoredAt: "2026-11-20T12:00:00Z", body,
+        pullRequest: { number: 184, to: "/pull/184" }, diffStat: { additions: 28, deletions: 6 },
+      }}/></MemoryRouter>);
+    const subject = screen.getByRole("link", { name: "Align navigation" });
+    await user.tab();
+    expect(subject).toHaveFocus();
+    const preview = screen.getByRole("group", { name: "Commit preview" });
+    expect(preview).toHaveTextContent("Alex");
+    expect(within(preview).getByLabelText("+28 -6")).toBeVisible();
+    await user.tab();
+    const pull = within(preview).getByRole("link", { name: "Pull request #184" });
+    expect(pull).toHaveFocus();
+    expect(pull).toHaveAttribute("href", "/pull/184");
+    await user.keyboard("{Escape}");
+    expect(preview).not.toBeInTheDocument();
+    expect(subject).toHaveFocus();
+
+    const toggle = screen.getByRole("button", { name: "Show commit message" });
+    const message = document.getElementById(toggle.getAttribute("aria-controls")!);
+    expect(message).not.toBeVisible();
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(message).toBeVisible();
+    expect(message?.textContent).toBe(body);
+    await user.click(toggle);
+    expect(message).not.toBeVisible();
+    expect(screen.getByRole("link", { name: "abcdef0" })).toHaveAttribute("title", "abcdef012345");
+    expect(screen.getByRole("link", { name: "693 Commits" })).toHaveAttribute("href", "/history");
+  });
+
+  it("leaves the hovered commit preview open when Escape dismisses a focused modal", async () => {
+    const user = userEvent.setup();
+    function Example() {
+      const [open, setOpen] = useState(false);
+      return <MemoryRouter>
+        <button onClick={() => setOpen(true)}>Open modal</button>
+        <LatestCommitBar sha="abcdef012345" commitTo="/commit" historyTo="/history"
+          commit={{ author: "Alex", subject: "Align navigation", authoredAt: "2026-11-20T12:00:00Z" }}/>
+        <Modal open={open} title="Example modal" onCancel={() => setOpen(false)}>Modal content</Modal>
+      </MemoryRouter>;
+    }
+    render(<Example/>);
+    await user.hover(screen.getByRole("link", { name: "Align navigation" }));
+    const preview = screen.getByRole("group", { name: "Commit preview" });
+    await user.tab();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("dialog", { name: "Example modal" })).toBeVisible();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: "Example modal" })).not.toBeInTheDocument();
+    expect(preview).toBeVisible();
+    await user.keyboard("{Escape}");
+    expect(preview).not.toBeInTheDocument();
+  });
+
+  it("summarizes checks by worst status and restores focus after closing the details", async () => {
+    const user = userEvent.setup();
+    render(<MemoryRouter><LatestCommitBar sha="abcdef012345" commitTo="/commit" historyTo="/history"
+      commit={{ author: "Alex", subject: "Align navigation", authoredAt: "2026-11-20T12:00:00Z", body: "  ", checks: [
+        { id: "build", name: "Build", status: "passed" },
+        { id: "lint", name: "Lint", status: "pending" },
+        { id: "test", name: "Test", status: "failed", detailsTo: "/checks/test" },
+      ] }}/></MemoryRouter>);
+    expect(screen.queryByRole("button", { name: "Show commit message" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Commit history" })).toHaveAttribute("href", "/history");
+    const trigger = screen.getByRole("button", { name: "Checks · Failed" });
+    await user.click(trigger);
+    const popover = screen.getByRole("dialog", { name: "Checks" });
+    const details = within(popover).getByRole("link", { name: "Details for Test" });
+    expect(details).toHaveFocus();
+    expect(details).toHaveAttribute("href", "/checks/test");
+    for (const status of ["Passed", "Pending", "Failed"]) expect(within(popover).getByText(status)).toBeVisible();
+    await user.keyboard("{Escape}");
+    expect(trigger).toHaveFocus();
+    expect(popover).not.toBeInTheDocument();
+  });
+
   it("renders CounterLabel, Label, StateLabel and BranchChip with semantic classes", () => {
     const { container } = render(
       <div>
@@ -196,5 +286,80 @@ describe("GitHub Primer shared primitives", () => {
     expect(document.activeElement).toBe(input);
 
     vi.useRealTimers();
+  });
+});
+
+
+describe("Repository toolbar primitives", () => {
+  it("opens ActionMenu from the keyboard, skips disabled items, and restores focus after escape or selection", async () => {
+    const user = userEvent.setup();
+    const select = vi.fn();
+    render(<ActionMenu trigger="Actions" ariaLabel="Actions" items={[
+      { id: "view", label: "View", href: "#view" },
+      { id: "disabled", label: "Unavailable", disabled: true },
+      { id: "edit", label: "Edit", onSelect: select },
+    ]}/>);
+    const trigger = screen.getByRole("button", { name: "Actions" });
+    expect(trigger).toHaveAttribute("aria-haspopup", "menu");
+    trigger.focus();
+    await user.keyboard("{ArrowUp}");
+    const menu = screen.getByRole("menu", { name: "Actions" });
+    const view = within(menu).getByRole("menuitem", { name: "View" });
+    const edit = within(menu).getByRole("menuitem", { name: "Edit" });
+    expect(edit).toHaveFocus();
+    expect(view).toHaveAttribute("href", "#view");
+    await user.keyboard("{ArrowDown}");
+    expect(view).toHaveFocus();
+    await user.keyboard("{ArrowDown}");
+    expect(edit).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(trigger).toHaveFocus();
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await user.keyboard("{ArrowUp}{Enter}");
+    expect(select).toHaveBeenCalledOnce();
+    expect(trigger).toHaveFocus();
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  it("moves selection and focus together in SegmentedControl", async () => {
+    const user = userEvent.setup();
+    function Example() {
+      const [value, setValue] = useState("https");
+      return <SegmentedControl ariaLabel="Clone method" value={value} onChange={setValue}
+        items={[{ key: "https", label: "HTTPS" }, { key: "ssh", label: "SSH" }, { key: "cli", label: "CLI" }]}/>;
+    }
+    render(<Example/>);
+    const https = screen.getByRole("tab", { name: "HTTPS" });
+    const cli = screen.getByRole("tab", { name: "CLI" });
+    expect(https).toHaveAttribute("aria-selected", "true");
+    https.focus();
+    await user.keyboard("{ArrowLeft}");
+    expect(cli).toHaveFocus();
+    expect(cli).toHaveAttribute("aria-selected", "true");
+    expect(https).toHaveAttribute("tabindex", "-1");
+    await user.keyboard("{Home}");
+    expect(https).toHaveFocus();
+    expect(https).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("copies the exact read-only value and leaves it selectable on failure", async () => {
+    const user = userEvent.setup();
+    const write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error("Clipboard denied"));
+    try {
+      const props = { ariaLabel: "Clone URL", copyAriaLabel: "Copy URL", copiedLabel: "Copied" };
+      const { rerender } = render(<CopyField {...props} value="https://example.com/repo.git"/>);
+      expect(screen.getByRole("textbox", { name: "Clone URL" })).toHaveAttribute("readonly");
+      await user.click(screen.getByRole("button", { name: "Copy URL" }));
+      expect(write).toHaveBeenCalledWith("https://example.com/repo.git");
+      expect(screen.getByRole("status")).toHaveTextContent("Copied");
+      rerender(<CopyField {...props} value="git clone example"/>);
+      expect(screen.getByRole("status")).toBeEmptyDOMElement();
+      await user.click(screen.getByRole("button", { name: "Copy URL" }));
+      await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/copyFailed|Could not copy/));
+      expect(screen.getByRole("textbox", { name: "Clone URL" })).toBeEnabled();
+    } finally {
+      write.mockRestore();
+    }
   });
 });

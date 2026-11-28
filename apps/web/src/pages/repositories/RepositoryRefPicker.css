@@ -37,16 +37,10 @@
   padding: 0;
   color: var(--af-color-text-muted);
 }
-.repo-ref-picker__search { position: relative; }
-.repo-ref-picker__search > svg {
-  position: absolute;
-  inset-block-start: 8px;
-  inset-inline-start: 10px;
-  color: var(--af-color-text-muted);
-  pointer-events: none;
-}
-.repo-ref-picker__search .af-input { height: 32px; padding-inline-start: 34px; font-size: 14px; }
-.repo-ref-picker__search .af-input:focus { box-shadow: 0 0 0 2px var(--af-color-primary-subtle); }
+.repo-ref-picker__search.af-search { min-height: 32px; font-size: 14px; }
+.repo-ref-picker__search input::-webkit-search-cancel-button { display: none; }
+.repo-ref-picker__footer { padding: 8px 4px 0; border-top: 1px solid var(--af-color-border); color: var(--af-color-primary); text-decoration: none; }
+.repo-ref-picker__footer:hover { text-decoration: underline; }
 .repo-ref-picker .repo-ref-picker__tabs {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

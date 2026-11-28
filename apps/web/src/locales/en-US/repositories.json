@@ -392,6 +392,14 @@
     "commit": "Commit"
   },
   "clone": {
+    "transportUnavailable": "Managed Git cloning is unavailable for this repository.",
+    "options": "Clone options",
+    "local": "Local",
+    "protocol": "Clone method",
+    "command": "Clone command",
+    "copyCommand": "Copy command",
+    "manageCredentials": "Manage Git credentials",
+    "sshUnavailable": "SSH cloning is unavailable. Use HTTPS or CLI to clone this repository.",
     "title": "Clone",
     "url": "Clone URL",
     "copyUrl": "Copy URL",
@@ -408,6 +416,9 @@
     "failed": "Could not manage the Git credential."
   },
   "browser": {
+    "addFile": "Add file",
+    "createFile": "Create new file",
+    "uploadFiles": "Upload files",
     "watch": "Watch Issues",
     "unwatch": "Unwatch Issues",
     "retryWatch": "Retry loading watch status",
@@ -491,6 +502,8 @@
     "sourceFailed": "Unable to read the source file"
   },
   "refPicker": {
+    "allBranches": "View all branches",
+    "allTags": "View all tags",
     "title": "Switch branch or tag",
     "search": "Search branches and tags",
     "branches": "Branches",
@@ -947,6 +960,8 @@
     }
   },
   "workspace": {
+    "newFileName": "New file name",
+    "uploadTextFile": "Choose a UTF-8 text file (up to 2 MiB)",
     "title": "Workspace WebIDE",
     "description": "{{repository}} · isolated workspace editor",
     "create": "New workspace",
@@ -985,6 +1000,9 @@
       "modified": "modified"
     },
     "errors": {
+      "invalidNewFile": "Enter a valid file name without directory separators.",
+      "fileExists": "That name already exists.",
+      "invalidUpload": "Choose a UTF-8 text file no larger than 2 MiB.",
       "createFailed": "Unable to create workspace",
       "readFailed": "Unable to read file",
       "changesetFailed": "Unable to create changeset",

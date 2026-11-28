@@ -1,6 +1,6 @@
 # 图标体系规范（Icons）
 
-> 依赖库：`lucide-react`（当前主图标库）与 `app/components/TopbarIcon.tsx`（Octicon 轮廓对齐）
+> 依赖库：`lucide-react`（当前主图标库）与 `shared/ui` 的 `Octicon`（GitHub Octicons）
 
 ## 1. 尺寸与描边基准
 
@@ -23,10 +23,10 @@
 
 | 业务概念 | GitHub Octicon 基准 | AgentForge 对应使用 |
 | :--- | :--- | :--- |
-| 仓库（Repository） | `repo` / `lock`（私有） | `TopbarIcon("repo")` / `BookMarked` / `Lock` |
-| 代码 / 分支 / 提交 | `code` / `git-branch` / `git-commit` | `Code2` / `GitBranch` / `GitCommitHorizontal` |
-| Changeset / PR | `git-pull-request` / `git-merge` / `git-pull-request-closed` / `git-pull-request-draft` | `TopbarIcon("git-pull-request")` / `GitPullRequest` / `GitMerge` |
-| Issue（议题） | `issue-opened` / `issue-closed` | `TopbarIcon("issue-opened")` / `CircleDot` / `CheckCircle2` |
+| 仓库（Repository） | `repo` / `lock`（私有） | `Octicon("repo")` / `BookMarked` / `Lock` |
+| 代码 / 分支 / 提交 | `code` / `git-branch` / `git-commit` | `Octicon("code")` / `Octicon("git-branch")` / `GitCommitHorizontal` |
+| Changeset / PR | `git-pull-request` / `git-merge` / `git-pull-request-closed` / `git-pull-request-draft` | `Octicon("git-pull-request")` / `GitPullRequest` / `GitMerge` |
+| Issue（议题） | `issue-opened` / `issue-closed` | `Octicon("issue-opened")` / `CircleDot` / `CheckCircle2` |
 | CI / CD 流水线 | `play` / `check` / `x` | `PlayCircle` / `Check` / `X` |
 | 文件树目录与文件 | `file-directory-fill` / `file` | 目录实心柔和蓝/灰，文件线性 `--fgColor-muted` |
 | 全局搜索 / 设置 | `search` / `gear` / `three-bars` | `Search` / `Settings` / `Menu` |

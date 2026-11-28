@@ -87,6 +87,7 @@
   --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 
   /* Legacy --af-* Backward-Compatibility Aliases */
+  --af-color-icon-folder: light-dark(#54aeff, var(--fgColor-muted));
   --af-color-background: var(--bgColor-default);
   --af-color-surface: var(--bgColor-muted);
   --af-color-surface-raised: var(--button-default-bg);

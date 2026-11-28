@@ -319,6 +319,7 @@ export interface SearchQualifierConfig {
 }
 
 export interface SearchInputProps {
+  type?: "text" | "search";
   mode?: SearchMode;
   value?: string;
   onChange?: (value: string) => void;
@@ -353,6 +354,7 @@ function highlightSearchQualifiers(value: string, allowedKeys?: readonly string[
 }
 
 export function SearchInput({
+  type = "text",
   mode = "input",
   value = "",
   onChange,
@@ -457,6 +459,7 @@ export function SearchInput({
         </div>}
         <input
           ref={inputRef}
+          type={type}
           className={highlight ? "af-search__input--highlighted" : undefined}
           value={value}
           disabled={disabled}
@@ -670,14 +673,14 @@ export interface TabsItem {
 
 export interface TabsProps {
   id?: string;
-  items: TabsItem[];
+  items: readonly TabsItem[];
   value: string;
   onChange: (value: string) => void;
   ariaLabel: string;
   className?: string;
 }
 
-export function getNextEnabledTabIndex(items: TabsItem[], currentIndex: number, key: string): number {
+export function getNextEnabledTabIndex(items: readonly TabsItem[], currentIndex: number, key: string): number {
   const enabled = items.map((item, index) => item.disabled ? -1 : index).filter((index) => index >= 0);
   if (!enabled.length) return -1;
   const currentPosition = enabled.indexOf(currentIndex);
@@ -713,7 +716,7 @@ export function Tabs({ id, items, value, onChange, ariaLabel, className = "" }: 
           type="button"
           role="tab"
           id={`${baseId}-tab-${item.key}`}
-          aria-controls={`${baseId}-panel`}
+          aria-controls={id ? `${baseId}-panel` : undefined}
           aria-selected={value === item.key}
           tabIndex={value === item.key ? 0 : -1}
           disabled={item.disabled}
@@ -1114,9 +1117,9 @@ export function ConfirmDialog({
   );
 }
 
-export function Popover({ trigger, children, placement = "bottom", ariaLabel, triggerClassName }: {
+export function Popover({ trigger, children, placement = "bottom", ariaLabel, triggerClassName, triggerTitle, role = "dialog", dismissOnBlur = role === "menu" }: {
   trigger: ReactNode; children: ReactNode | ((dismiss: () => void) => ReactNode);
-  placement?: "bottom" | "top"; ariaLabel?: string; triggerClassName?: string;
+  placement?: "bottom" | "top"; ariaLabel?: string; triggerClassName?: string; triggerTitle?: string; role?: "dialog" | "menu"; dismissOnBlur?: boolean;
 }) {
   const { t } = useTranslation("common");
   const [open, setOpen] = useState(false);
@@ -1124,6 +1127,7 @@ export function Popover({ trigger, children, placement = "bottom", ariaLabel, tr
   const triggerRef = useRef<HTMLButtonElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const contentId = useId();
+  const openAtEnd = useRef(false);
   const dismiss = useCallback(() => {
     setOpen(false);
     triggerRef.current?.focus();
@@ -1135,15 +1139,18 @@ export function Popover({ trigger, children, placement = "bottom", ariaLabel, tr
       if (event.target instanceof Node && !rootRef.current?.contains(event.target)) setOpen(false);
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") dismiss();
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
+      dismiss();
     };
     document.addEventListener("pointerdown", onPointerDown);
     window.addEventListener("keydown", onKeyDown);
     const content = contentRef.current;
-    const firstFocusable = content?.querySelector<HTMLElement>(
+    const focusable = content?.querySelectorAll<HTMLElement>(
       'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])',
     );
-    (firstFocusable ?? content)?.focus();
+    (focusable?.[openAtEnd.current ? focusable.length - 1 : 0] ?? content)?.focus();
+    openAtEnd.current = false;
     return () => {
       document.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("keydown", onKeyDown);
@@ -1151,9 +1158,31 @@ export function Popover({ trigger, children, placement = "bottom", ariaLabel, tr
   }, [open, dismiss]);
 
   return (
-    <div ref={rootRef} className="af-popover">
-      <button ref={triggerRef} type="button" className={["af-popover__trigger", triggerClassName].filter(Boolean).join(" ")} aria-haspopup="dialog" aria-controls={contentId} aria-expanded={open} onClick={() => setOpen((value) => !value)}>{trigger}</button>
-      {open && <div ref={contentRef} id={contentId} tabIndex={-1} className={`af-popover__content af-popover__content--${placement}`} role="dialog" aria-label={ariaLabel ?? t("common:components.additionalOptions")}>
+    <div ref={rootRef} className="af-popover" onKeyDown={open ? event => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
+      event.stopPropagation();
+      dismiss();
+    } : undefined} onBlur={dismissOnBlur ? event => {
+      if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+    } : undefined}>
+      <button ref={triggerRef} type="button" className={["af-popover__trigger", triggerClassName].filter(Boolean).join(" ")}
+        aria-haspopup={role} aria-controls={contentId} aria-expanded={open}
+        aria-label={role === "menu" ? ariaLabel : undefined} title={triggerTitle}
+        onClick={() => setOpen((value) => !value)}
+        onKeyDown={role === "menu" && !open ? event => {
+          if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+          event.preventDefault();
+          openAtEnd.current = event.key === "ArrowUp";
+          setOpen(true);
+        } : undefined}>{trigger}</button>
+      {open && <div ref={contentRef} id={contentId} tabIndex={-1} className={`af-popover__content af-popover__content--${placement}`} role={role}
+        aria-label={ariaLabel ?? t("common:components.additionalOptions")}
+        onKeyDown={role === "menu" ? event => {
+          if (event.key !== "Tab" || !event.shiftKey) return;
+          event.preventDefault();
+          dismiss();
+        } : undefined}>
         {typeof children === "function" ? children(dismiss) : children}
       </div>}
     </div>

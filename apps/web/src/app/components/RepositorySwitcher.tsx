@@ -5,8 +5,7 @@ import { Link } from "react-router-dom";
 import { translateError } from "../../shared/api/errors";
 import { repositoryAPI, type RepositoryMetadata } from "../../shared/api/identity";
 import { ownerDisplayLabel, repositoryPath, type RepositorySection } from "../../shared/routing";
-import { Popover, SearchInput } from "../../shared/ui";
-import { TopbarIcon } from "./TopbarIcon";
+import { Octicon, Popover, SearchInput } from "../../shared/ui";
 
 type Props = { organizationId: string; organizationName: string; handle: string; owner: string; repo: string; section?: RepositorySection };
 
@@ -56,7 +55,7 @@ function RepositoryChoices({ organizationId, handle, slug, owner, section }: Omi
           const name = repository.startsWith(`${owner}/`) ? repository.slice(owner.length + 1) : repository;
           const type = fork ? "fork" : visibility;
           const icon = type === "fork" ? "repo-forked" : type === "private" ? "repo-locked" : "repo";
-          const content = <><TopbarIcon name={icon} label={type && t(`repositories:types.${type}`)} /><span>{name}</span></>;
+          const content = <><Octicon name={icon} label={type && t(`repositories:types.${type}`)} /><span>{name}</span></>;
           return <li key={repository}>
             {repository === slug
               ? <span className="topbar-repository__row" aria-current="true">{content}<Check size={16} aria-hidden="true" className="topbar-repository__check" /></span>

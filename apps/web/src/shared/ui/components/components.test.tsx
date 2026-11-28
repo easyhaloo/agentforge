@@ -258,6 +258,17 @@ describe("shared UI primitives", () => {
     expect(html).toContain("More");
   });
 
+  it("dismisses an open popover on Escape even when focus has left its content", async () => {
+    const view = render(<Popover trigger="More" ariaLabel="More actions"><button type="button">Inside</button></Popover>);
+    fireEvent.click(view.getByRole("button", { name: "More" }));
+    expect(view.getByRole("button", { name: "Inside" })).toBeTruthy();
+    // Simulate the focused element being removed so focus falls back to the document body.
+    document.body.focus();
+    fireEvent.keyDown(window, { key: "Escape" });
+    await waitFor(() => expect(view.queryByRole("button", { name: "Inside" })).toBeNull());
+    expect(view.getByRole("button", { name: "More" }).getAttribute("aria-expanded")).toBe("false");
+  });
+
   it("renders accessible shared tabs with roving tab stops", () => {
     const html = renderToStaticMarkup(
       <Tabs

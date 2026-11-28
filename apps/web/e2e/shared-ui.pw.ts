@@ -1,7 +1,60 @@
 import { expect, test } from "@playwright/test";
+import { installApiMocks } from "./support/api-mocks";
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/e2e-harness.html");
+});
+
+test("the showcase commit preview and checks support pointer and keyboard interaction", async ({ page }) => {
+  await installApiMocks(page);
+  await page.goto("/dev/ui");
+  const example = page.getByRole("region", { name: "Latest commit" });
+  const subject = example.getByRole("link", { name: "Align repository navigation" });
+  const preview = example.getByRole("group", { name: "Commit preview" });
+  const pull = preview.getByRole("link", { name: "Pull request #184" });
+  await subject.hover();
+  await expect(preview).toBeVisible();
+  await pull.hover();
+  await expect(pull).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(preview).toBeHidden();
+
+  await expect(example.getByRole("link", { name: "693 Commits" })).toBeVisible();
+  const checks = example.getByRole("button", { name: "Checks · Passed" });
+  const dialog = example.getByRole("dialog", { name: "Checks" });
+  await checks.press("Enter");
+  await expect(dialog.getByRole("link", { name: "Details for CI / build" })).toBeFocused();
+  await expect(dialog.getByText("Passed", { exact: true })).toHaveCount(2);
+  await page.keyboard.press("Escape");
+  await expect(checks).toBeFocused();
+  await expect(dialog).toBeHidden();
+  await checks.press("Enter");
+  await page.keyboard.press("Tab");
+  await expect(dialog.getByRole("link", { name: "Details for CI / e2e" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(example.getByRole("link", { name: "e491d28" })).toBeFocused();
+  await expect(dialog).toBeHidden();
+
+  await page.evaluate(() => localStorage.setItem("agentforge-language", "zh-CN"));
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.reload();
+  const chineseExample = page.getByRole("region", { name: "最近提交" });
+  await expect(chineseExample.getByRole("link", { name: "693 次提交" })).toBeVisible();
+  const narrowSubject = chineseExample.getByRole("link", { name: "统一仓库导航" });
+  const narrowPreview = chineseExample.getByRole("group", { name: "提交预览" });
+  await narrowSubject.hover();
+  await expect(narrowPreview).toBeVisible();
+  const subjectBox = (await narrowSubject.boundingBox())!;
+  const previewBox = (await narrowPreview.boundingBox())!;
+  expect(previewBox.y - (subjectBox.y + subjectBox.height)).toBeLessThanOrEqual(10);
+  await page.mouse.move(subjectBox.x + subjectBox.width / 2, previewBox.y + 4, { steps: 16 });
+  await narrowPreview.getByRole("link", { name: /#184/ }).hover();
+  await expect(narrowPreview).toBeVisible();
+  await chineseExample.getByRole("button", { name: "检查 · 已通过" }).press("Enter");
+  const box = await chineseExample.getByRole("dialog", { name: "检查" }).boundingBox();
+  expect(box?.x).toBeGreaterThanOrEqual(0);
+  expect(box && box.x + box.width).toBeLessThanOrEqual(320);
 });
 
 test("modal traps focus, closes with Escape, and restores the opener", async ({ page }) => {

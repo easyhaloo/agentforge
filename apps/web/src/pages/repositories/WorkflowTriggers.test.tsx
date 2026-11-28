@@ -8,7 +8,8 @@ import { APIError, translateError } from "../../shared/api/errors";
 import type { WorkflowTrigger } from "../../shared/api/pipelines";
 import type { Summary } from "../../shared/api/pipelines";
 
-vi.mock("react-i18next", () => ({
+vi.mock("react-i18next", async (importOriginal) => ({
+  ...await importOriginal<typeof import("react-i18next")>(),
   useTranslation: () => ({ t: (key: string) => key }),
 }));
 

@@ -8,6 +8,7 @@ test.beforeEach(async ({ page }) => {
     sessionStorage.setItem("repository-e2e-initialized", "1");
   });
   await installApiMocks(page);
+  await page.route("**/repositories/easyhaloo/agentforge/watch", route => route.fulfill({ json: { watching: false } }));
 });
 
 test("the organization has its own repositories page", async ({ page }) => {
@@ -373,6 +374,67 @@ test("repository code and commit details are independently navigable", async ({ 
   await expect(page.getByText("+after", { exact: true })).toBeVisible();
 });
 
+test("the commit bar previews a message, expands it, and wraps on a narrow screen", async ({ page }) => {
+  const sha = "a".repeat(40);
+  const subject = "Latest commit with a longer subject";
+  const body = "Keep the toolbar responsive.\n\nPreserve the full commit message.";
+  await page.route("**/repositories/easyhaloo/agentforge/history?**", route => {
+    const params = new URL(route.request().url()).searchParams;
+    if (params.get("limit") !== "1") return route.fallback();
+    expect(params.get("ref")).toBe(sha);
+    return route.fulfill({ json: { repository: "easyhaloo/agentforge", commit_sha: sha, items: [
+      { sha, author: "Test Author", parents: [], subject, body, authored_at: "2026-11-20T12:00:00Z" },
+    ] } });
+  });
+  await page.goto("/orgs/demo/repositories/easyhaloo/agentforge");
+  const bar = page.locator(".repo-panel-header.repo-latest-commit");
+  const commit = bar.getByRole("link", { name: subject });
+  const preview = bar.getByRole("group", { name: "Commit preview" });
+  const history = bar.getByRole("link", { name: "Commit history" });
+  await commit.hover();
+  await expect(preview).toContainText("Test Author");
+  await expect(preview).toContainText("Preserve the full commit message.");
+  await page.keyboard.press("Escape");
+  await expect(preview).toBeHidden();
+  await expect(bar.getByRole("button", { name: /Checks/ })).toHaveCount(0);
+  const toggle = bar.getByRole("button", { name: /commit message/ });
+  await toggle.press("Enter");
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  const message = bar.locator(".af-commit-bar__body");
+  await expect(message).toBeVisible();
+  expect(await message.textContent()).toBe(body);
+
+  const defaultBackground = await history.evaluate(link => getComputedStyle(link).backgroundColor);
+  await history.hover();
+  await expect(history).not.toHaveCSS("background-color", defaultBackground);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.setViewportSize({ width: 320, height: 844 });
+  const [subjectBox, historyBox] = await Promise.all([commit.boundingBox(), history.boundingBox()]);
+  expect(historyBox?.y).toBeGreaterThan(subjectBox!.y);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await toggle.press("Enter");
+  await expect(message).toBeHidden();
+  await history.click();
+  await expect(page.getByRole("heading", { name: "Commit history" })).toBeVisible();
+});
+
+test("the commit bar keeps navigation when history returns a different commit", async ({ page }) => {
+  const repository = "easyhaloo/agentforge";
+  const sha = "a".repeat(40);
+  const historyRequest = page.waitForResponse(response => response.url().includes("/history?") && response.url().includes("limit=1"));
+  await page.route(`**/repositories/${repository}/history?*`, route => route.fulfill({ json: {
+    repository, commit_sha: sha, items: [{ sha: "b".repeat(40), parents: [], author: "Other author",
+      subject: "Different commit", body: "Different body", authored_at: "2026-11-20T12:00:00Z" }],
+  } }));
+  await page.goto(`/orgs/demo/repositories/${repository}`);
+  await historyRequest;
+  const bar = page.locator(".repo-panel-header.repo-latest-commit");
+  await expect(bar.getByRole("heading", { name: "Files" })).toBeVisible();
+  await expect(bar.getByRole("link", { name: "aaaaaaa" })).toHaveAttribute("href", new RegExp(`change=${sha}`));
+  await expect(bar.getByRole("link", { name: "Commit history" })).toHaveAttribute("href", /view=commits/);
+  await expect(bar.getByRole("button", { name: /commit message/ })).toHaveCount(0);
+});
+
 test("a commit-pinned file permalink opens directly", async ({ page }) => {
   await page.goto("/orgs/demo/repositories?repository=easyhaloo%2Fagentforge&commit=" + "a".repeat(40) + "&path=README.md");
   await expect(page).toHaveURL(/\/repositories\/easyhaloo\/agentforge\?commit=/);
@@ -436,7 +498,7 @@ test("file preview shows a responsive tree for the pinned commit", async ({ page
   await expect(file).toHaveCSS("background-color", "rgba(129, 139, 152, 0.15)");
   await expect(file.locator("svg")).toHaveCSS("color", "rgb(89, 99, 110)");
   await expect(folder.locator("svg").first()).toHaveCSS("width", "12px");
-  const folderIcon = folder.locator(".file-tree-folder-icon");
+  const folderIcon = folder.locator("svg").last();
   await expect(folderIcon).toHaveCSS("fill", "rgb(84, 174, 255)");
   const openFolderPath = await folderIcon.locator("path").getAttribute("d");
   expect((await file.boundingBox())!.x).toBe((await rootFile.boundingBox())!.x);
@@ -566,7 +628,7 @@ test("the file reference picker searches branches and tags while retaining the f
   await expect(page.getByRole("heading", { name: "Hello" })).toBeVisible();
 });
 
-test("repository home Go to file filters the file list with a T shortcut", async ({ page }) => {
+test("repository home Go to file filters the file list with a T shortcut", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/orgs/demo/repositories/easyhaloo/agentforge");
   const files = page.getByRole("region", { name: "Files", exact: true });
@@ -574,11 +636,22 @@ test("repository home Go to file filters the file list with a T shortcut", async
   const controls = page.locator(".repo-file-controls");
   const searchBox = controls.locator(".af-search");
   const search = controls.getByRole("textbox", { name: "Go to file" });
-  const sort = controls.getByRole("combobox", { name: "Sort files" });
+  const add = controls.getByRole("button", { name: "Add file" });
+  const code = controls.getByRole("button", { name: "Code" });
   await expect(readme).toBeVisible();
-  await expect(searchBox).toHaveCSS("height", "32px");
-  await expect(sort).toHaveCSS("height", "32px");
-  expect((await searchBox.boundingBox())?.y).toBe((await sort.boundingBox())?.y);
+  await expect(readme.locator("svg")).toHaveAttribute("viewBox", "0 0 16 16");
+  const commitBar = files.locator(".repo-latest-commit");
+  await expect(commitBar.getByText("Test Author", { exact: true })).toBeVisible();
+  await expect(commitBar.getByRole("link", { name: "Latest commit" })).toBeVisible();
+  await expect(commitBar.getByRole("link", { name: "Commit history" }).locator("svg")).toHaveAttribute("aria-hidden", "true");
+  await expect(commitBar.getByRole("combobox")).toHaveCount(0);
+  await expect(files.getByRole("combobox", { name: "Sort files" })).toBeVisible();
+  await expect(files.getByRole("button", { name: "Copy permalink" })).toBeVisible();
+  for (const control of [searchBox, add, code]) {
+    await expect(control).toHaveCSS("height", "32px");
+    expect((await control.boundingBox())?.y).toBe((await searchBox.boundingBox())?.y);
+  }
+  await page.screenshot({ path: testInfo.outputPath("repository-home-toolbar.png"), animations: "disabled" });
   await expect(search).toHaveCSS("font-size", "14px");
   await expect(controls.getByText("T", { exact: true })).toBeVisible();
   await page.keyboard.press("t");
@@ -588,9 +661,196 @@ test("repository home Go to file filters the file list with a T shortcut", async
   await controls.getByRole("button", { name: "Clear search" }).click();
   await expect(readme).toBeVisible();
   await page.setViewportSize({ width: 320, height: 844 });
-  expect((await searchBox.boundingBox())?.y).toBe((await sort.boundingBox())?.y);
+  expect((await add.boundingBox())?.y).toBe((await code.boundingBox())?.y);
+  expect((await searchBox.boundingBox())!.y).toBeLessThan((await code.boundingBox())!.y);
+  expect((await search.boundingBox())!.width).toBeGreaterThan(140);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await add.press("ArrowDown");
+  const menu = page.getByRole("menu", { name: "Add file" });
+  const box = await menu.boundingBox();
+  expect(box?.x).toBeGreaterThanOrEqual(0);
+  expect(box && box.x + box.width).toBeLessThanOrEqual(320);
+  await page.keyboard.press("Tab");
+  await expect(code).toBeFocused();
+  await expect(menu).toBeHidden();
+
+  await code.press("Enter");
+  const clone = page.getByRole("dialog", { name: "Clone" });
+  await expect(clone.getByRole("tab", { name: "Local" })).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(code).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(add).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(menu.getByRole("menuitem", { name: "Create new file" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(add).toBeFocused();
+  await expect(clone).toBeVisible();
+  await code.press("Escape");
+  await expect(clone).toBeHidden();
+  await expect(code).toBeFocused();
 });
+
+test("repository home links to branch and tag lists and exposes clone and watch actions", async ({ page, context }, testInfo) => {
+  const path = "/orgs/demo/repositories/easyhaloo/agentforge";
+  let watching = false;
+  await page.route("**/repositories/easyhaloo/agentforge/watch", route => {
+    if (route.request().method() !== "GET") watching = route.request().postDataJSON().watching;
+    return route.fulfill({ json: { watching } });
+  });
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto(path);
+  await page.getByRole("button", { name: "Watch Issues", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Unwatch Issues", exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "main", exact: true }).click();
+  const picker = page.getByRole("dialog", { name: "Switch branch or tag" });
+  await expect(picker.getByRole("link", { name: "View all branches" })).toHaveAttribute("href", `${path}/settings/branches`);
+  await page.screenshot({ path: testInfo.outputPath("repository-home-branch-picker.png"), animations: "disabled" });
+  await picker.getByRole("tab", { name: "Tags" }).click();
+  await expect(picker.getByRole("link", { name: "View all tags" })).toHaveAttribute("href", `${path}/settings/tags`);
+  await page.keyboard.press("Escape");
+
+  const code = page.locator(".repo-file-controls").getByRole("button", { name: "Code" });
+  await code.press("Enter");
+  const panel = page.getByRole("dialog", { name: "Clone" });
+  const url = new URL("/git/org-demo/easyhaloo/agentforge.git", page.url()).href;
+  await expect(panel.getByRole("tab", { name: "Local" })).toBeFocused();
+  await expect(panel.getByRole("textbox", { name: "Clone URL" })).toHaveValue(url);
+  await panel.getByRole("button", { name: "Copy URL" }).click();
+  await expect(panel.getByRole("status")).toHaveText("Copied");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(url);
+  await page.screenshot({ path: testInfo.outputPath("repository-home-code-light.png"), animations: "disabled" });
+  const protocols = panel.getByRole("tablist", { name: "Clone method" });
+  const https = protocols.getByRole("tab", { name: "HTTPS" });
+  await expect(panel.getByRole("heading", { name: "Clone", exact: true }).locator("svg")).toHaveAttribute("viewBox", "0 0 16 16");
+  await https.hover();
+  await expect(https).toHaveCSS("font-weight", "600");
+  await expect(https).toHaveCSS("box-shadow", /0px 1px 1px/);
+  await expect(https).toHaveCSS("border-top-width", "1px");
+  const lightSurface = await https.evaluate(tab => getComputedStyle(tab).backgroundColor);
+  await expect(protocols).not.toHaveCSS("background-color", lightSurface);
+  await https.press("ArrowRight");
+  const ssh = panel.getByRole("tab", { name: "SSH" });
+  await expect(ssh).toBeFocused();
+  await expect(panel.getByText(/SSH cloning is unavailable/)).toBeVisible();
+  await ssh.press("ArrowRight");
+  await expect(panel.getByRole("textbox", { name: "Clone command" })).toHaveValue(`git clone "${url}"`);
+  await expect(panel.getByRole("link", { name: "Open in WebIDE" })).toHaveAttribute("href", /webide\?repository=easyhaloo%2Fagentforge&commit=/);
+
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.setViewportSize({ width: 320, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  const cli = protocols.getByRole("tab", { name: "CLI" });
+  await expect(cli).toHaveAttribute("aria-selected", "true");
+  await expect(cli).toHaveCSS("font-weight", "600");
+  await expect(cli).not.toHaveCSS("background-color", lightSurface);
+  await expect(protocols).not.toHaveCSS("background-color", await cli.evaluate(tab => getComputedStyle(tab).backgroundColor));
+  await page.screenshot({ path: testInfo.outputPath("repository-home-code-dark-narrow.png"), animations: "disabled" });
+  await panel.getByRole("button", { name: "Manage Git credentials" }).click();
+  const credentials = page.getByRole("dialog", { name: "Clone" });
+  await expect(credentials.getByRole("button", { name: "Generate credential" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(credentials).toBeHidden();
+  await expect(code).toBeFocused();
+});
+
+test("the dark Chinese repository toolbar keeps its popovers in view at 320px", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("agentforge-language", "zh-CN"));
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.goto("/orgs/demo/repositories/easyhaloo/agentforge");
+  await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
+  const add = page.getByRole("button", { name: "添加文件" });
+  const code = page.locator(".repo-file-controls").getByRole("button", { name: "代码" });
+  const main = page.getByRole("button", { name: "main", exact: true });
+  for (const [trigger, panel] of [
+    [main, page.getByRole("dialog", { name: "切换分支或标签" })],
+    [add, page.getByRole("menu", { name: "添加文件" })],
+    [code, page.getByRole("dialog", { name: "克隆" })],
+  ] as const) {
+    await trigger.press("Enter");
+    await expect(panel).toBeVisible();
+    const box = await panel.boundingBox();
+    expect(box?.x).toBeGreaterThanOrEqual(0);
+    expect(box && box.x + box.width).toBeLessThanOrEqual(320);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+    await expect(trigger).toBeFocused();
+  }
+  await add.press("ArrowDown");
+  await expect(page.getByRole("menuitem", { name: "创建新文件" })).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(add).toBeFocused();
+  await expect(page.getByRole("menu", { name: "添加文件" })).toBeHidden();
+});
+
+test("a registered repository uses the preview commit for tag edits and hides managed clone actions", async ({ page }) => {
+  const repository = "easyhaloo/agentforge";
+  const tag = "v0.1.0";
+  const commit = "b".repeat(40);
+  await page.route(`**/repositories/${repository}/refs`, route => route.fulfill({ json: {
+    repository, hosting_kind: "registered", git_credentials_available: false, default_branch: "main",
+    resolved_commit_sha: "a".repeat(40), items: [{ kind: "tag", name: tag, sha: "c".repeat(40) }],
+  } }));
+  await page.goto(`/orgs/demo/repositories/${repository}?ref=refs%2Ftags%2F${tag}`);
+  await page.locator(".repo-file-controls").getByRole("button", { name: "Code" }).click();
+  const clone = page.getByRole("dialog", { name: "Clone" });
+  await expect(clone.getByText("Managed Git cloning is unavailable for this repository.")).toBeVisible();
+  await expect(clone.getByRole("button", { name: "Manage Git credentials" })).toHaveCount(0);
+  await expect(clone.getByRole("link", { name: "Open in WebIDE" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Add file" }).click();
+  await expect(page.getByRole("menuitem", { name: "Create new file" })).toHaveAttribute("href", `/orgs/demo/webide/${repository}?add=create&ref=${commit}`);
+});
+
+for (const action of ["create", "upload"] as const) {
+  test(`repository home Add file can ${action} in a workspace`, async ({ page }, testInfo) => {
+    const path = "/orgs/demo/repositories/easyhaloo/agentforge";
+    const api = "**/api/v1/organizations/org-demo";
+    const workspace = { id: "ws-add-file", status: "active", base_commit_sha: "a".repeat(40), expires_at: "2026-12-01T00:00:00Z" };
+    const file = { path: "notes.txt", content: action === "create" ? "" : "hello\n", expected_version: 0 };
+    const base = { name: "README.md", path: "README.md", kind: "file", source: "base" };
+    let saved = false;
+    await page.route(`${api}/repositories/easyhaloo/agentforge/workspaces`, route => route.fulfill({ json: { workspace } }));
+    await page.route(`${api}/workspaces/${workspace.id}/tree?*`, route => route.fulfill({ json: { items: saved
+      ? [base, { name: file.path, path: file.path, kind: "file", source: "workspace" }] : [base] } }));
+    await page.route(`${api}/workspaces/${workspace.id}/diff`, route => route.fulfill({ json: { items: [] } }));
+    await page.route(`${api}/workspaces/${workspace.id}/files`, route => {
+      expect(route.request().postDataJSON()).toEqual(file);
+      saved = true;
+      return route.fulfill({ json: { ...file, version: 1, source: "workspace" } });
+    });
+    await page.goto(path);
+    const add = page.getByRole("button", { name: "Add file" });
+    await add.press("ArrowDown");
+    const menu = page.getByRole("menu", { name: "Add file" });
+    if (action === "create") await page.screenshot({ path: testInfo.outputPath("repository-home-add-file.png"), animations: "disabled" });
+    const label = action === "create" ? "Create new file" : "Upload files";
+    const timeOrigin = await page.evaluate(() => performance.timeOrigin);
+    await menu.getByRole("menuitem", { name: label }).click();
+    await expect(page).toHaveURL(`/orgs/demo/webide/easyhaloo/agentforge?add=${action}`);
+    expect(await page.evaluate(() => performance.timeOrigin)).toBe(timeOrigin);
+    await page.getByRole("button", { name: "New workspace" }).click();
+    if (action === "create") {
+      const name = page.getByRole("textbox", { name: "New file name" });
+      await name.fill("README.md");
+      await page.getByRole("button", { name: label }).click();
+      await expect(page.getByRole("alert")).toHaveText("That name already exists.");
+      await name.fill(file.path);
+    } else {
+      await page.getByLabel("Choose a UTF-8 text file (up to 2 MiB)").setInputFiles({
+        name: file.path, mimeType: "text/plain", buffer: Buffer.from(file.content),
+      });
+    }
+    await page.getByRole("button", { name: label }).click();
+    await expect(page.getByRole("button", { name: file.path, exact: true })).toBeVisible();
+    expect(saved).toBe(true);
+  });
+}
 
 test("file toolbar aligns its controls and Go to file filters the tree on desktop and mobile", async ({ page }) => {
   const repository = "easyhaloo/agentforge";

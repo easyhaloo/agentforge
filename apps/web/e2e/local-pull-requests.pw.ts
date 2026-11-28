@@ -97,7 +97,10 @@ test("reviews an updated pull request and merges only its verified revision", as
     await expect(banner.locator(".topbar-repository").getByRole("link", { name: basename(repositoryDir), exact: true })).toHaveAttribute("href", repositoryPath);
     await expect(currentSection).toHaveText("Code");
     await expect(page.getByRole("main").getByRole("heading", { name: repository, exact: true })).toHaveCount(0);
-    await expect(page.getByRole("link", { name: "Open WebIDE" })).toBeVisible();
+    await page.locator(".repo-file-controls").getByRole("button", { name: "Code" }).click();
+    const codePanel = page.getByRole("dialog", { name: "Clone" });
+    await expect(codePanel.getByRole("link", { name: "Open in WebIDE" })).toBeVisible();
+    await page.keyboard.press("Escape");
     await expect(page.getByRole("link", { name: "README.md", exact: true })).toBeVisible();
     await capture("repository-code", false);
     const bannerBox = (await banner.boundingBox())!;

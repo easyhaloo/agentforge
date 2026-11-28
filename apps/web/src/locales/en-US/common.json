@@ -69,7 +69,29 @@
   "a11y": {
     "secureIcon": "Secure"
   },
+  "commitBar": {
+    "example": "Latest commit",
+    "exampleSubject": "Align repository navigation",
+    "exampleBody": "Unify the file toolbar and branch picker.\n\nPreserve visible keyboard focus.",
+    "preview": "Commit preview",
+    "showMessage": "Show commit message",
+    "hideMessage": "Hide commit message",
+    "history": "Commit history",
+    "count_one": "{{formattedCount}} Commit",
+    "count_other": "{{formattedCount}} Commits",
+    "pullRequest": "Pull request #{{number}}",
+    "checks": "Checks",
+    "details": "Details",
+    "detailsFor": "Details for {{name}}",
+    "status": { "passed": "Passed", "pending": "Pending", "failed": "Failed" }
+  },
   "components": {
+    "cloneControls": "Clone controls",
+    "fileActions": "File actions",
+    "previewFile": "Preview file",
+    "archiveFile": "Archive file",
+    "previewSelected": "Preview selected",
+    "copyFailed": "Could not copy to the clipboard. You can still select and copy the text.",
     "searchPlaceholder": "Search...",
     "searchOptionsPlaceholder": "Search options...",
     "submitSearch": "Search",

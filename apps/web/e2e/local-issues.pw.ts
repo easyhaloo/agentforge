@@ -159,7 +159,8 @@ test("register a repository, commit a Changeset revision and complete an Issue t
     });
 
     await test.step("CODE-01: browsing a repository without a Changeset is read-only", async () => {
-      await page.getByRole("link", { name: "Open WebIDE", exact: true }).click();
+      await page.locator(".repo-file-controls").getByRole("button", { name: "Code" }).click();
+      await page.getByRole("dialog", { name: "Clone" }).getByRole("link", { name: "Open in WebIDE" }).click();
       await openReadme(page);
       await expect(source(page)).toHaveValue(initialContent);
       await expect(source(page)).toBeDisabled();

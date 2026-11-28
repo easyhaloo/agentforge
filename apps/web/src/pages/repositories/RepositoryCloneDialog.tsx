@@ -6,6 +6,11 @@ import { Button, Input, Modal, Select } from "../../shared/ui";
 
 type Scope = "read" | "write";
 
+export function repositoryCloneURL(organizationID: string, repository: string) {
+  const path = [organizationID, ...repository.split("/")].map(encodeURIComponent).join("/");
+  return `${window.location.origin}/git/${path}.git`;
+}
+
 export function RepositoryCloneDialog({ open, onClose, organization, repository }: {
   open: boolean; onClose: () => void; organization: OrganizationSummary; repository: string;
 }) {
@@ -16,7 +21,7 @@ export function RepositoryCloneDialog({ open, onClose, organization, repository 
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
   const active = credential && Date.parse(credential.expires_at) > Date.now() ? credential : undefined;
-  const cloneURL = `${window.location.origin}/git/${[organization.id, ...repository.split("/")].map(encodeURIComponent).join("/")}.git`;
+  const cloneURL = repositoryCloneURL(organization.id, repository);
 
   async function act(action: () => Promise<void>) {
     setBusy(true);

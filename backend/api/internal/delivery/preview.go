@@ -197,6 +197,7 @@ type RepositoryCommit struct {
 	Author     string   `json:"author"`
 	AuthoredAt string   `json:"authored_at"`
 	Subject    string   `json:"subject"`
+	Body       string   `json:"body,omitempty"`
 }
 
 type RepositoryHistoryReader interface {
@@ -210,7 +211,11 @@ func (p *LocalGitProvider) ListHistory(ctx context.Context, organizationID, repo
 	if limit < 1 || limit > 100 {
 		return nil, ErrPreviewPathInvalid
 	}
-	return p.listCommitRange(ctx, organizationID, repository, commitSHA, limit)
+	commits, err := p.listCommitRange(ctx, organizationID, repository, commitSHA, limit, limit == 1)
+	if limit == 1 && errors.Is(err, ErrPreviewTooLarge) {
+		return p.listCommitRange(ctx, organizationID, repository, commitSHA, limit, false)
+	}
+	return commits, err
 }
 
 type RepositoryCommitRangeReader interface {
@@ -222,19 +227,24 @@ func (p *LocalGitProvider) ListCommitRange(ctx context.Context, organizationID, 
 		return nil, false, ErrPreviewPathInvalid
 	}
 	const limit = 100
-	commits, err := p.listCommitRange(ctx, organizationID, repository, baseSHA+".."+headSHA, limit+1)
+	commits, err := p.listCommitRange(ctx, organizationID, repository, baseSHA+".."+headSHA, limit+1, false)
 	if len(commits) > limit {
 		return commits[:limit], true, err
 	}
 	return commits, false, err
 }
 
-func (p *LocalGitProvider) listCommitRange(ctx context.Context, organizationID, repository, revisionRange string, limit int) ([]RepositoryCommit, error) {
+func (p *LocalGitProvider) listCommitRange(ctx context.Context, organizationID, repository, revisionRange string, limit int, includeBody bool) ([]RepositoryCommit, error) {
 	repoPath, err := p.repositoryPath(ctx, organizationID, repository)
 	if err != nil {
 		return nil, err
 	}
 	format := "%H%x00%P%x00%an%x00%aI%x00%s"
+	fieldCount := 5
+	if includeBody {
+		format += "%x00%b"
+		fieldCount++
+	}
 	output, err := p.runPreview(ctx, repoPath, 1<<20, "log", "-z", "--no-show-signature", "--format="+format, "--max-count="+strconv.Itoa(limit), revisionRange, "--")
 	if errors.Is(err, ErrPreviewTooLarge) {
 		return nil, ErrPreviewTooLarge
@@ -244,7 +254,7 @@ func (p *LocalGitProvider) listCommitRange(ctx context.Context, organizationID, 
 	}
 	fields := bytes.Split(output, []byte{0})
 	commits := make([]RepositoryCommit, 0, limit)
-	for i := 0; i+4 < len(fields); i += 5 {
+	for i := 0; i+fieldCount <= len(fields); i += fieldCount {
 		if len(fields[i]) == 0 {
 			continue
 		}
@@ -258,7 +268,11 @@ func (p *LocalGitProvider) listCommitRange(ctx context.Context, organizationID, 
 				return nil, ErrRepositoryInvalid
 			}
 		}
-		commits = append(commits, RepositoryCommit{SHA: sha, Parents: parents, Author: string(fields[i+2]), AuthoredAt: string(fields[i+3]), Subject: string(fields[i+4])})
+		commit := RepositoryCommit{SHA: sha, Parents: parents, Author: string(fields[i+2]), AuthoredAt: string(fields[i+3]), Subject: string(fields[i+4])}
+		if includeBody {
+			commit.Body = strings.TrimRight(string(fields[i+5]), "\r\n")
+		}
+		commits = append(commits, commit)
 	}
 	return commits, nil
 }

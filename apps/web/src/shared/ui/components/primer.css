@@ -519,3 +519,152 @@
   gap: 8px;
   flex-shrink: 0;
 }
+
+.af-popover__content[role="menu"] { padding: 4px; }
+a.af-action-list__item { text-decoration: none; }
+.af-segmented-control {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-md);
+  background: var(--bgColor-neutral-muted);
+}
+.af-segmented-control .af-button {
+  min-height: var(--control-sm);
+  color: var(--af-color-text-secondary);
+}
+.af-segmented-control .af-button[aria-selected="false"]:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--bgColor-neutral-muted);
+  color: var(--af-color-text);
+}
+.af-segmented-control .af-button[role="tab"]:focus-visible { outline-offset: -2px; }
+.af-segmented-control .af-button[aria-selected="true"] {
+  border-color: var(--af-color-border);
+  background: var(--bgColor-overlay);
+  box-shadow: 0 1px 1px light-dark(rgb(31 35 40 / 12%), rgb(0 0 0 / 25%));
+  color: var(--af-color-text);
+  font-weight: 600;
+}
+.af-copy-field__controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.af-copy-field .af-input { border-start-end-radius: 0; border-end-end-radius: 0; }
+.af-copy-field .af-button { margin-inline-start: -1px; border-start-start-radius: 0; border-end-start-radius: 0; }
+.af-copy-field .af-button:focus-visible,
+.af-copy-field .af-input:focus { position: relative; z-index: 1; }
+.af-copy-field__mono { font-family: var(--font-mono); }
+.af-copy-field__status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.af-copy-field__error { display: block; margin-top: 4px; color: var(--af-color-danger); font-size: 12px; }
+
+/* Latest commit */
+.af-commit-bar {
+  min-width: 0;
+  color: var(--af-color-text);
+  background: var(--af-color-surface-raised);
+  font-size: 14px;
+}
+.af-commit-bar__row,
+.af-commit-bar__main,
+.af-commit-bar__details,
+.af-commit-bar__author {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 6px 8px;
+}
+.af-commit-bar__row {
+  position: relative;
+  min-height: 44px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 8px 12px;
+}
+.af-commit-bar__main { flex: 1 1 max-content; flex-wrap: wrap; }
+.af-commit-bar__details { flex-wrap: wrap; margin-inline-start: auto; font-size: 12px; }
+.af-commit-bar__author { font-weight: 600; overflow-wrap: anywhere; }
+.af-commit-bar__author > :first-child { flex: none; }
+.af-commit-bar__details, .af-commit-bar__subject { color: var(--af-color-text-secondary); }
+.af-commit-bar__subject { min-width: 0; overflow-wrap: anywhere; }
+.af-commit-bar__subject > a { display: block; }
+.af-commit-bar__subject > a, .af-commit-bar__details > a { color: inherit; text-decoration: none; }
+.af-commit-bar__subject > a:hover, .af-commit-bar__details > a:not(.af-commit-bar__history):hover {
+  color: var(--af-color-primary);
+  text-decoration: underline;
+}
+.af-commit-bar__pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: var(--af-radius-md);
+  background: transparent;
+  color: var(--af-color-text-secondary);
+  cursor: pointer;
+}
+.af-commit-bar__pill:hover, .af-commit-bar__pill[aria-expanded="true"], .af-commit-bar__toggle {
+  background: var(--af-color-row-hover);
+}
+.af-commit-bar__toggle:hover { color: var(--af-color-text); }
+.af-commit-bar__details > .af-commit-bar__history { gap: 4px; padding-inline: 8px; color: var(--af-color-text); font-weight: 500; }
+.af-commit-bar__history svg { color: var(--af-color-text-secondary); }
+.af-commit-bar__message { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.af-commit-bar__body {
+  border-top: 1px solid var(--af-color-border);
+  padding: 12px 16px;
+  font-family: var(--font-mono);
+}
+.af-commit-bar__preview {
+  position: absolute;
+  z-index: 14;
+  /* Keep the subject’s block position and the row’s inline bounds. */
+  inset-inline-start: 0;
+  width: min(350px, 100%);
+  padding-top: 8px;
+}
+@media (min-width: 720px) {
+  .af-commit-bar:has(.af-commit-bar__body:not([hidden])) .af-commit-bar__preview {
+    inset-block: auto calc(100% - 8px);
+    padding-block: 0 8px;
+  }
+}
+.af-commit-bar__card, .af-commit-checks .af-popover__content {
+  padding: 12px;
+  border: 1px solid var(--af-color-border);
+  border-radius: var(--af-radius-md);
+  color: var(--af-color-text);
+  background: var(--af-color-overlay);
+  box-shadow: var(--shadow-overlay);
+}
+.af-commit-bar__preview-info { display: grid; gap: 8px; margin-top: 8px; }
+.af-commit-bar__preview-info > span { color: var(--af-color-text-secondary); font-size: 12px; }
+.af-commit-bar__preview-info .af-commit-bar__message { max-height: 8em; overflow: auto; }
+.af-commit-bar__preview-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 8px; }
+.af-commit-checks .af-popover { position: static; }
+.af-commit-checks .af-popover__content {
+  width: min(300px, 100vw - 24px);
+  min-width: 0;
+  max-width: 100%;
+  inset-inline: auto 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+@supports (anchor-scope: --commit-check-trigger) {
+  .af-commit-checks { anchor-scope: --commit-check-trigger; }
+  .af-commit-checks .af-popover__trigger { anchor-name: --commit-check-trigger; }
+  .af-commit-checks .af-popover__content {
+    inset-inline-start: clamp(0px, anchor(--commit-check-trigger start), calc(100% - 300px));
+    inset-inline-end: auto;
+  }
+}
+.af-commit-bar__preview-meta a, .af-commit-checks a { color: var(--af-color-primary); }
+.af-commit-checks ul { margin: 6px 0 0; padding: 0; list-style: none; }
+.af-commit-checks li { display: flex; align-items: center; gap: 8px; padding-block: 8px; border-top: 1px solid var(--af-color-border); }
+.af-commit-checks__result { display: grid; flex: 1; min-width: 0; color: var(--af-color-text-secondary); }
+.af-commit-checks li strong { color: var(--af-color-text); }
+.af-commit-check__icon { display: inline-flex; flex: none; }
+.af-commit-check__icon--passed { color: var(--af-color-success); }
+.af-commit-check__icon--pending { color: var(--af-color-warning); }
+.af-commit-check__icon--failed { color: var(--af-color-danger); }

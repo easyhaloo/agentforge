@@ -121,9 +121,6 @@
 }
 
 .repo-file-nav .file-tree-item svg { color: var(--af-color-text-muted); }
-.repo-file-nav .file-tree-item .file-tree-folder-icon {
-  color: light-dark(#54aeff, var(--af-color-text-muted));
-}
 
 .repo-file-nav .file-tree-item:is(a, button) { cursor: pointer; }
 @media (hover: hover) {

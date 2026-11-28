@@ -69,7 +69,29 @@
   "a11y": {
     "secureIcon": "安全"
   },
+  "commitBar": {
+    "example": "最近提交",
+    "exampleSubject": "统一仓库导航",
+    "exampleBody": "统一文件工具栏和分支选择器。\n\n确保键盘焦点始终可见。",
+    "preview": "提交预览",
+    "showMessage": "显示提交说明",
+    "hideMessage": "隐藏提交说明",
+    "history": "提交历史",
+    "count_one": "{{formattedCount}} 次提交",
+    "count_other": "{{formattedCount}} 次提交",
+    "pullRequest": "拉取请求 #{{number}}",
+    "checks": "检查",
+    "details": "详情",
+    "detailsFor": "{{name}} 的详情",
+    "status": { "passed": "已通过", "pending": "等待中", "failed": "未通过" }
+  },
   "components": {
+    "cloneControls": "克隆控件",
+    "fileActions": "文件操作",
+    "previewFile": "预览文件",
+    "archiveFile": "归档文件",
+    "previewSelected": "已选择预览",
+    "copyFailed": "无法复制到剪贴板。您仍可选择并手动复制文本。",
     "searchPlaceholder": "搜索...",
     "searchOptionsPlaceholder": "搜索选项...",
     "submitSearch": "搜索",
