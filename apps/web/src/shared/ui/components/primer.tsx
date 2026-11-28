@@ -1,4 +1,11 @@
-import { useEffect, useRef, type FormEvent, type HTMLAttributes, type ReactNode } from "react";
+import { Clock3, Ellipsis, X } from "lucide-react";
+import { useEffect, useId, useRef, useState, type FormEvent, type HTMLAttributes, type KeyboardEvent, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
+import { useDateFormatting } from "../../i18n/format";
+import { Button, Input, Popover, Tabs, type ButtonProps, type TabsProps } from "./index";
+import { AccountAvatar } from "./AccountAvatar";
+import { Octicon } from "./Octicon";
 
 /* ==========================================================================
    CounterLabel
@@ -309,6 +316,118 @@ export function ActionListItem({
   );
 }
 
+export interface ActionMenuItem {
+  id: string;
+  label: ReactNode;
+  icon?: ReactNode;
+  href?: string;
+  to?: string;
+  onSelect?: () => void;
+  disabled?: boolean;
+}
+
+export interface ActionMenuProps {
+  trigger: ReactNode;
+  triggerVariant?: ButtonProps["variant"];
+  triggerSize?: ButtonProps["size"];
+  triggerClassName?: string;
+  ariaLabel: string;
+  items: readonly ActionMenuItem[];
+}
+
+export function ActionMenu({ trigger, triggerVariant = "secondary", triggerSize = "middle", triggerClassName = "", ariaLabel, items }: ActionMenuProps) {
+  return <Popover trigger={trigger} ariaLabel={ariaLabel} role="menu"
+    triggerClassName={`af-button af-button--${triggerVariant} af-button--${triggerSize} ${triggerClassName}`.trim()}>
+    {dismiss => <ActionList onKeyDown={event => {
+      const keys = ["ArrowDown", "ArrowUp", "Home", "End"];
+      if (!keys.includes(event.key)) return;
+      event.preventDefault();
+      const enabled = Array.from(event.currentTarget.querySelectorAll<HTMLElement>("[role=menuitem]:not(:disabled)"));
+      if (!enabled.length) return;
+      const index = enabled.findIndex(item => item === event.target);
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      const next = event.key === "Home" ? 0 : event.key === "End" ? enabled.length - 1
+        : (index + step + enabled.length) % enabled.length;
+      enabled[next]?.focus();
+    }}>
+      {items.map(({ id, label, icon, href, to, onSelect, disabled }) => {
+        const content = <span className="af-action-list__lead">
+          {icon && <span className="af-action-list__icon" aria-hidden="true">{icon}</span>}{label}
+        </span>;
+        const props = {
+          role: "menuitem",
+          className: "af-action-list__item",
+          tabIndex: -1,
+          onClick: () => { dismiss(); onSelect?.(); },
+        };
+        const onLinkKeyDown = (event: KeyboardEvent<HTMLAnchorElement>) => {
+          if (event.key !== " ") return;
+          event.preventDefault();
+          event.currentTarget.click();
+        };
+        if (!disabled && to) return <Link key={id} to={to} {...props} onKeyDown={onLinkKeyDown}>{content}</Link>;
+        if (!disabled && href) return <a key={id} href={href} {...props} onKeyDown={onLinkKeyDown}>{content}</a>;
+        return <button key={id} type="button" disabled={disabled} {...props}>{content}</button>;
+      })}
+    </ActionList>}
+  </Popover>;
+}
+
+export type SegmentedControlProps = Omit<TabsProps, "className">;
+
+export function SegmentedControl(props: SegmentedControlProps) {
+  return <Tabs {...props} className="af-segmented-control"/>;
+}
+
+export interface CopyFieldProps {
+  value: string;
+  ariaLabel: string;
+  copyAriaLabel: string;
+  copiedLabel: string;
+  monospace?: boolean;
+}
+
+export function CopyField({ value, ariaLabel, copyAriaLabel, copiedLabel, monospace = true }: CopyFieldProps) {
+  const { t } = useTranslation("common");
+  const [feedback, setFeedback] = useState<{ value: string; success: boolean }>();
+  const timeout = useRef<number>(undefined);
+  const attempt = useRef(0);
+  useEffect(() => {
+    setFeedback(undefined);
+    return () => {
+      attempt.current++;
+      window.clearTimeout(timeout.current);
+    };
+  }, [value]);
+  const status = feedback?.value === value ? feedback : undefined;
+
+  async function copy() {
+    const current = ++attempt.current;
+    window.clearTimeout(timeout.current);
+    let success = false;
+    try {
+      await navigator.clipboard.writeText(value);
+      success = true;
+    } catch {
+      // Keep the field selectable when clipboard permission is unavailable.
+    }
+    if (current !== attempt.current) return;
+    setFeedback({ value, success });
+    timeout.current = window.setTimeout(() => setFeedback(undefined), 2000);
+  }
+
+  return <div className="af-copy-field">
+    <div className="af-copy-field__controls">
+      <Input readOnly value={value} aria-label={ariaLabel} className={monospace ? "af-copy-field__mono" : undefined}/>
+      <Button onClick={() => void copy()} aria-label={status?.success ? copiedLabel : copyAriaLabel}
+        title={status?.success ? copiedLabel : copyAriaLabel}><Octicon name={status?.success ? "check" : "copy"}/></Button>
+    </div>
+    <span role="status" className={status && !status.success ? "af-copy-field__error" : "af-copy-field__status"}>
+      {status?.success ? copiedLabel : status ? t("components.copyFailed") : ""}
+    </span>
+  </div>;
+}
+
 /* ==========================================================================
    DiffStat (+N / -M & 5 proportional blocks)
    ========================================================================== */
@@ -372,6 +491,167 @@ export function DiffStat({
       )}
     </span>
   );
+}
+
+export type CommitCheckStatus = "passed" | "pending" | "failed";
+export interface CommitCheck {
+  id: string;
+  name: string;
+  status: CommitCheckStatus;
+  detailsTo?: string;
+}
+
+function CommitCheckIcon({ status }: { status: CommitCheckStatus }) {
+  return <span className={`af-commit-check__icon af-commit-check__icon--${status}`} aria-hidden="true">
+    {status === "passed" ? <Octicon name="check"/> : status === "failed" ? <X size={16}/> : <Clock3 size={16}/>}
+  </span>;
+}
+
+function CommitChecksPopover({ checks }: { checks: readonly CommitCheck[] }) {
+  const { t } = useTranslation("common");
+  if (!checks.length) return null;
+  const status = checks.some(check => check.status === "failed") ? "failed"
+    : checks.some(check => check.status === "pending") ? "pending" : "passed";
+  const label = t("commitBar.checks");
+  return <div className="af-commit-checks">
+    <Popover dismissOnBlur ariaLabel={label} triggerTitle={`${label} · ${t(`commitBar.status.${status}`)}`}
+      triggerClassName="af-commit-bar__pill" trigger={<CommitCheckIcon status={status}/>}>
+      <strong>{label}</strong>
+      <ul>
+        {checks.map(check => <li key={check.id}>
+          <CommitCheckIcon status={check.status}/>
+          <div className="af-commit-checks__result">
+            <strong>{check.name}</strong>
+            <span>{t(`commitBar.status.${check.status}`)}</span>
+          </div>
+          {check.detailsTo && <Link to={check.detailsTo} aria-label={t("commitBar.detailsFor", { name: check.name })}>{t("commitBar.details")}</Link>}
+        </li>)}
+      </ul>
+    </Popover>
+  </div>;
+}
+
+export interface LatestCommitSummary {
+  author: string;
+  avatarUrl?: string;
+  subject: string;
+  authoredAt: string;
+  body?: string;
+  pullRequest?: { number: number; to: string };
+  diffStat?: Pick<DiffStatProps, "additions" | "deletions">;
+  checks?: readonly CommitCheck[];
+}
+
+function CommitSubjectPreview({ commit, to, time }: { commit: LatestCommitSummary; to: string; time: ReactNode }) {
+  const { t } = useTranslation("common");
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+  const cardId = useId();
+  const subject = useRef<HTMLAnchorElement>(null);
+  const card = useRef<HTMLDivElement>(null);
+  const closeTimer = useRef<number>(undefined);
+  const open = !dismissed && (hovered || focused);
+
+  useEffect(() => () => window.clearTimeout(closeTimer.current), []);
+
+  useEffect(() => {
+    if (!open) return;
+    const onEscape = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      const activeElement = document.activeElement;
+      if (activeElement?.closest('[role="dialog"], [role="menu"], dialog[open]')) return;
+      if (card.current?.contains(activeElement)) subject.current?.focus();
+      setDismissed(true);
+    };
+    document.addEventListener("keydown", onEscape);
+    return () => document.removeEventListener("keydown", onEscape);
+  }, [open]);
+
+  return <div className="af-commit-bar__subject"
+    onPointerEnter={event => {
+      if (event.pointerType !== "mouse") return;
+      window.clearTimeout(closeTimer.current);
+      if (!hovered) setDismissed(false);
+      setHovered(true);
+    }}
+    onPointerLeave={event => {
+      if (event.pointerType !== "mouse") return;
+      closeTimer.current = window.setTimeout(() => setHovered(false), 180);
+    }}
+    onFocus={event => {
+      if (event.currentTarget.contains(event.relatedTarget)) return;
+      setFocused(true);
+      setDismissed(false);
+    }}
+    onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false); }}>
+    <Link ref={subject} to={to} aria-describedby={open ? cardId : undefined}>{commit.subject}</Link>
+    {open && <div ref={card} className="af-commit-bar__preview">
+      <div className="af-commit-bar__card" aria-label={t("commitBar.preview")} role="group">
+        <strong>{commit.subject}</strong>
+        <div id={cardId} className="af-commit-bar__preview-info">
+          {commit.body?.trim() && <div className="af-commit-bar__message">{commit.body}</div>}
+          <span>{commit.author} · {time}</span>
+        </div>
+        {(commit.pullRequest || commit.diffStat) && <div className="af-commit-bar__preview-meta">
+          {commit.pullRequest && <Link to={commit.pullRequest.to}>{t("commitBar.pullRequest", { number: commit.pullRequest.number })}</Link>}
+          {commit.diffStat && <DiffStat {...commit.diffStat}/>}
+        </div>}
+      </div>
+    </div>}
+  </div>;
+}
+
+export interface LatestCommitBarProps {
+  sha: string;
+  commit?: LatestCommitSummary;
+  commitTo: string;
+  historyTo: string;
+  commitCount?: number;
+  fallback?: ReactNode;
+  className?: string;
+}
+
+export function LatestCommitBar({ sha, commit, commitTo, historyTo, commitCount, fallback, className }: LatestCommitBarProps) {
+  return <header className={["af-commit-bar", className].filter(Boolean).join(" ")}>
+    <LatestCommitBarContent key={sha} sha={sha} commit={commit} commitTo={commitTo} historyTo={historyTo}
+      commitCount={commitCount} fallback={fallback}/>
+  </header>;
+}
+
+function LatestCommitBarContent({ sha, commit, commitTo, historyTo, commitCount, fallback }: LatestCommitBarProps) {
+  const { t, i18n } = useTranslation("common");
+  const { formatDateTime, formatRelativeTime } = useDateFormatting();
+  const [expanded, setExpanded] = useState(false);
+  const bodyId = useId();
+  const body = commit?.body?.trim() ? commit.body : undefined;
+  const time = commit?.authoredAt && <time dateTime={commit.authoredAt} title={formatDateTime(commit.authoredAt)}>{formatRelativeTime(commit.authoredAt)}</time>;
+  const countLabel = commitCount === undefined ? t("commitBar.history") : t("commitBar.count", {
+    count: commitCount, formattedCount: new Intl.NumberFormat(i18n.resolvedLanguage).format(commitCount),
+  });
+  const toggleLabel = t(expanded ? "commitBar.hideMessage" : "commitBar.showMessage");
+
+  return <>
+    <div className="af-commit-bar__row">
+      <div className="af-commit-bar__main">
+        {commit ? <>
+          <span className="af-commit-bar__author"><AccountAvatar userId={commit.author} size={22} src={commit.avatarUrl}/>{commit.author}</span>
+          <CommitSubjectPreview commit={commit} to={commitTo} time={time}/>
+          {body && <button type="button" className="af-commit-bar__pill af-commit-bar__toggle" aria-label={toggleLabel}
+            aria-expanded={expanded} aria-controls={bodyId} title={toggleLabel} onClick={() => setExpanded(value => !value)}>
+            <Ellipsis size={16} aria-hidden="true"/>
+          </button>}
+          {commit.checks && <CommitChecksPopover checks={commit.checks}/>}
+        </> : fallback}
+      </div>
+      <div className="af-commit-bar__details">
+        {sha && <Link to={commitTo} title={sha}><code>{sha.slice(0, 7)}</code></Link>}
+        {time}
+        <Link className="af-commit-bar__pill af-commit-bar__history" to={historyTo}><Octicon name="history"/>{countLabel}</Link>
+      </div>
+    </div>
+    {body && <div id={bodyId} className="af-commit-bar__body af-commit-bar__message" hidden={!expanded}>{body}</div>}
+  </>;
 }
 
 /* ==========================================================================

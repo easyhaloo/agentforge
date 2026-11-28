@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ActionList,
   ActionListGroup,
   ActionListItem,
+  ActionMenu,
   Alert,
   AsyncSelect,
   BorderBox,
@@ -14,6 +15,7 @@ import {
   ButtonGroup,
   Checkbox,
   ConfirmDialog,
+  CopyField,
   CounterLabel,
   DataTable,
   DatePicker,
@@ -27,6 +29,7 @@ import {
   FormItem,
   Input,
   Label,
+  LatestCommitBar,
   Loading,
   Modal,
   NotificationProvider,
@@ -35,6 +38,7 @@ import {
   Popover,
   RadioGroup,
   SearchInput,
+  SegmentedControl,
   Select,
   Skeleton,
   StateLabel,
@@ -94,6 +98,8 @@ function UIShowcaseContent() {
   });
   const [navTab, setNavTab] = useState("code");
   const [settingsSection, setSettingsSection] = useState("members");
+  const cloneModeId = useId();
+  const [cloneMode, setCloneMode] = useState("https");
   const [filterQuery, setFilterQuery] = useState("is:changeset is:open");
   const [submittedFilter, setSubmittedFilter] = useState("is:changeset is:open");
   const [diffViewMode, setDiffViewMode] = useState<"unified" | "split">("unified");
@@ -409,6 +415,35 @@ function UIShowcaseContent() {
           <Button onClick={() => setDrawerOpen(true)}>Open drawer</Button>
           <Button variant="danger" onClick={() => setConfirmOpen(true)}>Confirm destructive action</Button>
           <Popover trigger="Show contextual info"><div><b>Popover content</b><p>Use for short contextual details and lightweight actions.</p></div></Popover>
+          <ActionMenu ariaLabel={t("components.fileActions")} trigger={`${t("components.fileActions")} ▾`} items={[
+            { id: "preview", label: t("components.previewFile"), onSelect: () => notify({ message: t("components.previewSelected") }) },
+            { id: "archive", label: t("components.archiveFile"), disabled: true },
+          ]}/>
+        </div>
+        <div className="af-showcase-card">
+          <h4>{t("components.cloneControls")}</h4>
+          <SegmentedControl id={cloneModeId} ariaLabel={t("repositories:clone.protocol")} value={cloneMode} onChange={setCloneMode}
+            items={[{ key: "https", label: "HTTPS" }, { key: "cli", label: "CLI" }]}/>
+          <div id={`${cloneModeId}-panel`} role="tabpanel" aria-labelledby={`${cloneModeId}-tab-${cloneMode}`}>
+            <CopyField ariaLabel={t(cloneMode === "cli" ? "repositories:clone.command" : "repositories:clone.url")}
+              copyAriaLabel={t(cloneMode === "cli" ? "repositories:clone.copyCommand" : "repositories:clone.copyUrl")} copiedLabel={t("repositories:clone.copied")}
+              value={cloneMode === "cli" ? "git clone https://example.com/demo.git" : "https://example.com/demo.git"}/>
+          </div>
+        </div>
+      </section>
+
+      <section className="af-showcase-section" aria-label={t("commitBar.example")}>
+        <div className="af-showcase-card">
+          <h4>{t("commitBar.example")}</h4>
+          <LatestCommitBar sha="e491d28de69ea120659134b6aba78e4a003cb638" commitTo="#example-commit"
+            historyTo="#example-history" commitCount={693} commit={{
+              author: "Alex Rivera", subject: t("commitBar.exampleSubject"), body: t("commitBar.exampleBody"),
+              authoredAt: "2026-11-25T14:00:00Z", pullRequest: { number: 184, to: "#example-pull" },
+              diffStat: { additions: 28, deletions: 6 }, checks: [
+                { id: "build", name: "CI / build", status: "passed", detailsTo: "#example-build" },
+                { id: "e2e", name: "CI / e2e", status: "passed", detailsTo: "#example-e2e" },
+              ],
+            }}/>
         </div>
       </section>
 

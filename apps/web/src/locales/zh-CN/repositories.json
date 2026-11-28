@@ -392,6 +392,14 @@
     "commit": "提交"
   },
   "clone": {
+    "transportUnavailable": "此仓库暂不支持通过平台克隆。",
+    "options": "克隆选项",
+    "local": "本地",
+    "protocol": "克隆方式",
+    "command": "克隆命令",
+    "copyCommand": "复制命令",
+    "manageCredentials": "管理 Git 凭证",
+    "sshUnavailable": "暂不支持通过 SSH 克隆。请使用 HTTPS 或 CLI 克隆此仓库。",
     "title": "克隆",
     "url": "克隆地址",
     "copyUrl": "复制地址",
@@ -408,6 +416,9 @@
     "failed": "无法管理 Git 凭据。"
   },
   "browser": {
+    "addFile": "添加文件",
+    "createFile": "创建新文件",
+    "uploadFiles": "上传文件",
     "watch": "关注议题",
     "unwatch": "取消关注议题",
     "retryWatch": "重试加载关注状态",
@@ -491,6 +502,8 @@
     "sourceFailed": "无法读取源文件"
   },
   "refPicker": {
+    "allBranches": "查看所有分支",
+    "allTags": "查看所有标签",
     "title": "切换分支或标签",
     "search": "搜索分支和标签",
     "branches": "分支",
@@ -947,6 +960,8 @@
     }
   },
   "workspace": {
+    "newFileName": "新文件名",
+    "uploadTextFile": "选择 UTF-8 文本文件（最多 2 MiB）",
     "title": "工作区 WebIDE",
     "description": "{{repository}} · 隔离的工作区编辑器",
     "create": "新建工作区",
@@ -985,6 +1000,9 @@
       "modified": "已修改"
     },
     "errors": {
+      "invalidNewFile": "请输入不含路径分隔符的有效文件名。",
+      "fileExists": "该名称已存在。",
+      "invalidUpload": "请选择不超过 2 MiB 的 UTF-8 文本文件。",
       "createFailed": "无法创建工作区",
       "readFailed": "无法读取文件",
       "changesetFailed": "无法创建变更集",

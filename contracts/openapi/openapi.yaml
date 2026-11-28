@@ -1477,6 +1477,9 @@ paths:
                         author: { type: string }
                         authored_at: { type: string, format: date-time }
                         subject: { type: string }
+                        body:
+                          type: string
+                          description: Commit message after the subject. Included only for limit=1 when non-empty and within the preview output limit.
         "400": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }

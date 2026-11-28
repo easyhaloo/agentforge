@@ -253,7 +253,7 @@ export async function installApiMocks(page: Page, { organizations = [demoOrganiz
       const previous = "b".repeat(40);
       const ref = url.searchParams.get("ref");
       const commit_sha = ["refs/heads/release", "refs/tags/v0.1.0", previous].includes(ref ?? "") ? previous : main;
-      if (path.endsWith("/refs")) return json({ repository, default_branch: "main", resolved_commit_sha: main, items: [
+      if (path.endsWith("/refs")) return json({ repository, default_branch: "main", resolved_commit_sha: main, git_credentials_available: true, items: [
         { kind: "branch", name: "main", sha: main }, { kind: "branch", name: "release", sha: previous }, { kind: "tag", name: "v0.1.0", sha: previous },
       ] });
       if (path.endsWith("/tree")) return json({ repository, commit_sha, path: "", items: [{ name: "README.md", path: "README.md", kind: "file", mode: "100644", sha: previous, size: 12 }] });

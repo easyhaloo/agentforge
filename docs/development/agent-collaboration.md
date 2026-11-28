@@ -35,6 +35,16 @@
 3. **集成复验**。Codex 集成审查通过的变更，在集成后的版本亲自运行适用检查。前端**必须**运行 `npm test`、`npm run build` 以及 Playwright E2E 验证（`npm run test:e2e` 或覆盖受影响页面的定向 `.pw.ts` 用例），并**保存/提供对应 UI 状态的浏览器截图**作为交付验收依据。后端按 [测试环境指南](../testing/setup.md) 配置测试数据库，运行 `go test ./...` 和 `go build ./cmd/server`。受影响的用户旅程按 [E2E 指南](../testing/e2e.md) 补齐并运行 `npm run test:e2e`。UI 变更还要对照设计检查浏览器中的关键状态与布局，并确保提供对应截图。纯文档改动检查链接、入口引用和文档差异。
 4. **交付**。Codex 汇报已实现内容、Review 结论、验证结果及遗漏的检查。适用的验收项失败或未运行时，说明原因和影响，标记为待验证或阻塞。
 
+## 主 Agent 与 Codex 协同标准工作流（UI 与复用组件优先）
+
+当由主 Agent 统筹、通过 `agent-orchestrator`（`@codex`）推进前端 UI 对齐与组件开发时，遵循以下 5 步闭环：
+
+1. **主 Agent 制定设计规范与 UI 实现方案**：主 Agent 先对照参考图（如 GitHub UI）与现有代码/API 数据边界完成调研，优先规划 `apps/web/src/shared/ui` 可复用基础组件的 API、交互状态、主题 Token、键盘/ARIA 无障碍及 `en-US`/`zh-CN` 文案规范，并将方案落盘至 `docs/plans/<topic>.md`。
+2. **驱动 Codex 复用组件优先实现与业务集成**：由 `@codex` 严格按设计方案先实现或扩展 `shared/ui` 可复用组件（含单元测试与 `ui-showcase` 示例），再集成到目标业务页面；禁止在业务页面重复造轮子。
+3. **驱动 Codex 代码审查与就地修复**：由 `@codex` 对照 [AGENTS.md](../../AGENTS.md)、[前端开发规范](frontend.md) 及设计文档审查完整 `git diff`（核查 TypeScript 严格模式/无 `any`、双语 i18n、焦点恢复与 `Escape` 隔离、浅/深色主题与 320 px 窄屏适配），发现问题当场修复。
+4. **驱动 Codex 完成全链路验证与真实截图报告**：前端改动必须完成 `npm test`、`npm run build` 与 Playwright E2E 验证；相关 E2E 用例、Playwright 截图脚本、关键页面与交互状态的真实浏览器截图采集，以及含复用组件清单、审查结论、精确测试计数与内嵌截图的中文验收报告，**均由 `@codex` 完成实现与输出**，主 Agent 负责核验截图与报告后交付。
+5. **分支与 PR/MR 规范交付**：基于最新 `origin/main` 拉取特性分支，仅提交本次相关改动并遵循 `type(scope): description` 提交格式；推送前先执行 `git pull --rebase` 同步基线并通过 pre-push 校验，创建或更新 PR/MR。
+
 ## 持续维护
 
 每次新任务都从 [AGENTS.md](../../AGENTS.md) 和 [CLAUDE.md](../../CLAUDE.md) 中的入口读取本规范。用户确认了新规则、工具行为变化或同类问题经验证反复出现时，由当次 Codex 负责人更新对应条款。协作流程改在本文，技术标准改在对应开发指南。涉及多处时随同一变更审查链接和表述，历史通过 Git 追溯。

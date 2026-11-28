@@ -83,7 +83,8 @@ func TestLocalGitPreviewListsCommitHistoryPinnedToRevision(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(repository, "README.md"), []byte("second\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	gitTest(t, repository, "commit", "-am", "second commit")
+	body := "Explain the change.\n\nPreserve the second paragraph."
+	gitTest(t, repository, "commit", "-am", "second commit", "-m", body)
 	second := stringTrim(gitTest(t, repository, "rev-parse", "HEAD"))
 
 	provider, err := NewLocalGitProvider(root, 10*time.Second)
@@ -94,15 +95,29 @@ func TestLocalGitPreviewListsCommitHistoryPinnedToRevision(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(history) != 2 || history[0].SHA != second || history[0].Subject != "second commit" || history[1].SHA != first {
+	if len(history) != 2 || history[0].SHA != second || history[0].Subject != "second commit" || history[0].Body != "" || history[1].SHA != first {
 		t.Fatalf("unexpected history: %#v", history)
 	}
-	pinned, err := provider.ListHistory(context.Background(), "org-a", "team/history", first, 10)
+	latest, err := provider.ListHistory(context.Background(), "org-a", "team/history", second, 1)
+	if err != nil || len(latest) != 1 || latest[0].SHA != second || latest[0].Body != body {
+		t.Fatalf("single-commit history should include the message body: %#v, %v", latest, err)
+	}
+	pinned, err := provider.ListHistory(context.Background(), "org-a", "team/history", first, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(pinned) != 1 || pinned[0].SHA != first {
+	if len(pinned) != 1 || pinned[0].SHA != first || pinned[0].Body != "" {
 		t.Fatalf("history was not pinned to requested commit: %#v", pinned)
+	}
+	messageFile := filepath.Join(t.TempDir(), "message")
+	if err := os.WriteFile(messageFile, []byte("large body\n\n"+strings.Repeat("x", 1<<20)), 0600); err != nil {
+		t.Fatal(err)
+	}
+	gitTest(t, repository, "commit", "--allow-empty", "-F", messageFile)
+	large := stringTrim(gitTest(t, repository, "rev-parse", "HEAD"))
+	latest, err = provider.ListHistory(context.Background(), "org-a", "team/history", large, 1)
+	if err != nil || len(latest) != 1 || latest[0].SHA != large || latest[0].Subject != "large body" || latest[0].Body != "" {
+		t.Fatalf("oversized body should leave the commit summary available: got %d commits, %v", len(latest), err)
 	}
 	if _, err := provider.ListHistory(context.Background(), "org-a", "team/history", second, 101); err != ErrPreviewPathInvalid {
 		t.Fatalf("expected invalid limit rejection, got %v", err)

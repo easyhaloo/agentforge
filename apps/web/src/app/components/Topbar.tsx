@@ -3,8 +3,7 @@ import { Sparkles } from "lucide-react";
 import { Link } from "react-router-dom";
 import { flatPaths, orgPath } from "../../shared/routing";
 import { useTranslation } from "react-i18next";
-import { SearchInput } from "../../shared/ui";
-import { TopbarIcon } from "./TopbarIcon";
+import { Octicon, SearchInput } from "../../shared/ui";
 import { labelToNavKey } from "../navigation-labels";
 import { UserMenu } from "./UserMenu";
 
@@ -40,13 +39,13 @@ export function Topbar({ focused, label, pageLabelId, onSearch, onSignOut, navig
         />
         {organizationHandle && <div className="topbar-shortcuts">
           <Link className="workspace-icon" to={orgPath(organizationHandle, "issues")} aria-label={t("navigation:topbar.allIssues")} title={t("navigation:topbar.allIssues")}>
-            <TopbarIcon name="issue-opened" />
+            <Octicon name="issue-opened" />
           </Link>
           <Link className="workspace-icon" to={orgPath(organizationHandle, "changesets")} aria-label={t("navigation:topbar.allPullRequests")} title={t("navigation:topbar.allPullRequests")}>
-            <TopbarIcon name="git-pull-request" />
+            <Octicon name="git-pull-request" />
           </Link>
           <Link className="workspace-icon" to={orgPath(organizationHandle, "repositories")} aria-label={t("navigation:topbar.allRepositories")} title={t("navigation:topbar.allRepositories")}>
-            <TopbarIcon name="repo" />
+            <Octicon name="repo" />
           </Link>
         </div>}
         <UserMenu onSignOut={onSignOut} />

@@ -1,6 +1,8 @@
 GitHub Octicons (triangle-circle-16, check-circle-fill-16, x-circle-fill-16,
 chevron-right-12, chevron-down-12, file-directory-fill-16,
-file-directory-open-fill-16, file-16)
+file-directory-open-fill-16, file-16, history-16, code-16, terminal-16,
+copy-16, check-16, git-branch-16, tag-16, plus-16, upload-16, question-16,
+repo-16, repo-locked-16, repo-forked-16, issue-opened-16, git-pull-request-16)
 https://github.com/primer/octicons
 
 MIT License

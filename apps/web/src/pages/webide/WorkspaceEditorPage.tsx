@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import { FileCode2, Folder, Save, Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button, Checkbox, Input, TextArea } from "../../shared/ui";
@@ -21,6 +21,13 @@ export function WorkspaceEditorPage({ organization, onNotify }: Props) {
   const { t } = useTranslation("repositories");
   const { owner = "", repo = "" } = useParams();
   const repository = owner + "/" + repo;
+  const [params] = useSearchParams();
+  const action = params.get("add");
+  const addingFile = organization.role !== "viewer" && (action === "create" || action === "upload");
+  const initialDirectory = addingFile ? params.get("dir") ?? "" : "";
+  const [newName, setNewName] = useState("");
+  const [upload, setUpload] = useState<File>();
+  const [uploadKey, setUploadKey] = useState(0);
   const [requiresSignoff, setRequiresSignoff] = useState(false);
   const [signoff, setSignoff] = useState(false);
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
@@ -49,15 +56,60 @@ export function WorkspaceEditorPage({ organization, onNotify }: Props) {
   const createWorkspace = async () => {
     setLoading(true); setError("");
     try {
-      const result = await workspaceAPI.create(organization.id, repository);
+      const result = await workspaceAPI.create(organization.id, repository, addingFile ? params.get("ref") ?? "" : "");
       setWorkspace(result.workspace);
       setRequiresSignoff(Boolean(result.web_commit_signoff_required));
-      setDirectory("");
-      await loadTree(result.workspace.id);
+      setDirectory(initialDirectory);
+      await loadTree(result.workspace.id, initialDirectory);
       await loadDiff(result.workspace.id);
       onNotify(t("repositories:workspace.created"));
     } catch (cause) {
       setError(translateError(cause, t, "repositories:workspace.errors.createFailed"));
+    } finally { setLoading(false); }
+  };
+
+  const addFile = async () => {
+    if (!addingFile || !workspace || workspace.status !== "active" || dirty || loading) return;
+    const name = (action === "upload" ? upload?.name : newName.trim()) ?? "";
+    if (!name || name === "." || name === ".." || /[/\\]/.test(name)) {
+      setError(t("workspace.errors.invalidNewFile"));
+      return;
+    }
+    const path = directory ? `${directory}/${name}` : name;
+    setLoading(true);
+    setError("");
+    try {
+      const current = await workspaceAPI.tree(organization.id, workspace.id, directory);
+      if (current.items.some(item => item.name === name)) {
+        setError(t("workspace.errors.fileExists"));
+        return;
+      }
+      let initialContent = "";
+      if (upload && action === "upload") {
+        // ponytail: Workspace writes use UTF-8 JSON, so binary uploads need a binary write endpoint.
+        if (upload.size > 2 * 1024 * 1024) {
+          setError(t("workspace.errors.invalidUpload"));
+          return;
+        }
+        try {
+          initialContent = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(await upload.arrayBuffer());
+          if (initialContent.includes("\0")) throw new Error();
+        } catch {
+          setError(t("workspace.errors.invalidUpload"));
+          return;
+        }
+      }
+      const saved = await workspaceAPI.writeFile(organization.id, workspace.id, path, initialContent, 0);
+      setSelected(saved);
+      setContent(saved.content);
+      setNewName("");
+      setUpload(undefined);
+      if (action === "upload") setUploadKey(key => key + 1);
+      await loadTree(workspace.id, directory);
+      await loadDiff(workspace.id);
+      onNotify(t("workspace.saved"));
+    } catch (cause) {
+      setError(translateError(cause, t, "repositories:workspace.errors.saveFailed"));
     } finally { setLoading(false); }
   };
 
@@ -124,14 +176,22 @@ export function WorkspaceEditorPage({ organization, onNotify }: Props) {
       onChange={event => setSignoff(event.target.checked)} />
       <a href="https://developercertificate.org/" target="_blank" rel="noreferrer">{t("webide.readDco")}</a>
     </div>}
+    {addingFile && workspace && <form className="repo-toolbar repo-workspace-add" onSubmit={event => { event.preventDefault(); void addFile(); }}>
+      {action === "upload" ? <Input type="file" key={uploadKey} label={t("workspace.uploadTextFile")}
+        disabled={loading || dirty} onChange={event => setUpload(event.target.files?.[0])}/>
+        : <Input label={t("workspace.newFileName")} value={newName} disabled={loading || dirty} onChange={event => setNewName(event.target.value)}/>}
+      <Button type="submit" disabled={loading || dirty || !(action === "upload" ? upload : newName.trim())}>
+        {t(action === "upload" ? "browser.uploadFiles" : "browser.createFile")}
+      </Button>
+    </form>}
     {error && <div className="org-error" role="alert">{error}</div>}
     {showDiff && <div className="card" style={{padding:12,marginBottom:12}}><h3>{t("repositories:workspace.changesHeading")}</h3>{diffItems.length ? <ul>{diffItems.map(item=><li key={item.path}><code>{item.path}</code> · {t(`repositories:${workspaceDiffStatusKey(item.status)}`)} · v{item.version}</li>)}</ul> : <p className="changeset-hint">{t("repositories:workspace.noChanges")}</p>}</div>}
-    <div className="card" style={{display:"grid",gridTemplateColumns:"minmax(220px, 28%) minmax(0,1fr)",minHeight:520,overflow:"hidden"}}>
-      <aside style={{borderRight:"1px solid var(--border, #ddd)",padding:12,minWidth:0}}>
+    <div className="card repo-workspace-grid">
+      <aside>
         <div style={{display:"flex",gap:8,alignItems:"center"}}><Search size={14}/><Input aria-label={t("repositories:workspace.searchLabel")} value={query} onChange={event=>setQuery(event.target.value)} placeholder={t("repositories:workspace.filterPlaceholder")} style={{width:"100%"}}/></div>
         <div style={{marginTop:12,display:"grid",gap:4}}>
-          {directory && <Button className="button link" onClick={()=>{const parent=directory.split("/").slice(0,-1).join("/");setDirectory(parent);if(workspace)void loadTree(workspace.id,parent);}}>..</Button>}
-          {visible.map(item=><Button key={item.path} className="button link" onClick={()=>void openFile(item)} style={{justifyContent:"flex-start",overflowWrap:"anywhere"}}>
+          {directory && <Button className="button link" disabled={addingFile && (dirty || loading)} onClick={()=>{const parent=directory.split("/").slice(0,-1).join("/");setDirectory(parent);if(workspace)void loadTree(workspace.id,parent);}}>..</Button>}
+          {visible.map(item=><Button key={item.path} className="button link" disabled={addingFile && (dirty || loading)} onClick={()=>void openFile(item)} style={{justifyContent:"flex-start",overflowWrap:"anywhere"}}>
             {item.kind==="tree"?<Folder size={14}/>:<FileCode2 size={14}/>} {item.name}
           </Button>)}
           {!visible.length && <p className="changeset-hint">{workspace?t("repositories:workspace.emptyDirectory"):t("repositories:workspace.emptyWorkspace")}</p>}
@@ -142,7 +202,7 @@ export function WorkspaceEditorPage({ organization, onNotify }: Props) {
           <strong>{selected?.path ?? t("repositories:workspace.selectFile")}</strong>
           <span className="changeset-hint">{dirty?t("repositories:workspace.unsaved"):selected?t(`repositories:${workspaceSourceKey(selected.source)}`):t("repositories:workspace.readOnly")}</span>
         </div>
-        <TextArea aria-label={t("repositories:workspace.editorLabel")} spellCheck={false} value={content} onChange={event=>{setContent(event.target.value);setDirty(true);}} disabled={!selected || workspace?.status!=="active"} style={{flex:1,minHeight:440,width:"100%",resize:"vertical",fontFamily:"ui-monospace, SFMono-Regular, Menlo, monospace",fontSize:13,lineHeight:1.55,padding:12,border:"1px solid var(--border, #ccc)",borderRadius:8,background:"var(--surface, #fff)",color:"inherit"}}/>
+        <TextArea aria-label={t("repositories:workspace.editorLabel")} spellCheck={false} value={content} onChange={event=>{setContent(event.target.value);setDirty(true);}} disabled={loading || !selected || workspace?.status!=="active"} style={{flex:1,minHeight:440,width:"100%",resize:"vertical",fontFamily:"ui-monospace, SFMono-Regular, Menlo, monospace",fontSize:13,lineHeight:1.55,padding:12,border:"1px solid var(--border, #ccc)",borderRadius:8,background:"var(--surface, #fff)",color:"inherit"}}/>
       </main>
     </div>
     {loading && <p className="changeset-hint" role="status">{t("repositories:workspace.loading")}</p>}
