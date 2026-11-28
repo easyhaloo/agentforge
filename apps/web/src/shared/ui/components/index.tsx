@@ -1138,15 +1138,24 @@ export function Popover({ trigger, children, placement = "bottom", ariaLabel, tr
     const onPointerDown = (event: PointerEvent) => {
       if (event.target instanceof Node && !rootRef.current?.contains(event.target)) setOpen(false);
     };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
+      dismiss();
+    };
     document.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
     const content = contentRef.current;
     const focusable = content?.querySelectorAll<HTMLElement>(
       'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])',
     );
     (focusable?.[openAtEnd.current ? focusable.length - 1 : 0] ?? content)?.focus();
     openAtEnd.current = false;
-    return () => document.removeEventListener("pointerdown", onPointerDown);
-  }, [open]);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open, dismiss]);
 
   return (
     <div ref={rootRef} className="af-popover" onKeyDown={open ? event => {
