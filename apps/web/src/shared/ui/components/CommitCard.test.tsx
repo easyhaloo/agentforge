@@ -89,10 +89,13 @@ describe("CommitCard", () => {
           fireEvent.mouseEnter(trigger);
           act(() => vi.advanceTimersByTime(150));
           const profile = screen.getByRole("region", { name: label });
+          expect(trigger).toHaveAttribute("aria-expanded", "true");
+          expect(trigger).toHaveAttribute("aria-controls", profile.id);
           expect(within(profile).getByText(`${name}’s bio`)).toBeVisible();
           if (name === "Bob") fireEvent.click(trigger);
           fireEvent.keyDown(document.body, { key: "Escape" });
           expect(profile).not.toBeInTheDocument();
+          expect(trigger).toHaveAttribute("aria-expanded", "false");
         }
       }
       expect(onClick).toHaveBeenCalledTimes(2);
