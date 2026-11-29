@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from "react";
-import { Search, Users } from "lucide-react";
+import { Users } from "lucide-react";
 import { AccountAvatar } from "./AccountAvatar";
-import { Popover } from "./index";
+import { Octicon } from "./Octicon";
+import { Popover, SearchInput } from "./index";
 
 export type UserPickerProps = {
   items: Array<{ id: string; label: string; avatarUrl?: string | null }>;
@@ -21,17 +22,15 @@ function UserPickerPanel({ items, value, onChange, searchPlaceholder, emptyLabel
   const matches = items.filter(item => item.label.toLocaleLowerCase().includes(term));
 
   return <>
-    <label className="af-search af-user-picker__search">
-      <Search size={16} aria-hidden="true" />
-      <input type="search" aria-label={searchPlaceholder} placeholder={searchPlaceholder} value={query}
-        onChange={event => setQuery(event.target.value)} />
-    </label>
+    <SearchInput type="search" className="af-user-picker__search" ariaLabel={searchPlaceholder}
+      placeholder={searchPlaceholder} debounceMs={0} value={query} onChange={setQuery} />
     {matches.length ? <ul className="af-user-picker__list">
       {matches.map(item => <li key={item.id}>
         <button type="button" className="af-picker__action af-user-picker__item" aria-pressed={item.id === value}
           onClick={() => onChange(item.id)}>
           <AccountAvatar userId={item.id} size={20} src={item.avatarUrl} />
           <strong>{item.label}</strong>
+          {item.id === value && <Octicon name="check" className="af-user-picker__check" />}
         </button>
       </li>)}
     </ul> : <p className="af-user-picker__empty" role="status">{emptyLabel}</p>}
