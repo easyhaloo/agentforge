@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { repositoryPreviewAPI, type RepositoryCommit } from "../../shared/api/identity";
 import { translateError } from "../../shared/api/errors";
 import { formatDate as formatDateInTimeZone, useDateFormatting } from "../../shared/i18n/format";
-import { Button, CalendarPicker, CommitCard, UserPicker } from "../../shared/ui";
+import { Button, CalendarPicker, CommitCard, UserPicker, type ProfileMetaItem } from "../../shared/ui";
 
 type Props = {
   organizationID: string; repository: string; refName: string;
@@ -16,6 +16,10 @@ type Props = {
 
 // ponytail: The history API caps results at 100. Add cursor paging on the server for older commits.
 const historyLimit = 100;
+
+function commitAuthorNames(commit: RepositoryCommit) {
+  return [...new Set([commit.author, ...(commit.co_authors ?? [])])].filter(Boolean);
+}
 
 export function CommitHistory({ organizationID, repository, refName, makeQuery, referencePicker, author, day, onFilter, onCopy, onCopySHA }: Props) {
   const { t } = useTranslation("repositories");
@@ -40,14 +44,14 @@ export function CommitHistory({ organizationID, repository, refName, makeQuery, 
   const dates = new Map<string, string>();
   const groups = new Map<string, RepositoryCommit[]>();
   for (const { commit, date } of datedCommits) {
-    if ((author && commit.author !== author) || (activeDay && date !== activeDay)) continue;
+    if ((author && !commitAuthorNames(commit).includes(author)) || (activeDay && date !== activeDay)) continue;
     if (!groups.has(date)) {
       dates.set(date, formatDate(commit.authored_at));
       groups.set(date, []);
     }
     groups.get(date)?.push(commit);
   }
-  const authors = [...new Set(commits.map(commit => commit.author).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const authors = [...new Set(commits.flatMap(commitAuthorNames))].sort((a, b) => a.localeCompare(b));
   return <section className="repo-history" aria-labelledby="repo-history-title">
     <h2 id="repo-history-title" className="repo-view-title">{t("repositories:history.title")}</h2>
     <div className="repo-toolbar repo-history-toolbar">
@@ -90,10 +94,21 @@ export function CommitHistory({ organizationID, repository, refName, makeQuery, 
             <CommitCard
               sha={commit.sha} subject={commit.subject} subjectHref={detailsHref}
               description={commit.body}
-              authors={[
-                { name: commit.author, onClick: () => onFilter(commit.author, activeDay) },
-                ...[...new Set(commit.co_authors)].filter(name => name && name !== commit.author).map(name => ({ name })),
-              ]}
+              authors={commitAuthorNames(commit).map(name => {
+                const details = commit.author_profiles?.[name];
+                const metaItems: ProfileMetaItem[] = [];
+                if (details?.location) metaItems.push({ icon: "location", text: details.location });
+                metaItems.push({ icon: "commit", text: t("repositories:browser.committedToRepo") });
+                for (const { kind, label, href } of details?.memberships ?? []) {
+                  const text = t("repositories:browser.memberOf", { name: label });
+                  metaItems.push(href ? { icon: kind, text: "", linkText: text, href } : { icon: kind, text });
+                }
+                return {
+                  name, avatarUrl: details?.avatar_url, onClick: () => onFilter(name, activeDay),
+                  profile: { name: details?.name || name, avatarId: name, avatarUrl: details?.avatar_url,
+                    handle: details?.handle, bio: details?.bio, status: details?.status, metaItems },
+                };
+              })}
               authoredLabel={t("repositories:browser.authoredOn", { date: formatRelativeTime(commit.authored_at) })}
               authoredAt={commit.authored_at} authoredTitle={formatDateTime(commit.authored_at)}
               checksSummary={checks && {

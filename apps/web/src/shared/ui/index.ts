@@ -1,6 +1,7 @@
 export { UIThemeProvider, useUITheme } from "./theme/provider";
 export { agentForgeTokens, type AgentForgeTokens } from "./theme/tokens";
 export { CommitCard, type CommitCardProps } from "./components/CommitCard";
+export { ProfileCard, ProfileHovercard, type ProfileCardProps, type ProfileHovercardProps, type ProfileMetaItem } from "./components/ProfileCard";
 export { UserPicker, type UserPickerProps } from "./components/UserPicker";
 export { CalendarPicker, type CalendarPickerProps } from "./components/CalendarPicker";
 export { Octicon } from "./components/Octicon";

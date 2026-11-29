@@ -86,6 +86,8 @@
     "status": { "passed": "已通过", "pending": "等待中", "failed": "未通过" }
   },
   "components": {
+    "profileExample": "查看示例资料",
+    "profileExampleStatus": "专注中",
     "cloneControls": "克隆控件",
     "fileActions": "文件操作",
     "previewFile": "预览文件",
