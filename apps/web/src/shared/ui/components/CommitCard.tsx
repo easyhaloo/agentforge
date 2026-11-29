@@ -5,7 +5,7 @@ import { Link, useInRouterContext } from "react-router-dom";
 import { AccountAvatar } from "./AccountAvatar";
 import { Popover } from "./index";
 import { Octicon } from "./Octicon";
-import { ProfileHovercard, type ProfileCardProps } from "./ProfileCard";
+import { ProfileCard, type ProfileCardProps } from "./ProfileCard";
 
 export type CommitCardProps = {
   sha: string;
@@ -85,10 +85,10 @@ export function CommitCard({
                   src={author.avatarUrl ?? author.profile?.avatarUrl} />;
                 if (!author.profile) return <span key={index}>{avatar}</span>;
                 const label = t("repositories:browser.profileCardAria", { name: author.name });
-                return <ProfileHovercard key={index} profile={author.profile} ariaLabel={label}>
+                return <Popover key={index} triggerMode="hover" ariaLabel={label} trigger={
                   <button type="button" className="af-commit-card__author" aria-label={label}
                     tabIndex={-1} onClick={author.onClick}>{avatar}</button>
-                </ProfileHovercard>;
+                }><ProfileCard {...author.profile} /></Popover>;
               })}
             </span>
             <span>{authorParts.map((part, index) => {
@@ -96,8 +96,8 @@ export function CommitCard({
               const { name, onClick, profile } = namedAuthors[authorIndex++];
               if (!onClick && !profile) return <span key={index}>{name}</span>;
               const trigger = <button type="button" className="af-commit-card__author" onClick={onClick}>{name}</button>;
-              return profile ? <ProfileHovercard key={index} profile={profile}
-                ariaLabel={t("repositories:browser.profileCardAria", { name })}>{trigger}</ProfileHovercard>
+              return profile ? <Popover key={index} triggerMode="hover" trigger={trigger}
+                ariaLabel={t("repositories:browser.profileCardAria", { name })}><ProfileCard {...profile} /></Popover>
                 : <span key={index}>{trigger}</span>;
             })}</span>
           </span>}
