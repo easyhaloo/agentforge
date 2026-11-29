@@ -1117,9 +1117,10 @@ export function ConfirmDialog({
   );
 }
 
-export function Popover({ trigger, children, placement = "bottom", ariaLabel, triggerClassName, triggerTitle, role = "dialog", dismissOnBlur = role === "menu" }: {
+export function Popover({ trigger, children, placement = "bottom", ariaLabel, triggerAriaLabel, className, triggerClassName, triggerTitle, role = "dialog", dismissOnBlur = role === "menu", fitViewport }: {
   trigger: ReactNode; children: ReactNode | ((dismiss: () => void) => ReactNode);
-  placement?: "bottom" | "top"; ariaLabel?: string; triggerClassName?: string; triggerTitle?: string; role?: "dialog" | "menu"; dismissOnBlur?: boolean;
+  placement?: "bottom" | "top"; ariaLabel?: string; triggerAriaLabel?: string;
+  className?: string; triggerClassName?: string; triggerTitle?: string; role?: "dialog" | "menu"; dismissOnBlur?: boolean; fitViewport?: boolean;
 }) {
   const { t } = useTranslation("common");
   const [open, setOpen] = useState(false);
@@ -1146,6 +1147,17 @@ export function Popover({ trigger, children, placement = "bottom", ariaLabel, tr
     document.addEventListener("pointerdown", onPointerDown);
     window.addEventListener("keydown", onKeyDown);
     const content = contentRef.current;
+    const constrainWidth = () => {
+      if (!content) return;
+      content.style.marginLeft = "";
+      const { left, right } = content.getBoundingClientRect();
+      const viewportWidth = document.documentElement.clientWidth;
+      content.style.marginLeft = `${Math.max(8 - left, Math.min(0, viewportWidth - 8 - right))}px`;
+    };
+    if (fitViewport) {
+      constrainWidth();
+      window.addEventListener("resize", constrainWidth);
+    }
     const focusable = content?.querySelectorAll<HTMLElement>(
       'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])',
     );
@@ -1154,11 +1166,12 @@ export function Popover({ trigger, children, placement = "bottom", ariaLabel, tr
     return () => {
       document.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("keydown", onKeyDown);
+      if (fitViewport) window.removeEventListener("resize", constrainWidth);
     };
-  }, [open, dismiss]);
+  }, [open, dismiss, fitViewport]);
 
   return (
-    <div ref={rootRef} className="af-popover" onKeyDown={open ? event => {
+    <div ref={rootRef} className={["af-popover", className].filter(Boolean).join(" ")} onKeyDown={open ? event => {
       if (event.key !== "Escape" || event.defaultPrevented) return;
       event.preventDefault();
       event.stopPropagation();
@@ -1167,8 +1180,8 @@ export function Popover({ trigger, children, placement = "bottom", ariaLabel, tr
       if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
     } : undefined}>
       <button ref={triggerRef} type="button" className={["af-popover__trigger", triggerClassName].filter(Boolean).join(" ")}
-        aria-haspopup={role} aria-controls={contentId} aria-expanded={open}
-        aria-label={role === "menu" ? ariaLabel : undefined} title={triggerTitle}
+        aria-haspopup={role} aria-controls={open ? contentId : undefined} aria-expanded={open}
+        aria-label={triggerAriaLabel ?? (role === "menu" ? ariaLabel : undefined)} title={triggerTitle}
         onClick={() => setOpen((value) => !value)}
         onKeyDown={role === "menu" && !open ? event => {
           if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;

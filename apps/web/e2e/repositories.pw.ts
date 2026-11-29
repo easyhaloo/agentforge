@@ -939,6 +939,7 @@ test("WebIDE guides an empty organization to its own repositories", async ({ pag
 });
 
 test("commit history groups and filters real API-shaped records and preserves the selected view", async ({ page, context }, testInfo) => {
+  await page.clock.setFixedTime(new Date("2026-11-29T12:00:00Z"));
   await page.emulateMedia({ colorScheme: "light" });
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/orgs/demo/repositories/easyhaloo/agentforge");
@@ -948,16 +949,25 @@ test("commit history groups and filters real API-shaped records and preserves th
   await expect(page.getByRole("heading", { name: /^Commits on / })).toHaveCount(2);
   await page.screenshot({ path: testInfo.outputPath("commits.png"), animations: "disabled" });
 
-  const author = page.getByRole("combobox", { name: "Filter by author" });
+  const author = page.getByRole("button", { name: "Filter by author" });
   await author.click();
-  await page.getByRole("option", { name: "Initial Author" }).click();
+  const users = page.getByRole("dialog", { name: "Filter by author" });
+  const search = users.getByRole("searchbox", { name: "Find a user…" });
+  await expect(search).toBeFocused();
+  await search.fill("initial");
+  await expect(users.getByRole("button", { name: "Test Author" })).toHaveCount(0);
+  await users.getByRole("button", { name: "Initial Author" }).click();
+  await expect(author).toBeFocused();
   await expect(page.getByRole("link", { name: "Latest commit" })).toHaveCount(0);
-  const date = page.getByRole("combobox", { name: "Filter by date" });
+
+  const date = page.getByRole("button", { name: "Filter by date" });
   await date.click();
-  await page.getByRole("option", { name: "Nov 20, 2026" }).click();
+  const calendar = page.getByRole("dialog", { name: "Filter by date" });
+  await calendar.getByRole("button", { name: "2026-11-20", exact: true }).click();
   await expect(page.getByText("No commits found.")).toBeVisible();
   await date.click();
-  await page.getByRole("option", { name: "Nov 17, 2026" }).click();
+  await calendar.getByRole("button", { name: "2026-11-17", exact: true }).click();
+  await expect(page).toHaveURL(/[?&]day=2026-11-17(?:&|$)/);
 
   await page.getByRole("link", { name: "Initial commit" }).click();
   await expect(page.getByText("+before", { exact: true })).toBeVisible();

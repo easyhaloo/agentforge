@@ -13,10 +13,12 @@ it("updates existing formatters when account timezone arrives and falls back whe
 
   act(() => setAccountTimeZone("UTC"));
   expect(result.current.formatCalendarDay(utcEvening)).toBe("Wed Jan 01 2020");
+  expect(result.current.formatISOCalendarDay(utcEvening)).toBe("2020-01-01");
   const utcTime = result.current.formatDateTime(utcEvening);
 
   act(() => setAccountTimeZone("Asia/Tokyo"));
   expect(result.current.formatCalendarDay(utcEvening)).toBe("Thu Jan 02 2020");
+  expect(result.current.formatISOCalendarDay(utcEvening)).toBe("2020-01-02");
   expect(result.current.formatDateTime(utcEvening)).not.toBe(utcTime);
   expect(result.current.formatRelativeTime(utcEvening)).toBe(utcEvening.toLocaleDateString(activeLanguage(), {
     dateStyle: "medium", timeZone: "Asia/Tokyo",

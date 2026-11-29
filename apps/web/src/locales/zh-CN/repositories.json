@@ -433,6 +433,19 @@
     "allAuthors": "所有作者",
     "filterDate": "按日期筛选",
     "allDates": "所有日期",
+    "verified": "已验证",
+    "showDescription": "显示 {{sha}} 的描述",
+    "hideDescription": "隐藏 {{sha}} 的描述",
+    "viewCommitDetails": "查看提交详情",
+    "verifiedSignature": "签名已验证",
+    "verifiedSignatureSummary": "此提交的签名已验证。",
+    "gpgKeyId": "GPG 密钥 ID",
+    "verifiedOn": "验证于",
+    "checksCount": "{{passed}} / {{total}}",
+    "checksPassed": "{{total}} 项检查中有 {{passed}} 项通过",
+    "compareCommit": "比较",
+    "learnMore": "了解更多",
+    "authoredOn": "提交于 {{date}}",
     "historyLimit": "显示最近 {{count}} 条提交，筛选仅应用于这些提交。",
     "copySHA": "复制 {{sha}} 的完整 SHA",
     "shaCopied": "已复制提交 SHA。",
@@ -544,7 +557,12 @@
   "history": {
     "title": "提交历史",
     "noSubject": "（无提交说明）",
-    "compareToCurrent": "与当前提交比较"
+    "compareToCurrent": "与当前提交比较",
+    "findAuthor": "查找用户…",
+    "noAuthors": "未找到用户。",
+    "resetAuthor": "查看所有用户的提交",
+    "clearDate": "清除",
+    "today": "今天"
   },
   "compare": {
     "ariaLabel": "提交对比",

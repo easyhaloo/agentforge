@@ -8,6 +8,7 @@ import { translateError } from "../../shared/api/errors";
 import { useDateFormatting } from "../../shared/i18n/format";
 import { issueDetailPath, organizationHandle, orgPath, repositorySettingsPath, webIDEPath } from "../../shared/routing";
 import { ActionList, ActionListItem, ActionMenu, Button, CopyField, LatestCommitBar, Octicon, Popover, SearchInput, SegmentedControl, Select, Tabs } from "../../shared/ui";
+import { CommitHistory } from "./CommitHistory";
 import { RepositoryCloneDialog, repositoryCloneURL } from "./RepositoryCloneDialog";
 import { RepositoryDiffViewer } from "./RepositoryDiffViewer";
 import { RepositoryFileTree } from "./RepositoryFileTree";
@@ -207,73 +208,6 @@ function RepositoryCodePanel({ cloneURL, webIDEHref, onManageCredentials, dismis
       {cloneURL && <ActionListItem leadingIcon={<KeyRound size={16}/>} onClick={onManageCredentials}>{t("clone.manageCredentials")}</ActionListItem>}
     </ActionList>
   </>;
-}
-
-// ponytail: The history API caps results at 100. Add cursor paging on the server for older commits.
-const historyLimit = 100;
-
-function CommitHistory({ organizationID, repository, refName, makeQuery, referencePicker, author, day, onFilter, onCopy, onCopySHA }: BrowseProps & {
-  referencePicker: React.ReactNode; author: string; day: string; onFilter: (author: string, day: string) => void;
-  onCopy: (sha: string) => void; onCopySHA: (sha: string) => void;
-}) {
-  const { t } = useTranslation("repositories");
-  const { formatDate, formatDateTime, formatRelativeTime, formatCalendarDay } = useDateFormatting();
-  const [history, setHistory] = useState<{ commit_sha: string; items: RepositoryCommit[] }>();
-  const [error, setError] = useState("");
-  useEffect(() => {
-    let active = true;
-    void repositoryPreviewAPI.history(organizationID, repository, refName, historyLimit)
-      .then(result => { if (active) setHistory(result); })
-      .catch(cause => { if (active) setError(translateError(cause, t, "repositories:feedback.historyFailed")); });
-    return () => { active = false; };
-  }, [organizationID, repository, refName, t]);
-
-  const commits = history?.items ?? [];
-  // Use the same local calendar date for the timeline and its filters.
-  const dates = new Map(commits.map(commit => [formatCalendarDay(commit.authored_at), formatDate(commit.authored_at)]));
-  const groups = new Map<string, RepositoryCommit[]>();
-  for (const commit of commits) {
-    const commitDay = formatCalendarDay(commit.authored_at);
-    if ((author && commit.author !== author) || (day && commitDay !== day)) continue;
-    if (!groups.has(commitDay)) groups.set(commitDay, []);
-    groups.get(commitDay)?.push(commit);
-  }
-  const authors = [...new Set(commits.map(commit => commit.author).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-  return <section className="repo-history" aria-labelledby="repo-history-title">
-    <h2 id="repo-history-title" className="repo-view-title">{t("repositories:history.title")}</h2>
-    <div className="repo-toolbar repo-history-toolbar">
-      {referencePicker}
-      {history && <div className="repo-toolbar repo-history-filters">
-        <Select aria-label={t("repositories:browser.filterAuthor")} value={author} onChange={event => onFilter(event.target.value, day)}
-          options={[{ value: "", label: t("repositories:browser.allAuthors") }, ...authors.map(name => ({ value: name, label: name }))]}/>
-        <Select aria-label={t("repositories:browser.filterDate")} value={day} onChange={event => onFilter(author, event.target.value)}
-          options={[{ value: "", label: t("repositories:browser.allDates") }, ...Array.from(dates, ([value, label]) => ({ value, label }))]}/>
-        <Button size="small" onClick={() => onCopy(history.commit_sha)} aria-label={t("repositories:preview.copyPermalink")} title={t("repositories:preview.copyPermalink")}><Link2 size={16}/></Button>
-      </div>}
-    </div>
-    {commits.length === historyLimit && <p className="repo-meta">{t("repositories:browser.historyLimit", { count: historyLimit })}</p>}
-    {error ? <p className="org-error" role="alert">{error}</p> : !history ? <p className="repo-empty" role="status">{t("repositories:browser.historyLoading")}</p>
-      : groups.size === 0 ? <p className="repo-empty">{t("repositories:browser.historyEmpty")}</p>
-      : <div className="repo-timeline">{Array.from(groups, ([date, items]) => <div className="repo-timeline-group" key={date}>
-        <h3><GitCommit size={18} aria-hidden="true"/>{t("repositories:browser.commitsOn", { date: dates.get(date) })}</h3>
-        <ol className="repo-panel repo-rows">{items.map(commit => <li className="repo-row repo-history-row" key={commit.sha}>
-          <div className="repo-row-main">
-            <Link className="repo-link" to={makeQuery({ change: commit.sha, author, day })}>{commit.subject || t("repositories:history.noSubject")}</Link>
-            <div className="repo-meta"><Button className="repo-text-button" variant="ghost" size="small" onClick={() => onFilter(commit.author, day)}>{commit.author}</Button>
-              <time dateTime={commit.authored_at} title={formatDateTime(commit.authored_at)}>{formatRelativeTime(commit.authored_at)}</time></div>
-          </div>
-          <div className="repo-history-actions">
-            {commit.sha !== history.commit_sha && <Link className="repo-quiet-action" to={makeQuery({ change: history.commit_sha, base: commit.sha, author, day })}>{t("repositories:history.compareToCurrent")}</Link>}
-            <div className="repo-sha-group">
-              <Link className="repo-sha" to={makeQuery({ change: commit.sha, author, day })} title={commit.sha}>{commit.sha.slice(0, 7)}</Link>
-              <Button size="small" variant="ghost" className="repo-diff-icon" aria-label={t("repositories:browser.copySHA", { sha: commit.sha.slice(0, 7) })} title={t("repositories:browser.copySHA", { sha: commit.sha.slice(0, 7) })} onClick={() => onCopySHA(commit.sha)}><Octicon name="copy"/></Button>
-            </div>
-            <Link className="af-button af-button--secondary af-button--small repo-commit-icon-action" to={makeQuery({ commit: commit.sha })}
-              aria-label={t("repositories:browser.browseAtCommit")} title={t("repositories:browser.browseAtCommit")}><Octicon name="code"/></Link>
-          </div>
-        </li>)}</ol>
-      </div>)}</div>}
-  </section>;
 }
 
 function CommitDetails({ organizationID, repository, makeQuery, handle, change, base, onCopy, onCopySHA, author, day }: BrowseProps & {

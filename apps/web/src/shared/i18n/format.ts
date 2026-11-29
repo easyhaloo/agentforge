@@ -91,7 +91,7 @@ export function formatRelativeTime(value: DateValue, timeZone?: string): string 
   return formatDate(date, timeZone);
 }
 
-/** Stable date key for repository history URLs, compatible with the original toDateString keys. */
+/** Legacy date key supported by existing repository history links. */
 export function formatCalendarDay(value: DateValue, timeZone?: string): string {
   const date = toDate(value);
   if (!date) return "";
@@ -99,6 +99,17 @@ export function formatCalendarDay(value: DateValue, timeZone?: string): string {
     timeZone, weekday: "short", month: "short", day: "2-digit", year: "numeric",
   }).formatToParts(date);
   return ["weekday", "month", "day", "year"].map(type => parts.find(part => part.type === type)?.value).join(" ");
+}
+
+/** ISO calendar day in the account timezone, suitable for date-only controls and URLs. */
+export function formatISOCalendarDay(value: DateValue, timeZone?: string): string {
+  const date = toDate(value);
+  if (!date) return "";
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone, year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(date);
+  const part = (type: "year" | "month" | "day") => parts.find(entry => entry.type === type)!.value;
+  return `${part("year").padStart(4, "0")}-${part("month")}-${part("day")}`;
 }
 
 /** Subscribe once so already rendered dates update when account preferences arrive. */
@@ -109,5 +120,6 @@ export function useDateFormatting() {
     formatDate: (value: DateValue) => formatDate(value, timeZone),
     formatRelativeTime: (value: DateValue) => formatRelativeTime(value, timeZone),
     formatCalendarDay: (value: DateValue) => formatCalendarDay(value, timeZone),
+    formatISOCalendarDay: (value: DateValue) => formatISOCalendarDay(value, timeZone),
   };
 }
