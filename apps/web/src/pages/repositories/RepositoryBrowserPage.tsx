@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Ellipsis, GitCommit, KeyRound, Link2, UserRound } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -6,10 +6,11 @@ import { repositoryPreviewAPI, type OrganizationSummary, type RepositoryBlameLin
 import { notificationsAPI } from "../../shared/api/notifications";
 import { translateError } from "../../shared/api/errors";
 import { useDateFormatting } from "../../shared/i18n/format";
-import { issueDetailPath, organizationHandle, orgPath, repositorySettingsPath, webIDEPath } from "../../shared/routing";
-import { ActionList, ActionListItem, ActionMenu, Button, CopyField, LatestCommitBar, Octicon, Popover, SearchInput, SegmentedControl, Select, Tabs } from "../../shared/ui";
-import { CommitHistory } from "./CommitHistory";
+import { issueDetailPath, organizationHandle, orgPath, pullRequestPath, repositorySettingsPath, webIDEPath } from "../../shared/routing";
+import { ActionList, ActionListItem, ActionMenu, BorderBox, Button, CommitDetailHeader, CommitMessageCard, CopyField, LatestCommitBar, Octicon, Popover, SearchInput, SegmentedControl, Select, Tabs } from "../../shared/ui";
+import { CommitHistory, commitAuthors } from "./CommitHistory";
 import { RepositoryCloneDialog, repositoryCloneURL } from "./RepositoryCloneDialog";
+import { parseRepositoryDiff } from "./repositoryDiff";
 import { RepositoryDiffViewer } from "./RepositoryDiffViewer";
 import { RepositoryFileTree } from "./RepositoryFileTree";
 import { RepositoryReadme } from "./RepositoryReadme";
@@ -40,6 +41,7 @@ export function RepositoryBrowserPage({ organization, repository, onNotify }: Pr
   const file = search.get("path") || "";
   const directory = search.get("dir") || (file.includes("/") ? file.slice(0, file.lastIndexOf("/")) : "");
   const isFilePreview = Boolean(file) && !isHistory;
+  const showCodeActions = !isFilePreview && !isHistory;
   const refName = snapshot || selectedRef;
   const handle = organizationHandle(organization);
   const author = search.get("author") || "";
@@ -54,6 +56,8 @@ export function RepositoryBrowserPage({ organization, repository, onNotify }: Pr
   }, [organization.id, repository, t]);
 
   useEffect(() => {
+    if (!showCodeActions) return;
+    setWatchPending(true);
     const controller = new AbortController();
     void notificationsAPI.getRepositoryWatch(organization.id, repository, controller.signal)
       .then(result => { if (!controller.signal.aborted) setWatching(result.watching); })
@@ -61,7 +65,7 @@ export function RepositoryBrowserPage({ organization, repository, onNotify }: Pr
         if (!controller.signal.aborted) setWatchError(translateError(cause, t, "repositories:browser.watchFailed"));
       }).finally(() => { if (!controller.signal.aborted) setWatchPending(false); });
     return () => controller.abort();
-  }, [organization.id, repository, t, watchRetry]);
+  }, [organization.id, repository, showCodeActions, t, watchRetry]);
 
   const toggleWatch = async () => {
     if (watchPending) return;
@@ -136,15 +140,15 @@ export function RepositoryBrowserPage({ organization, repository, onNotify }: Pr
       ]}/>
   </div>;
   return <section className={`repo-layout repo-browser${isFilePreview ? " repo-file-preview" : ""}`} aria-label={t("repositories:preview.ariaLabel")}>
-    {!isFilePreview && <div className="repo-code-actions">
+    {showCodeActions && <div className="repo-code-actions">
       <Button variant="secondary" loading={watchPending} disabled={watchPending} onClick={() => void toggleWatch()}>{watchLabel}</Button>
-      {isHistory && codeMenu}
     </div>}
     <RepositoryCloneDialog open={cloneOpen} onClose={() => setCloneOpen(false)} organization={organization} repository={repository} />
-    {watchError && <p className="org-error" role="alert">{watchError}</p>}
+    {showCodeActions && watchError && <p className="org-error" role="alert">{watchError}</p>}
     {refError && <p className="org-error" role="alert">{refError}</p>}
     {copyError && <p className="org-error" role="alert">{copyError}</p>}
-    {change ? <CommitDetails key={`${change}:${compareBase}`} {...browse} handle={handle} change={change} base={compareBase} onCopy={anchor => void copyPermalink(change, anchor)}
+    {change ? <CommitDetails key={`${change}:${compareBase}`} {...browse} handle={handle} change={change} base={compareBase}
+      branch={currentRef?.kind === "branch" ? currentRef.name : undefined} copyText={copy} onCopy={anchor => void copyPermalink(change, anchor)}
       onCopySHA={sha => void copy(sha, t("repositories:browser.shaCopied"))} author={author} day={day}/>
       : isHistory ? <CommitHistory key={refName} {...browse} referencePicker={referencePicker} author={author} day={day}
         onFilter={(nextAuthor, nextDay) => setSearch(makeQuery({ view: "commits", author: nextAuthor, day: nextDay }).slice(1))}
@@ -210,8 +214,9 @@ function RepositoryCodePanel({ cloneURL, webIDEHref, onManageCredentials, dismis
   </>;
 }
 
-function CommitDetails({ organizationID, repository, makeQuery, handle, change, base, onCopy, onCopySHA, author, day }: BrowseProps & {
-  handle: string; change: string; base: string; onCopy: (anchor?: string) => void; onCopySHA: (sha: string) => void; author: string; day: string;
+function CommitDetails({ organizationID, repository, makeQuery, handle, change, base, branch, copyText, onCopy, onCopySHA, author, day }: BrowseProps & {
+  handle: string; change: string; base: string; branch?: string; copyText: (text: string, message: string) => Promise<void>;
+  onCopy: (anchor?: string) => void; onCopySHA: (sha: string) => void; author: string; day: string;
 }) {
   const { t } = useTranslation("repositories");
   const { formatDateTime, formatRelativeTime } = useDateFormatting();
@@ -221,6 +226,9 @@ function CommitDetails({ organizationID, repository, makeQuery, handle, change, 
   const [issueNumbers, setIssueNumbers] = useState<number[]>([]);
   const [issueError, setIssueError] = useState("");
   const parent = base || commit?.parents[0] || "";
+  const files = useMemo(() => parseRepositoryDiff(patch ?? ""), [patch]);
+  const stats = files.reduce((total, file) => ({ additions: total.additions + file.additions, deletions: total.deletions + file.deletions }), { additions: 0, deletions: 0 });
+  const pullNumber = commit?.subject.match(/^Merge pull request #(\d+)\b/i)?.[1];
   const sha = commit?.sha;
   useEffect(() => {
     if (!sha) return;
@@ -253,32 +261,26 @@ function CommitDetails({ organizationID, repository, makeQuery, handle, change, 
   }, [organizationID, repository, parent, commit, t]);
 
   return <section className="repo-commit-detail" aria-label={t("repositories:compare.ariaLabel")}>
-    <header className="repo-commit-heading">
-      <h2>{base ? t("repositories:compare.title") : commit ? <>{t("repositories:diff.commit")} <code title={commit.sha}>{commit.sha.slice(0, 7)}</code></> : t("repositories:browser.commitDetails")}</h2>
-      {commit && <div className="repo-toolbar">
-        <Link className="af-button af-button--secondary af-button--small" title={t("repositories:browser.browseAtCommit")} to={makeQuery({ commit: commit.sha })}>{t("repositories:browser.browseAtCommit")}</Link>
-        <Button size="small" variant="ghost" className="repo-diff-icon" onClick={() => onCopy()} aria-label={t("repositories:preview.copyPermalink")} title={t("repositories:preview.copyPermalink")}><Link2 size={15} aria-hidden="true"/></Button>
-      </div>}
-    </header>
-    {commit && <div className="repo-meta repo-commit-author"><UserRound size={15} aria-hidden="true"/><strong>{commit.author}</strong><time dateTime={commit.authored_at} title={formatDateTime(commit.authored_at)}>{formatRelativeTime(commit.authored_at)}</time></div>}
-    {commit && <div className="repo-panel repo-commit-card">
-      <h3 className="repo-commit-subject">{commit.subject || t("repositories:history.noSubject")}</h3>
-      {issueError && <p className="repo-meta" role="status">{issueError}</p>}
-      {issueNumbers.length > 0 && <ul aria-label={t("repositories:browser.linkedIssues")}>
-        {issueNumbers.map(number => <li key={number}><Link to={issueDetailPath(handle, repository, number)}>#{number}</Link></li>)}
-      </ul>}
-      <div className="repo-toolbar repo-commit-metadata repo-meta">
-        {base ? <span>{t("repositories:compare.range", { base: base.slice(0, 12), head: commit.sha.slice(0, 12) })}</span>
-          : commit.parents.map(sha => <Link key={sha} className="repo-quiet-action" to={makeQuery({ change: sha, author, day })}>
-            {t("repositories:browser.parentCommit")}: <code title={sha}>{sha.slice(0, 7)}</code>
-          </Link>)}
-        <span className="repo-commit-identity">{t("repositories:browser.commitSHA")} <code title={commit.sha}>{commit.sha.slice(0, 7)}</code>
-          <Button size="small" variant="ghost" className="repo-diff-icon" aria-label={t("repositories:browser.copySHA", { sha: commit.sha.slice(0, 7) })} title={t("repositories:browser.copySHA", { sha: commit.sha.slice(0, 7) })} onClick={() => onCopySHA(commit.sha)}><Octicon name="copy"/></Button>
-        </span>
-      </div>
-    </div>}
+    {commit ? <>
+      <CommitDetailHeader sha={commit.sha} title={base ? t("repositories:compare.title") : undefined}
+        browseTo={makeQuery({ commit: commit.sha })} onCopyPermalink={() => onCopy()}
+        author={{ authors: commitAuthors(commit, t), authoredAt: commit.authored_at, authoredTitle: formatDateTime(commit.authored_at),
+          authoredLabel: t("repositories:diff.authored", { date: formatRelativeTime(commit.authored_at, true) }) }}
+        checks={commit.checks} verified={commit.verification?.verified ?? commit.verified}/>
+      <CommitMessageCard sha={commit.sha} subject={commit.subject} body={commit.body} branch={branch} base={base}
+        onCopySHA={onCopySHA} referenceError={issueError}
+        subjectIssueTo={number => issueDetailPath(handle, repository, number)} references={[
+          ...issueNumbers.map(number => ({ number, kind: "issue" as const, to: issueDetailPath(handle, repository, number) })),
+          ...(pullNumber ? [{ number: Number(pullNumber), kind: "pull" as const, to: pullRequestPath(handle, repository, pullNumber) }] : []),
+        ]} parents={commit.parents.map(sha => ({ sha, to: makeQuery({ change: sha, author, day }) }))}
+        stats={patch === undefined ? undefined : { count: files.length, ...stats }}/>
+    </> : <h2 className="repo-commit-loading-title">{t(base ? "repositories:compare.title" : "repositories:browser.commitDetails")}</h2>}
     {error ? <p className="org-error" role="alert">{error}</p> : !commit || patch === undefined ? <p className="repo-empty" role="status">{t("repositories:browser.commitLoading")}</p>
-      : patch ? <RepositoryDiffViewer patch={patch}/> : <p className="repo-empty">{t("repositories:compare.noChanges")}</p>}
+      : <RepositoryDiffViewer files={files} browser={{
+        viewFileHref: path => makeQuery({ path, commit: commit.sha }),
+        loadSource: async path => (await repositoryPreviewAPI.blob(organizationID, repository, path, commit.sha)).content,
+        copyText,
+      }}/>}
   </section>;
 }
 

@@ -304,6 +304,7 @@
 .repo-file-preview .repository-source__code { font-size: 12px; }
 .repo-blame { overflow: auto; max-height: 360px; }
 .repo-blame .repo-row { flex-wrap: nowrap; min-width: max-content; }
+.repo-commit-detail { --af-diff-sticky-top: 60px; }
 .repo-commit-detail .repository-diff { font-size: 12px; }
 
 @media (max-width: 600px) {
@@ -375,51 +376,10 @@
   .repo-timeline { --repo-timeline-indent: 14px; }
 }
 
-.repo-commit-author, .repo-commit-identity { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 7px; }
-.repo-commit-metadata {
-  padding: 8px 14px;
-  border-top: 1px solid var(--af-color-border);
-  background: var(--af-color-surface);
-  border-radius: 0 0 var(--af-radius-md) var(--af-radius-md);
-}
-.repo-commit-identity { margin-left: auto; }
+/* Commit detail and its file browser */
 .repo-readme .repository-readme a { color: var(--af-color-primary); }
+.repo-commit-loading-title { margin: 0; font-size: clamp(20px, 2.5vw, 26px); }
 
-/* Commit detail and the shared review diff. */
-.repo-commit-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
-.repo-commit-heading h2 { margin: 0; font-size: clamp(20px, 2.5vw, 26px); font-weight: 600; }
-.repo-commit-heading h2 code { padding: 2px 6px; border-radius: var(--af-radius-sm); background: var(--af-color-surface-raised); }
-.repo-commit-author { margin-top: 8px; color: var(--af-color-text-secondary); }
-.repo-commit-card { margin-top: 14px; }
-.repo-commit-subject { margin: 0; padding: 12px 14px; font: 600 14px/1.5 var(--af-font-mono, monospace); overflow-wrap: anywhere; }
-.repo-commit-card:has(+ .repo-diff-summary) { border-radius: var(--af-radius-md) var(--af-radius-md) 0 0; border-bottom: 0; }
-.repo-commit-card:has(+ .repo-diff-summary) .repo-commit-metadata { border-radius: 0; }
-.repo-commit-card + .repo-diff-summary { margin-top: 0; border-radius: 0 0 var(--af-radius-md) var(--af-radius-md); }
-.repo-commit-metadata .repo-quiet-action { color: var(--af-color-text-secondary); }
-.repo-commit-metadata a code { text-decoration: underline; }
-.repo-diff-summary { margin-top: 12px; padding: 8px 12px; border: 1px solid var(--af-color-border); border-radius: var(--af-radius-md); background: var(--af-color-surface); }
-.repo-diff-stats { display: flex; align-items: center; gap: 5px; font-size: 12px; white-space: nowrap; }
-.repo-diff-stats strong { margin-right: auto; font-size: 13px; }
-.repo-diff-add { color: var(--af-color-success); }
-.repo-diff-remove { color: var(--af-color-danger); }
-.repo-diff-stat-bar { display: inline-flex; gap: 1px; }
-.repo-diff-stat-bar i { width: 8px; height: 8px; border: 1px solid var(--af-color-border); border-radius: 2px; background: var(--af-color-surface-raised); }
-.repo-diff-stat-bar i[data-kind="add"] { background: var(--af-color-success); border-color: var(--af-color-success); }
-.repo-diff-stat-bar i[data-kind="remove"] { background: repeating-linear-gradient(135deg, var(--af-color-danger) 0 1px, transparent 1px 3px); border-color: var(--af-color-danger); }
-@media (min-width: 701px) {
-  .repo-diff-index { position: sticky; top: 60px; }
-  .repo-diff-index > .repo-diff-tree { max-height: calc(100dvh - 116px); overflow: auto; }
-  .repo-diff-tools { position: sticky; top: 60px; z-index: 1; padding-block: 5px; }
-}
-@media (max-width: 700px) {
-  .repo-diff-content { display: contents; }
-  .repo-diff-tools { grid-row: 1; margin-block: 8px; }
-  .repo-diff-index { grid-row: 2; border-block: 1px solid var(--af-color-border); padding: 10px 0; margin-bottom: 10px; }
-  .repo-diff-index > .repo-diff-tree { max-height: 36dvh; overflow: auto; }
-  .repo-diff-content > .repository-diff { grid-row: 3; min-width: 0; }
-  .repo-commit-identity { margin-left: 0; }
-  .repo-diff-code-search { flex: 1 1 140px; }
-}
 
 .repo-catalog-meta { column-gap: 0; align-items: stretch; }
 .repo-catalog-meta > * { display: inline-flex; align-items: center; gap: 5px; min-height: 24px; min-width: 0; }

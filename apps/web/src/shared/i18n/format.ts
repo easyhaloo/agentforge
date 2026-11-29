@@ -71,10 +71,10 @@ export function formatDate(value: DateValue, timeZone?: string): string {
 /**
  * How long ago something happened, in words.
  *
- * Anything older than a week is shown as a date instead, which reads better than "42 days ago".
+ * By default, anything older than a week is shown as a date.
  * Relative durations (< 7 days) are timezone-independent. Older dates use the account timezone.
  */
-export function formatRelativeTime(value: DateValue, timeZone?: string): string {
+export function formatRelativeTime(value: DateValue, timeZone?: string, relativeOnly = false): string {
   const date = toDate(value);
   if (!date) return "";
 
@@ -88,7 +88,11 @@ export function formatRelativeTime(value: DateValue, timeZone?: string): string 
   const days = Math.floor(hours / 24);
   if (days < 7) return i18n.t("common:time.daysAgo", { count: days });
 
-  return formatDate(date, timeZone);
+  if (!relativeOnly) return formatDate(date, timeZone);
+  const formatter = new Intl.RelativeTimeFormat(activeLanguage());
+  if (days < 30) return formatter.format(-Math.floor(days / 7), "week");
+  if (days < 365) return formatter.format(-Math.floor(days / 30), "month");
+  return formatter.format(-Math.floor(days / 365), "year");
 }
 
 /** Legacy date key supported by existing repository history links. */
@@ -118,7 +122,7 @@ export function useDateFormatting() {
   return {
     formatDateTime: (value: DateValue) => formatDateTime(value, timeZone),
     formatDate: (value: DateValue) => formatDate(value, timeZone),
-    formatRelativeTime: (value: DateValue) => formatRelativeTime(value, timeZone),
+    formatRelativeTime: (value: DateValue, relativeOnly = false) => formatRelativeTime(value, timeZone, relativeOnly),
     formatCalendarDay: (value: DateValue) => formatCalendarDay(value, timeZone),
     formatISOCalendarDay: (value: DateValue) => formatISOCalendarDay(value, timeZone),
   };

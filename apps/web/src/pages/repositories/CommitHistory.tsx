@@ -1,10 +1,11 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { GitCommitHorizontal, Link2, Users } from "lucide-react";
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { repositoryPreviewAPI, type RepositoryCommit } from "../../shared/api/identity";
 import { translateError } from "../../shared/api/errors";
 import { formatDate as formatDateInTimeZone, useDateFormatting } from "../../shared/i18n/format";
-import { Button, CalendarPicker, CommitCard, UserPicker, type ProfileMetaItem } from "../../shared/ui";
+import { Button, CalendarPicker, CommitCard, UserPicker, type CommitAuthor, type ProfileMetaItem } from "../../shared/ui";
 
 type Props = {
   organizationID: string; repository: string; refName: string;
@@ -19,6 +20,24 @@ const historyLimit = 100;
 
 function commitAuthorNames(commit: RepositoryCommit) {
   return [...new Set([commit.author, ...(commit.co_authors ?? [])])].filter(Boolean);
+}
+
+export function commitAuthors(commit: RepositoryCommit, t: TFunction<"repositories">, onClick?: (name: string) => void): CommitAuthor[] {
+  return commitAuthorNames(commit).map(name => {
+    const details = commit.author_profiles?.[name];
+    const metaItems: ProfileMetaItem[] = [];
+    if (details?.location) metaItems.push({ icon: "location", text: details.location });
+    metaItems.push({ icon: "commit", text: t("repositories:browser.committedToRepo") });
+    for (const { kind, label, href } of details?.memberships ?? []) {
+      const text = t("repositories:browser.memberOf", { name: label });
+      metaItems.push(href ? { icon: kind, text: "", linkText: text, href } : { icon: kind, text });
+    }
+    return {
+      name, avatarUrl: details?.avatar_url, onClick: onClick ? () => onClick(name) : undefined,
+      profile: { name: details?.name || name, avatarId: name, avatarUrl: details?.avatar_url,
+        handle: details?.handle, bio: details?.bio, status: details?.status, metaItems },
+    };
+  });
 }
 
 export function CommitHistory({ organizationID, repository, refName, makeQuery, referencePicker, author, day, onFilter, onCopy, onCopySHA }: Props) {
@@ -53,14 +72,14 @@ export function CommitHistory({ organizationID, repository, refName, makeQuery, 
   }
   const authors = [...new Set(commits.flatMap(commitAuthorNames))].sort((a, b) => a.localeCompare(b));
   return <section className="repo-history" aria-labelledby="repo-history-title">
-    <h2 id="repo-history-title" className="repo-view-title">{t("repositories:history.title")}</h2>
+    <h2 id="repo-history-title" className="repo-view-title">{t("repositories:history.listTitle")}</h2>
     <div className="repo-toolbar repo-history-toolbar">
       {referencePicker}
       {history && <div className="repo-toolbar repo-history-filters">
         <UserPicker
           items={authors.map(name => ({ id: name, label: name }))}
           value={author || null} onChange={value => onFilter(value ?? "", activeDay)}
-          placeholderLabel={t("repositories:browser.allAuthors")}
+          placeholderLabel={t("repositories:history.allUsers")}
           searchPlaceholder={t("repositories:history.findAuthor")}
           emptyLabel={t("repositories:history.noAuthors")}
           resetLabel={t("repositories:history.resetAuthor")}
@@ -69,7 +88,7 @@ export function CommitHistory({ organizationID, repository, refName, makeQuery, 
         />
         <CalendarPicker
           value={selectedDay || null} onChange={value => onFilter(author, value ?? "")}
-          placeholderLabel={t("repositories:browser.allDates")}
+          placeholderLabel={t("repositories:history.allTime")}
           selectedLabel={selectedDay ? formatDateInTimeZone(`${selectedDay}T00:00:00Z`, "UTC") : undefined}
           clearLabel={t("repositories:history.clearDate")} todayLabel={t("repositories:history.today")}
           ariaLabel={t("repositories:browser.filterDate")}
@@ -94,21 +113,7 @@ export function CommitHistory({ organizationID, repository, refName, makeQuery, 
             <CommitCard
               sha={commit.sha} subject={commit.subject} subjectHref={detailsHref}
               description={commit.body}
-              authors={commitAuthorNames(commit).map(name => {
-                const details = commit.author_profiles?.[name];
-                const metaItems: ProfileMetaItem[] = [];
-                if (details?.location) metaItems.push({ icon: "location", text: details.location });
-                metaItems.push({ icon: "commit", text: t("repositories:browser.committedToRepo") });
-                for (const { kind, label, href } of details?.memberships ?? []) {
-                  const text = t("repositories:browser.memberOf", { name: label });
-                  metaItems.push(href ? { icon: kind, text: "", linkText: text, href } : { icon: kind, text });
-                }
-                return {
-                  name, avatarUrl: details?.avatar_url, onClick: () => onFilter(name, activeDay),
-                  profile: { name: details?.name || name, avatarId: name, avatarUrl: details?.avatar_url,
-                    handle: details?.handle, bio: details?.bio, status: details?.status, metaItems },
-                };
-              })}
+              authors={commitAuthors(commit, t, name => onFilter(name, activeDay))}
               authoredLabel={t("repositories:browser.authoredOn", { date: formatRelativeTime(commit.authored_at) })}
               authoredAt={commit.authored_at} authoredTitle={formatDateTime(commit.authored_at)}
               checksSummary={checks && {

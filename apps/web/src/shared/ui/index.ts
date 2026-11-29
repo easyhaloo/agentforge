@@ -1,3 +1,10 @@
+export { CommitDetailHeader } from "./components/CommitDetailHeader";
+export { CommitMessageCard } from "./components/CommitMessageCard";
+export { DiffExplorer, type DiffViewMode } from "./components/DiffExplorer";
+export { FileDiffCard, FileDiffHunk, FileDiffLine } from "./components/FileDiffCard";
+export { CommitAuthorByline, type CommitAuthor } from "./components/CommitAuthorByline";
+export { CommitMetaHovercard, ChangesetHovercard } from "./components/CommitMetaHovercard";
+export { DiffFileTree, type DiffFileTreeItem, type DiffFileStatus } from "./components/DiffFileTree";
 export { UIThemeProvider, useUITheme } from "./theme/provider";
 export { agentForgeTokens, type AgentForgeTokens } from "./theme/tokens";
 export { CommitCard, type CommitCardProps } from "./components/CommitCard";

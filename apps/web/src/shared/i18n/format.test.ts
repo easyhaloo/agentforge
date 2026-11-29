@@ -30,3 +30,9 @@ it("updates existing formatters when account timezone arrives and falls back whe
   act(() => setAccountTimeZone(undefined));
   expect(result.current.formatDateTime(utcEvening)).toBe(browserTime);
 });
+
+it("keeps older timestamps relative when requested", () => {
+  const { result } = renderHook(() => useDateFormatting());
+  const date = new Date(Date.now() - 9 * 86_400_000);
+  expect(result.current.formatRelativeTime(date, true)).toBe(new Intl.RelativeTimeFormat(activeLanguage()).format(-1, "week"));
+});

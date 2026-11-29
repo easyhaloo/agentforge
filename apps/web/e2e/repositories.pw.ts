@@ -355,15 +355,15 @@ test("repository code and commit details are independently navigable", async ({ 
   await expect(page.getByRole("main").getByText("easyhaloo/agentforge", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Register repository" })).toHaveCount(0);
   await page.getByRole("region", { name: "Files", exact: true }).getByRole("link", { name: "Commit history" }).click();
-  await expect(page.getByRole("heading", { name: "Commit history" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Commits", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "README.md", exact: true })).toHaveCount(0);
   await page.getByRole("link", { name: "Latest commit" }).click();
   await expect(page.getByRole("heading", { name: "Latest commit", exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "README.md → README.md" })).toBeVisible();
-  await expect(page.getByText("+after", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "README.md", exact: true })).toBeVisible();
+  await expect(page.locator(".repository-diff__line--add code").getByText("after", { exact: true })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("commit-detail.png"), animations: "disabled" });
   await page.reload();
-  await expect(page.getByText("+after", { exact: true })).toBeVisible();
+  await expect(page.locator(".repository-diff__line--add code").getByText("after", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: /Back to commits/ })).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("navigation", { name: "Repository sections" }).getByRole("link", { name: "Code", exact: true }).click();
@@ -371,7 +371,7 @@ test("repository code and commit details are independently navigable", async ({ 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.getByRole("link", { name: "Compare to current" }).click();
   await expect(page.getByRole("heading", { name: "Commit comparison" })).toBeVisible();
-  await expect(page.getByText("+after", { exact: true })).toBeVisible();
+  await expect(page.locator(".repository-diff__line--add code").getByText("after", { exact: true })).toBeVisible();
 });
 
 test("the commit bar previews a message, expands it, and wraps on a narrow screen", async ({ page }) => {
@@ -415,7 +415,7 @@ test("the commit bar previews a message, expands it, and wraps on a narrow scree
   await toggle.press("Enter");
   await expect(message).toBeHidden();
   await history.click();
-  await expect(page.getByRole("heading", { name: "Commit history" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Commits", exact: true })).toBeVisible();
 });
 
 test("the commit bar keeps navigation when history returns a different commit", async ({ page }) => {
@@ -561,8 +561,8 @@ test("file preview shows a responsive tree for the pinned commit", async ({ page
   }
   await moreActions.click();
   const options = page.getByRole("dialog", { name: "Additional options" });
-  await expect(options.getByRole("button", { name: "Watch Issues" })).toBeFocused();
-  await expect(options.getByRole("button", { name: "Clone" })).toBeVisible();
+  await expect(options.getByRole("button", { name: "Watch Issues" })).toBeDisabled();
+  await expect(options.getByRole("button", { name: "Clone" })).toBeFocused();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   await page.keyboard.press("Escape");
   await expect(options).toBeHidden();
@@ -947,7 +947,7 @@ test("commit history groups and filters real API-shaped records and preserves th
   await expect(files.getByRole("link", { name: "Latest commit" })).toBeVisible();
   await files.getByRole("link", { name: "Commit history" }).click();
   await expect(page.getByRole("heading", { name: /^Commits on / })).toHaveCount(2);
-  await page.screenshot({ path: testInfo.outputPath("commits.png"), animations: "disabled" });
+  await page.screenshot({ path: testInfo.outputPath("01-commits-list.png"), animations: "disabled" });
 
   const author = page.getByRole("button", { name: "Filter by author" });
   await author.click();
@@ -970,7 +970,7 @@ test("commit history groups and filters real API-shaped records and preserves th
   await expect(page).toHaveURL(/[?&]day=2026-11-17(?:&|$)/);
 
   await page.getByRole("link", { name: "Initial commit" }).click();
-  await expect(page.getByText("+before", { exact: true })).toBeVisible();
+  await expect(page.locator(".repository-diff__line--add code").getByText("before", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Back to commits" })).toHaveCount(0);
   await page.goBack();
   await expect(author).toContainText("Initial Author");
@@ -1029,4 +1029,216 @@ test("commit history opens independent author profiles and fits a 320px viewport
   await page.getByRole("button", { name: "Jamie Chen", exact: true }).click();
   await expect(page.getByRole("button", { name: "Filter by author" })).toContainText("Jamie Chen");
   await expect(page.getByRole("link", { name: "Keep repository navigation in sync" })).toBeVisible();
+});
+
+test("commit detail browses, filters and expands changes on desktop and at 320px", async ({ page, context }, testInfo) => {
+  const repository = "easyhaloo/agentforge";
+  const sha = "a".repeat(40);
+  const parent = "b".repeat(40);
+  const path = `/orgs/demo/repositories/${repository}`;
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.clock.setFixedTime(new Date("2026-11-29T12:00:00Z"));
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.route(`**/repositories/${repository}/history?**`, route => route.fulfill({ json: {
+    repository, commit_sha: sha, items: [{ sha, parents: [parent], subject: "Merge pull request #12 from demo/docs",
+      body: "Document the CLI.\n\nCo-Authored-By: Jamie Chen", author: "Alex Morgan", co_authors: ["Jamie Chen", "Jo Chen"], checks: { passed: 5, total: 6 }, verified: true, authored_at: "2026-11-20T12:00:00Z" }],
+  } }));
+  await page.route(`**/repositories/${repository}/commit-issues?**`, route => route.fulfill({ json: { items: [7] } }));
+  const patch = [
+    "diff --git a/docs/testing/guide.md b/docs/testing/guide.md", "old mode 100644", "new mode 100755", "@@ -2 +2 @@", "-old", "+new text",
+    "diff --git a/.github/workflows/note.txt b/.github/workflows/note.txt", "new file mode 100644", "@@ -0,0 +1 @@", `+${"a long source line ".repeat(20)}`,
+  ].join("\n");
+  await page.route(`**/repositories/${repository}/compare?**`, route => route.fulfill({ json: { repository, base_sha: parent, head_sha: sha, patch } }));
+  let blobRequests = 0;
+  await page.route(`**/repositories/${repository}/blob?**`, route => {
+    expect(new URL(route.request().url()).searchParams.get("ref")).toBe(sha);
+    if (++blobRequests === 1) return route.fulfill({ status: 500, json: { error: "temporary failure" } });
+    return route.fulfill({ json: { repository, commit_sha: sha, path: "docs/testing/guide.md", content: "outside hunk\nnew text\nend" } });
+  });
+
+  await page.goto(`${path}?change=${sha}`);
+  await expect(page.getByRole("heading", { name: "Commit aaaaaaa" })).toBeVisible();
+  await expect(page.getByText("2 files changed")).toBeVisible();
+  await expect(page.getByText("100644 → 100755")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Watch", exact: true })).toHaveCount(0);
+  const tree = page.getByRole("navigation", { name: "Changed file tree" });
+  await expect(tree).toBeVisible();
+  const subject = page.getByRole("heading", { name: /Merge pull request/ });
+  await expect(subject.getByRole("link", { name: "#12" })).toHaveAttribute("href", /\/pulls\/12$/);
+  const message = page.locator(".af-commit-message-card__message");
+  expect(await message.evaluate(row => {
+    const [subject, body] = [...row.children].map(child => child.getBoundingClientRect());
+    return body.top > subject.bottom && body.left === subject.left;
+  })).toBe(true);
+  await expect(page.locator(".af-commit-detail-header h2 code")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(page.getByText("authored 1 week ago", { exact: true })).toBeVisible();
+  await expect(page.getByText("5/6", { exact: true })).toBeVisible();
+  await expect(page.getByText("Verified", { exact: true })).toBeVisible();
+  const authors = page.getByRole("button", { name: "3 people" });
+  await authors.click();
+  await expect(page.getByRole("region", { name: "Commit authors" })).toContainText("Jo Chen");
+  await page.keyboard.press("Escape");
+  await expect(authors).toBeFocused();
+  await page.getByRole("heading", { name: "Commit aaaaaaa" }).hover();
+  await authors.blur();
+  await expect(page.getByRole("region", { name: "Commit authors" })).toBeHidden();
+  await expect(tree.getByText("docs/testing", { exact: true })).toBeVisible();
+  await expect(tree.getByText(".github/workflows", { exact: true })).toBeVisible();
+  await expect(tree).not.toContainText("+1");
+  expect(await page.locator(".af-diff-explorer__index").evaluate(sidebar => {
+    const parent = sidebar.parentElement!;
+    return getComputedStyle(sidebar).borderRightWidth === "1px"
+      && sidebar.getBoundingClientRect().height === parent.getBoundingClientRect().height;
+  })).toBe(true);
+  const filePath = page.getByRole("heading", { name: "docs/testing/guide.md", exact: true });
+  await expect(filePath).toHaveCSS("border-bottom-width", "0px");
+  await expect(filePath).toHaveCSS("text-decoration-line", "none");
+  const card = page.locator(".af-file-diff-card").filter({ has: filePath });
+  await expect(card.locator("header")).toHaveCSS("border-bottom-width", "1px");
+  await expect(card.locator(".af-file-diff-card__hunk-gutter button")).toBeVisible();
+  await expect(card.locator(".af-file-diff-card__marker").last()).toHaveText("+");
+  await expect(card.locator(".repository-diff__line--add code")).toHaveText("new text");
+  await page.screenshot({ path: testInfo.outputPath("02-commit-detail.png"), fullPage: true, animations: "disabled" });
+  const background = () => page.locator("html").evaluate(element => getComputedStyle(element).getPropertyValue("--af-color-background").trim());
+  const lightBackground = await background();
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect.poll(background).not.toBe(lightBackground);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: testInfo.outputPath("05-commit-detail-dark.png"), fullPage: true, animations: "disabled" });
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect.poll(background).toBe(lightBackground);
+
+  await page.getByRole("link", { name: "#7", exact: true }).hover();
+  await expect(page.getByRole("region", { name: "Issue #7" })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("issue-hovercard.png"), animations: "disabled" });
+  await page.getByRole("list", { name: "Linked issues" }).getByRole("link", { name: "#12", exact: true }).hover();
+  await expect(page.getByRole("region", { name: "Pull request #12" })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("pull-hovercard.png"), animations: "disabled" });
+  await page.getByRole("heading", { name: "Commit aaaaaaa" }).hover();
+  await expect(page.getByRole("region", { name: "Pull request #12" })).toBeHidden();
+  await page.getByRole("link", { name: "bbbbbbb", exact: true }).focus();
+  await expect(page.getByRole("region", { name: "Parent commit", exact: true })).toContainText(parent);
+  await page.keyboard.press("Escape");
+  const author = page.getByRole("button", { name: "Profile details for Jamie Chen", exact: true });
+  const profile = page.getByRole("region", { name: "Profile details for Jamie Chen" });
+  await author.hover();
+  await expect(profile).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("03-commit-author-hovercard.png"), animations: "disabled" });
+  await author.focus();
+  await page.keyboard.press("Escape");
+  await expect(profile).toBeHidden();
+  await expect(author).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(profile).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("button", { name: "Collapse docs/testing/guide.md", exact: true }).click();
+  const guide = tree.getByRole("link", { name: /guide.md/ });
+  await guide.click();
+  await expect(guide).toHaveAttribute("aria-current", "location");
+  await expect(page.getByRole("button", { name: "Collapse docs/testing/guide.md", exact: true })).toBeFocused();
+  const expand = page.getByRole("button", { name: "Expand all lines: docs/testing/guide.md" });
+  await expand.click();
+  await expect(page.getByRole("alert")).toHaveText("Could not load the surrounding lines.");
+  await expand.click();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(page.getByText("outside hunk", { exact: false })).toBeVisible();
+
+  const filter = page.getByRole("textbox", { name: "Filter files…" });
+  await filter.fill("note");
+  await expect(guide).toHaveCount(0);
+  await filter.clear();
+  await page.getByRole("button", { name: "Filter options" }).click();
+  await page.getByRole("menuitemradio", { name: "Modified", exact: true }).click();
+  await expect(tree.getByRole("link", { name: /note.txt/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Filter options" }).click();
+  await page.getByRole("menuitemradio", { name: "All", exact: true }).click();
+  const search = page.getByRole("textbox", { name: "Search within code" });
+  await search.fill("outside hunk");
+  await expect(page.getByText("1 matching line")).toBeVisible();
+  await expect(page.locator("mark")).toHaveText("outside hunk");
+  await search.fill("new text");
+  await expect(page.getByText("1 matching line")).toBeVisible();
+  await expect(page.locator("mark")).toContainText("new text");
+  await search.clear();
+  await page.getByRole("button", { name: "Diff view settings" }).click();
+  await page.getByRole("menuitemradio", { name: "Split", exact: true }).click();
+  const split = page.locator(".repository-diff--split");
+  await expect(split).toBeVisible();
+  await expect(filePath).toHaveCSS("border-bottom-width", "0px");
+  const settings = page.getByRole("button", { name: "Diff view settings" });
+  await settings.click();
+  await expect(page.getByRole("menuitemradio", { name: "Split", checked: true })).toBeVisible();
+  await page.getByRole("menuitemcheckbox", { name: "Wrap lines" }).click();
+  await expect(split).toHaveClass(/af-diff-explorer--wrap/);
+
+  const options = page.getByRole("button", { name: "Options for docs/testing/guide.md" });
+  await options.click();
+  await expect(page.getByRole("menuitem", { name: "View file at this commit" })).toHaveAttribute("href", `${path}?commit=${sha}&path=docs%2Ftesting%2Fguide.md`);
+  await page.screenshot({ path: testInfo.outputPath("04-commit-diff-menu.png"), animations: "disabled" });
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu", { name: "Options for docs/testing/guide.md" })).toBeHidden();
+  await expect(options).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("menuitem", { name: "View file at this commit" })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  const ask = page.getByRole("menuitem", { name: "Ask about this diff" });
+  await expect(ask).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(options).toBeFocused();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain("+new text");
+  await page.getByRole("button", { name: "Copy path for docs/testing/guide.md" }).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe("docs/testing/guide.md");
+
+  await page.setViewportSize({ width: 320, height: 800 });
+  const toggle = page.getByRole("button", { name: "Show file tree" });
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await toggle.click();
+  await expect(tree).toBeVisible();
+  const filterOptions = page.getByRole("button", { name: "Filter options" });
+  for (const scheme of ["dark", "light"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    for (const [trigger, name] of [[settings, "Diff view settings"], [filterOptions, "Filter options"], [options, "Options for docs/testing/guide.md"]] as const) {
+      await trigger.click();
+      const menu = page.getByRole("menu", { name });
+      await expect(menu).toBeVisible();
+      expect(await menu.evaluate(element => {
+        const { left, right } = element.getBoundingClientRect();
+        return left >= 0 && right <= document.documentElement.clientWidth;
+      })).toBe(true);
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+      await page.keyboard.press("Escape");
+      await expect(menu).toBeHidden();
+      await expect(trigger).toBeFocused();
+    }
+  }
+  await settings.click();
+  await page.getByRole("menuitemradio", { name: "Unified" }).click();
+  await settings.click();
+  await page.getByRole("menuitemcheckbox", { name: "Wrap lines", checked: true }).click();
+  const notifications = page.getByRole("button", { name: "Dismiss notification" });
+  for (const dismiss of (await notifications.all()).reverse()) {
+    if (await dismiss.isVisible()) await dismiss.click();
+  }
+  await expect(notifications).toHaveCount(0);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: testInfo.outputPath("06-commit-detail-320px.png"), fullPage: true, animations: "disabled" });
+  await options.click();
+  await page.getByRole("menuitem", { name: "View file at this commit" }).click();
+  await expect(page).toHaveURL(`${path}?commit=${sha}&path=docs%2Ftesting%2Fguide.md`);
+  const pinnedFile = page.getByRole("region", { name: "docs/testing/guide.md", exact: true });
+  await expect(pinnedFile).toContainText("outside hunk");
+  await page.evaluate(() => localStorage.setItem("agentforge-language", "zh-CN"));
+  await page.goto(`${path}?change=${sha}`);
+  await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
+  await expect(page.getByText("3 人", { exact: true })).toBeVisible();
+  await expect(page.getByText("已验证", { exact: true })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "搜索差异代码" })).toBeVisible();
+  await page.getByRole("button", { name: "显示文件树" }).click();
+  await expect(page.getByRole("navigation", { name: "变更文件树" })).toBeVisible();
+  await page.getByRole("button", { name: "docs/testing/guide.md 的操作" }).click();
+  await expect(page.getByRole("menuitem", { name: "查看该提交中的文件" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "询问此差异" })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 });

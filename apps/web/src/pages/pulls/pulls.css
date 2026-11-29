@@ -263,35 +263,6 @@
   background: var(--af-color-surface-raised);
 }
 .pull-file-index[hidden] { display: none; }
-.pull-file-tree { margin-block-start: 8px; max-height: 65vh; overflow: auto; font-size: 13px; }
-.pull-file-tree ul { list-style: none; margin: 0; padding: 0; }
-.pull-file-tree ul ul { padding-inline-start: 16px; }
-.pull-file-tree summary {
-  padding: 4px;
-  cursor: pointer;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.pull-file-tree a {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px;
-  border-radius: var(--af-radius-sm);
-  color: var(--af-color-text);
-  text-decoration: none;
-}
-.pull-file-tree a:hover, .pull-file-tree a[aria-current] {
-  background: color-mix(in srgb, var(--af-color-primary) 12%, var(--af-color-surface));
-}
-.pull-file-tree-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pull-file-tree-stats { flex: none; font-size: 11px; white-space: nowrap; }
-.pull-file-tree svg { flex: none; }
-.pull-file-status--added, .pull-file-additions { color: var(--af-color-success); }
-.pull-file-status--deleted, .pull-file-deletions { color: var(--af-color-danger); }
-.pull-file-status--modified { color: var(--af-color-text-secondary); }
-.pull-file-status--renamed { color: var(--af-color-warning); }
 .pull-files-resize { display: grid; justify-items: center; align-self: stretch; min-height: 44px; cursor: col-resize; touch-action: none; }
 .pull-files-resize[hidden] { display: none; }
 .pull-files-resize::before { content: ""; width: 2px; background: var(--af-color-border); }
@@ -334,7 +305,7 @@
   .pull-detail-tabs.af-tabs [role="tab"] { padding: 0 10px; }
   .pull-comment-form { margin-inline-start: 0; }
   .pull-files-tab:has(> .pull-file-index:not([hidden])) { grid-template-columns: minmax(0, 1fr); }
-  .pull-file-tree { max-height: 160px; }
+  .pull-file-index .af-diff-file-tree { max-height: 160px; }
   .pull-files-resize { display: none; }
   .pull-files-view-mode { margin-inline-start: 0; }
 }

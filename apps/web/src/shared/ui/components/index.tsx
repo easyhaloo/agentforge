@@ -1220,18 +1220,19 @@ export function Popover({
     "aria-controls": open ? contentId : undefined,
     "aria-expanded": open,
   };
-  // A focusable element supplied in hover mode owns its click behavior and styling.
+  // Preserve explicit actions on hover triggers. Plain buttons open their card on activation.
   const triggerLabel = triggerAriaLabel ?? (role === "menu" ? ariaLabel : undefined);
   const triggerElement = hover && isValidElement<HTMLAttributes<HTMLElement>>(trigger)
     ? cloneElement(trigger, {
       ...triggerAria,
+      onClick: trigger.props.onClick ?? (trigger.type === "button" ? () => setOpen(true) : undefined),
       "aria-label": triggerLabel ?? trigger.props["aria-label"],
       title: triggerTitle ?? trigger.props.title,
       className: [trigger.props.className, triggerClassName].filter(Boolean).join(" ") || undefined,
     })
     : <button type="button" className={["af-popover__trigger", triggerClassName].filter(Boolean).join(" ")}
         {...triggerAria} aria-label={triggerLabel} title={triggerTitle}
-        onClick={hover ? undefined : () => setOpen(value => !value)}
+        onClick={() => setOpen(value => hover || !value)}
         onKeyDown={!hover && role === "menu" && !open ? event => {
           if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
           event.preventDefault();

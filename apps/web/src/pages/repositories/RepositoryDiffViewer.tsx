@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState, type CSSProperties, Fragment, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { DiffExplorer, FileDiffCard, FileDiffHunk, FileDiffLine, Octicon, type DiffViewMode } from "../../shared/ui";
 import { detectCodeLanguage } from "../../shared/code/languages";
 import { highlightRepositorySource, type RepositorySyntaxResult } from "./repositorySyntax";
-import { parseRepositoryDiff, type RepositoryDiffFile, type RepositoryDiffHunk, type RepositoryDiffLine } from "./repositoryDiff";
+import { expandDiffContext, parseRepositoryDiff, type RepositoryDiffFile, type RepositoryDiffHunk, type RepositoryDiffLine } from "./repositoryDiff";
 
 const MAX_DIFF_HIGHLIGHT_BYTES = 256 * 1024;
 const MAX_DIFF_HIGHLIGHT_LINES = 10_000;
@@ -15,10 +16,10 @@ function decodeQuotedPath(path: string): string {
   });
 }
 
+const unquotePath = (path: string) => path.startsWith('"') && path.endsWith('"') ? decodeQuotedPath(path.slice(1, -1)) : path;
+
 export function getDiffFilePath(file: RepositoryDiffFile): string {
-  if (file.renameTo) {
-    return file.renameTo.startsWith('"') ? decodeQuotedPath(file.renameTo.slice(1, -1)) : file.renameTo;
-  }
+  if (file.renameTo) return unquotePath(file.renameTo);
   const header = file.header;
   const match = /^diff --git "(?:[^"\\]|\\.)*" "b\/((?:[^"\\]|\\.)*)"$/.exec(header);
   if (match) return decodeQuotedPath(match[1]);
@@ -50,7 +51,13 @@ function renderTokens(tokens: RepositorySyntaxResult["tokens"][number] | undefin
 
 type DiffLineControl = (path: string, side: "left" | "right", line: number) => ReactNode;
 type DiffInteractions = { lineControl?: DiffLineControl; lineDiscussion?: DiffLineControl };
-type DiffViewMode = "unified" | "split";
+type DiffBrowserActions = {
+  viewFileHref: (path: string) => string;
+  loadSource: (path: string) => Promise<string>;
+  copyText: (text: string, message: string) => Promise<void>;
+};
+const diffMarker = (line: RepositoryDiffLine) => line.kind === "add" ? "+" : line.kind === "remove" ? "-" : line.kind === "context" ? " " : "";
+const matchesLine = (line: RepositoryDiffLine, query: string) => line.kind !== "meta" && line.text.toLowerCase().includes(query);
 type DiffCell = { line: RepositoryDiffLine; tokens?: RepositorySyntaxResult["tokens"][number]; note?: string };
 type SplitRow = { left?: DiffCell; right?: DiffCell; meta?: DiffCell };
 
@@ -80,10 +87,29 @@ function splitRows(cells: DiffCell[]): SplitRow[] {
   return rows;
 }
 
-function RepositoryDiffFileView({ file, id, collapsed, locked, onToggleFile, viewMode, ...interactions }: DiffInteractions & {
+function RepositoryDiffFileView({ file, id, collapsed, locked, onToggleFile, viewMode, browser, expandedHunks, onExpandHunks, query = "", ...interactions }: DiffInteractions & {
   file: RepositoryDiffFile; id?: string; collapsed: boolean; locked: boolean; onToggleFile?: (path: string) => void; viewMode: DiffViewMode;
+  browser?: DiffBrowserActions; query?: string; expandedHunks?: RepositoryDiffHunk[];
+  onExpandHunks?: (hunks: RepositoryDiffHunk[]) => void;
 }) {
+  const { t } = useTranslation("repositories");
   const path = getDiffFilePath(file);
+  const [expanding, setExpanding] = useState(false);
+  const [expandError, setExpandError] = useState(false);
+  const displayedHunks = expandedHunks ?? file.hunks;
+  const canExpand = browser && file.status !== "deleted" && file.status !== "added";
+  const expand = canExpand && onExpandHunks && !expandedHunks && !query ? async () => {
+    setExpanding(true);
+    setExpandError(false);
+    try {
+      const source = await browser.loadSource(path);
+      onExpandHunks(expandDiffContext(file, source));
+    } catch {
+      setExpandError(true);
+    } finally {
+      setExpanding(false);
+    }
+  } : undefined;
   const language = detectCodeLanguage(path);
   const [tokensByHunk, setTokensByHunk] = useState<Record<number, RepositorySyntaxResult["tokens"]>>({});
   const [highlightStatus, setHighlightStatus] = useState<"pending" | "shiki" | "plain-text">(language ? "pending" : "plain-text");
@@ -93,7 +119,7 @@ function RepositoryDiffFileView({ file, id, collapsed, locked, onToggleFile, vie
     setTokensByHunk({});
     if (!language) { setHighlightStatus("plain-text"); return () => { current = false; }; }
 
-    const hunkSources = file.hunks.map(hunk => hunk.lines.filter(line => line.kind !== "meta").map(line => line.text));
+    const hunkSources = displayedHunks.map(hunk => hunk.lines.filter(line => line.kind !== "meta").map(line => line.text));
     const totalLines = hunkSources.reduce((count, lines) => count + lines.length, 0);
     const totalBytes = hunkSources.reduce((count, lines) => count + new TextEncoder().encode(lines.join("\n")).byteLength, 0);
     if (totalLines > MAX_DIFF_HIGHLIGHT_LINES || totalBytes > MAX_DIFF_HIGHLIGHT_BYTES) {
@@ -115,9 +141,26 @@ function RepositoryDiffFileView({ file, id, collapsed, locked, onToggleFile, vie
       .catch(() => { if (current) { setTokensByHunk({}); setHighlightStatus("plain-text"); } });
 
     return () => { current = false; };
-  }, [file, language]);
+  }, [displayedHunks, language]);
 
-  const hunks = file.hunks.map((hunk, hunkIndex) => <RepositoryDiffHunkView key={hunkIndex} hunk={hunk} tokens={tokensByHunk[hunkIndex]} path={path} viewMode={viewMode} {...interactions} />);
+  const hunks = displayedHunks.map((hunk, index) => !query || hunk.lines.some(line => matchesLine(line, query))
+    ? <RepositoryDiffHunkView key={index} hunk={hunk} tokens={tokensByHunk[index]} path={path} viewMode={viewMode}
+      query={query} separateGutters={Boolean(browser)} onExpand={!index && expand ? () => void expand() : undefined} expanding={expanding} expandLabel={t("diff.expandContext", { path })} {...interactions}/>
+    : null);
+  if (browser) {
+    return <FileDiffCard id={id} path={path} heading={file.renameFrom ? `${unquotePath(file.renameFrom)} → ${path}` : path}
+      highlightEngine={highlightStatus} collapsed={collapsed} onToggle={() => onToggleFile?.(path)}
+      onCopyPath={() => void browser.copyText(path, t("diff.pathCopied"))}
+      modeChange={file.oldMode && file.newMode ? `${file.oldMode} → ${file.newMode}` : undefined}
+      expand={canExpand ? { onClick: expand, busy: expanding, error: expandError } : undefined}
+      additions={file.additions} deletions={file.deletions} actions={[
+        { id: "view", label: t("diff.viewFile"), icon: <Octicon name="eye"/>, to: browser.viewFileHref(path), disabled: file.status === "deleted" },
+        { id: "ask", label: t("diff.ask"), icon: <Octicon name="question"/>, onSelect: () => {
+          const patch = file.hunks.flatMap(hunk => [hunk.header, ...hunk.lines.map(line => diffMarker(line) + line.text)]).join("\n");
+          void browser.copyText(`${t("diff.askPrompt", { path })}\n\n${file.header}\n${patch}`, t("diff.askCopied"));
+        } },
+      ]}>{hunks}</FileDiffCard>;
+  }
   return <section id={id} className="repository-diff__file" data-highlight-engine={highlightStatus}>
     {id ? <details open={!collapsed}><summary aria-disabled={locked || undefined} onClick={onToggleFile && (event => {
       event.preventDefault();
@@ -128,8 +171,9 @@ function RepositoryDiffFileView({ file, id, collapsed, locked, onToggleFile, vie
   </section>;
 }
 
-function RepositoryDiffHunkView({ hunk, tokens, path, viewMode, lineControl, lineDiscussion }: DiffInteractions & {
+function RepositoryDiffHunkView({ hunk, tokens, path, viewMode, lineControl, lineDiscussion, query, separateGutters, onExpand, expanding, expandLabel }: DiffInteractions & {
   hunk: RepositoryDiffHunk; tokens?: RepositorySyntaxResult["tokens"]; path: string; viewMode: DiffViewMode;
+  query: string; separateGutters: boolean; onExpand?: () => void; expanding: boolean; expandLabel: string;
 }) {
   let tokenLine = 0;
   const cells = hunk.lines.map(line => ({ line, tokens: line.kind === "meta" ? undefined : tokens?.[tokenLine++] }));
@@ -137,48 +181,83 @@ function RepositoryDiffHunkView({ hunk, tokens, path, viewMode, lineControl, lin
     number === undefined ? "" : lineControl?.(path, side, number) ?? number;
   const discussion = (side: "left" | "right", number?: number) =>
     number === undefined ? null : lineDiscussion?.(path, side, number);
-  const code = ({ line, tokens, note }: DiffCell) => <code>
-    {line.kind === "add" ? "+" : line.kind === "remove" ? "-" : line.kind === "context" ? " " : ""}
-    {renderTokens(tokens, line.text)}
+  const isMatch = (cell?: DiffCell) => !!cell && !!query && matchesLine(cell.line, query);
+  const code = ({ line, tokens, note }: DiffCell) => <>
+    {query && matchesLine(line, query) ? <mark>{renderTokens(tokens, line.text)}</mark> : renderTokens(tokens, line.text)}
     {note && <span className="repository-diff__note">{note}</span>}
-  </code>;
-  const splitCell = (side: "left" | "right", cell?: DiffCell) => cell
-    ? <div className={`repository-diff__line repository-diff__line--${cell.line.kind}`} data-side={side}>
-      <span>{lineNumber(side, side === "left" ? cell.line.oldLine : cell.line.newLine)}</span>{code(cell)}
-    </div>
+  </>;
+  const diffLine = (cell: DiffCell, side?: "left" | "right") => {
+    const { line } = cell;
+    const oldNumber = side === "right" ? undefined : lineNumber("left", line.oldLine);
+    const newNumber = side === "left" ? undefined : lineNumber("right", line.newLine);
+    return separateGutters ? <FileDiffLine kind={line.kind} side={side} oldNumber={oldNumber} newNumber={newNumber}
+      marker={diffMarker(line)}>{code(cell)}</FileDiffLine>
+      : <div className={`repository-diff__line repository-diff__line--${line.kind}`} data-side={side}>
+        {side !== "right" && <span>{oldNumber}</span>}{side !== "left" && <span>{newNumber}</span>}
+        <code>{diffMarker(line)}{code(cell)}</code>
+      </div>;
+  };
+  const splitCell = (side: "left" | "right", cell?: DiffCell) => cell ? diffLine(cell, side)
     : <div className="repository-diff__split-empty" data-side={side} aria-hidden="true"/>;
   return <div>
-    <div className="repository-diff__hunk">{hunk.header}</div>
-    {viewMode === "split" ? splitRows(cells).map(({ left, right, meta }, index) => meta
-      ? <div key={index} className="repository-diff__split-meta">{code(meta)}</div>
+    {hunk.header && (separateGutters
+      ? <FileDiffHunk header={hunk.header} onExpand={onExpand} expanding={expanding} expandLabel={expandLabel}/>
+      : <div className="repository-diff__hunk">{hunk.header}</div>)}
+    {viewMode === "split" ? splitRows(cells).filter(({ left, right }) => !query || isMatch(left) || isMatch(right)).map(({ left, right, meta }, index) => meta
+      ? <div key={index} className="repository-diff__split-meta"><code>{code(meta)}</code></div>
       : <Fragment key={index}>
         <div className="repository-diff__split-row">{splitCell("left", left)}{splitCell("right", right)}</div>
         {discussion("left", left?.line.oldLine)}
         {discussion("right", right?.line.newLine)}
       </Fragment>)
-      : cells.map((cell, index) => <Fragment key={index}>
-        <div className={`repository-diff__line repository-diff__line--${cell.line.kind}`}>
-          <span>{lineNumber("left", cell.line.oldLine)}</span><span>{lineNumber("right", cell.line.newLine)}</span>{code(cell)}
-        </div>
+      : cells.filter(cell => !query || isMatch(cell)).map((cell, index) => <Fragment key={index}>
+        {diffLine(cell)}
         {discussion("left", cell.line.oldLine)}
         {discussion("right", cell.line.newLine)}
       </Fragment>)}
   </div>;
 }
 
-export function RepositoryDiffViewer({ patch, files: suppliedFiles, viewMode = "unified", collapsedFiles, lockedFile, onToggleFile, ...interactions }: DiffInteractions & {
+export function RepositoryDiffViewer({ patch, files: suppliedFiles, viewMode = "unified", collapsedFiles, lockedFile, onToggleFile, browser, ...interactions }: DiffInteractions & {
   patch?: string; files?: RepositoryDiffFile[]; viewMode?: DiffViewMode;
-  collapsedFiles?: ReadonlySet<string>; lockedFile?: string; onToggleFile?: (path: string) => void;
+  collapsedFiles?: ReadonlySet<string>; lockedFile?: string; onToggleFile?: (path: string) => void; browser?: DiffBrowserActions;
 }) {
   const { t } = useTranslation("repositories");
   const files = useMemo(() => suppliedFiles ?? parseRepositoryDiff(patch ?? ""), [suppliedFiles, patch]);
+  const [expandedHunks, setExpandedHunks] = useState(new Map<RepositoryDiffFile, RepositoryDiffHunk[]>());
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   if (!files.length) return <p className="changeset-hint">{t("compare.noChanges")}</p>;
-  return <div className={`repository-diff repository-diff--${viewMode}`}>
-    {files.map(file => {
-      const path = getDiffFilePath(file);
-      return <RepositoryDiffFileView file={file} key={file.header}
-        id={suppliedFiles ? getDiffFileId(path) : undefined} viewMode={viewMode}
-        collapsed={collapsedFiles?.has(path) ?? false} locked={lockedFile === path} onToggleFile={onToggleFile} {...interactions}/>;
-    })}
-  </div>;
+  const displayedHunks = (file: RepositoryDiffFile) => expandedHunks.get(file) ?? file.hunks;
+  const renderFile = (file: RepositoryDiffFile, mode: DiffViewMode, query = "") => {
+    const path = getDiffFilePath(file);
+    return <RepositoryDiffFileView file={file} key={file.header} browser={browser} query={query} expandedHunks={expandedHunks.get(file)}
+      onExpandHunks={hunks => setExpandedHunks(current => new Map(current).set(file, hunks))}
+      id={suppliedFiles || browser ? getDiffFileId(path) : undefined} viewMode={mode}
+      collapsed={(browser ? collapsed : collapsedFiles)?.has(path) ?? false} locked={lockedFile === path}
+      onToggleFile={browser ? toggleFile : onToggleFile} {...interactions}/>;
+  };
+  if (!browser) return <div className={`repository-diff repository-diff--${viewMode}`}>{files.map(file => renderFile(file, viewMode))}</div>;
+
+  function toggleFile(path: string) {
+    setCollapsed(current => {
+      const next = new Set(current);
+      if (!next.delete(path)) next.add(path);
+      return next;
+    });
+  }
+  function selectFile(path: string) {
+    if (collapsed.has(path)) toggleFile(path);
+    requestAnimationFrame(() => {
+      const target = document.getElementById(getDiffFileId(path));
+      const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      target?.scrollIntoView?.({ behavior: reduceMotion ? "instant" : "smooth", block: "start" });
+      target?.querySelector<HTMLButtonElement>("header button")?.focus({ preventScroll: true });
+    });
+  }
+  return <DiffExplorer files={files.map(file => {
+    const path = getDiffFilePath(file);
+    return { file, path, status: file.status, id: getDiffFileId(path), previousPath: file.renameFrom };
+  })} onSelectFile={selectFile} renderFile={({ file }, mode, query) => renderFile(file, mode, query)}
+    countMatches={({ file }, query) => displayedHunks(file).reduce((count, hunk) =>
+      count + hunk.lines.filter(line => matchesLine(line, query)).length, 0)}/>;
 }

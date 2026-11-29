@@ -2,10 +2,9 @@ import { useId, useState, type ComponentPropsWithoutRef } from "react";
 import { Check, Clock, Ellipsis, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, useInRouterContext } from "react-router-dom";
-import { AccountAvatar } from "./AccountAvatar";
+import { CommitAuthorByline, type CommitAuthor } from "./CommitAuthorByline";
 import { Popover } from "./index";
 import { Octicon } from "./Octicon";
-import { ProfileCard, type ProfileCardProps } from "./ProfileCard";
 
 export type CommitCardProps = {
   sha: string;
@@ -15,7 +14,7 @@ export type CommitCardProps = {
   description?: string;
   showDescriptionLabel?: string;
   hideDescriptionLabel?: string;
-  authors: { name: string; avatarUrl?: string | null; onClick?: () => void; profile?: ProfileCardProps }[];
+  authors: CommitAuthor[];
   authoredLabel: string;
   authoredAt: string;
   authoredTitle?: string;
@@ -52,9 +51,6 @@ export function CommitCard({
   const descriptionLabel = expanded
     ? hideDescriptionLabel ?? t("repositories:browser.hideDescription", { sha: shortSha })
     : showDescriptionLabel ?? t("repositories:browser.showDescription", { sha: shortSha });
-  const namedAuthors = authors.filter(author => author.name);
-  const authorParts = new Intl.ListFormat(i18n?.language, { type: "conjunction" }).formatToParts(namedAuthors.map(author => author.name));
-  let authorIndex = 0;
   const CheckIcon = checksSummary?.status === "failed" ? X : checksSummary?.status === "pending" ? Clock : Check;
   const signature = typeof verified === "object" ? verified : undefined;
   const verifiedLabel = signature?.label ?? t("repositories:browser.verified");
@@ -78,30 +74,7 @@ export function CommitCard({
         </div>
         {description && <pre className="af-commit-card__description" id={descriptionId} hidden={!expanded}>{description}</pre>}
         <div className="af-commit-card__meta">
-          {authors.length > 0 && <span className="af-commit-card__byline">
-            <span className="af-commit-card__avatars">
-              {authors.map((author, index) => {
-                const avatar = <AccountAvatar userId={author.profile?.avatarId ?? author.name} size={16}
-                  src={author.avatarUrl ?? author.profile?.avatarUrl} />;
-                if (!author.profile) return <span key={index}>{avatar}</span>;
-                const label = t("repositories:browser.profileCardAria", { name: author.name });
-                return <Popover key={index} triggerMode="hover" ariaLabel={label} trigger={
-                  <button type="button" className="af-commit-card__author" aria-label={label}
-                    tabIndex={-1} onClick={author.onClick}>{avatar}</button>
-                }><ProfileCard {...author.profile} /></Popover>;
-              })}
-            </span>
-            <span>{authorParts.map((part, index) => {
-              if (part.type === "literal") return part.value;
-              const { name, onClick, profile } = namedAuthors[authorIndex++];
-              if (!onClick && !profile) return <span key={index}>{name}</span>;
-              const trigger = <button type="button" className="af-commit-card__author" onClick={onClick}>{name}</button>;
-              return profile ? <Popover key={index} triggerMode="hover" trigger={trigger}
-                ariaLabel={t("repositories:browser.profileCardAria", { name })}><ProfileCard {...profile} /></Popover>
-                : <span key={index}>{trigger}</span>;
-            })}</span>
-          </span>}
-          <time dateTime={authoredAt} title={authoredTitle}>{authoredLabel}</time>
+          <CommitAuthorByline authors={authors} authoredLabel={authoredLabel} authoredAt={authoredAt} authoredTitle={authoredTitle}/>
           {checksSummary && <span className="af-commit-card__checks" data-status={checksSummary.status ?? "passed"} title={checksSummary.title}>
             <span aria-hidden="true">·</span><CheckIcon size={14} aria-hidden="true" />{checksSummary.label}
           </span>}

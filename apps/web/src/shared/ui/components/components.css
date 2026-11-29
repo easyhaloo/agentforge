@@ -1,3 +1,4 @@
+@import "./commit-diff.css";
 .af-ui-root{--af-ui-font:inherit;font-family:var(--af-ui-font)}
 .af-button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:var(--control-md,32px);padding:0 12px;border:1px solid var(--button-default-border,var(--af-color-border));border-radius:var(--radius-md,6px);background:var(--button-default-bg,var(--af-color-surface-raised));color:var(--fgColor-default,var(--af-color-text));font-family:inherit;font-size:14px;font-weight:500;cursor:pointer;transition:background .12s,border-color .12s,opacity .12s}
 .af-button:hover:not(:disabled):where(:not(.af-action-row, .af-action-row > .af-button)){border-color:var(--af-color-primary);background:var(--af-color-surface-raised)}
@@ -473,3 +474,35 @@ a.af-button{text-decoration:none}
 .af-profile-card__icon svg { width: 16px; height: 16px; }
 .af-profile-card__item a { color: var(--af-color-primary); text-decoration: underline; }
 .af-profile-card__item a:focus-visible { outline: 2px solid var(--af-color-primary); outline-offset: 2px; }
+
+.af-profile-card__header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+
+.af-diff-file-tree { --af-color-icon-folder: light-dark(#54aeff, var(--af-color-info)); margin-block-start: 8px; max-height: 65vh; overflow: auto; font-size: 13px; }
+.af-diff-file-tree ul { list-style: none; margin: 0; padding: 0; }
+.af-diff-file-tree ul ul { padding-inline-start: 16px; }
+.af-diff-file-tree summary { display: flex; align-items: center; gap: 5px; padding: 4px; cursor: pointer; }
+.af-diff-file-tree summary::-webkit-details-marker { display: none; }
+.af-diff-file-tree-chevron { color: var(--af-color-text-muted); }
+.af-diff-file-tree details[open] > summary .af-diff-file-tree-chevron { transform: rotate(90deg); }
+.af-diff-file-tree details[open] > summary .af-diff-file-tree-closed,
+.af-diff-file-tree details:not([open]) > summary .af-diff-file-tree-open { display: none; }
+.af-diff-file-tree a {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px;
+  border-radius: var(--af-radius-sm);
+  color: var(--af-color-text);
+  text-decoration: none;
+}
+.af-diff-file-tree a:hover, .af-diff-file-tree a[aria-current] {
+  background: color-mix(in srgb, var(--af-color-primary) 12%, var(--af-color-surface));
+}
+.af-diff-file-tree-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.af-diff-file-tree svg { flex: none; }
+.af-diff-file-status--added { color: var(--af-color-success); }
+.af-diff-file-status--deleted { color: var(--af-color-danger); }
+.af-diff-file-status--modified { color: var(--af-color-text-secondary); }
+.af-diff-file-status--renamed { color: var(--af-color-warning); }
+.af-commit-meta-hovercard { display: grid; gap: 6px; padding: 12px; overflow-wrap: anywhere; }
+.af-commit-meta-hovercard__detail { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--af-color-text-muted); }

@@ -12,6 +12,9 @@ export type RepositoryDiffFile = {
   additions: number;
   deletions: number;
   renameTo?: string;
+  renameFrom?: string;
+  oldMode?: string;
+  newMode?: string;
 };
 
 export function parseRepositoryDiff(patch: string): RepositoryDiffFile[] {
@@ -45,7 +48,12 @@ export function parseRepositoryDiff(patch: string): RepositoryDiffFile[] {
     if (!hunk) {
       if (line.startsWith("new file mode ") || line === "--- /dev/null") file.status = "added";
       else if (line.startsWith("deleted file mode ") || line === "+++ /dev/null") file.status = "deleted";
-      else if (line.startsWith("rename from ")) file.status = "renamed";
+      else if (line.startsWith("old mode ")) file.oldMode = line.slice("old mode ".length);
+      else if (line.startsWith("new mode ")) file.newMode = line.slice("new mode ".length);
+      else if (line.startsWith("rename from ")) {
+        file.status = "renamed";
+        file.renameFrom = line.slice("rename from ".length);
+      }
       else if (line.startsWith("rename to ")) {
         file.status = "renamed";
         file.renameTo = line.slice("rename to ".length);
@@ -63,4 +71,33 @@ export function parseRepositoryDiff(patch: string): RepositoryDiffFile[] {
     else hunk.lines.push({ kind: "meta", text: line });
   }
   return files;
+}
+
+/** Fill omitted unchanged ranges from the pinned post-image, keeping both line numbers. */
+export function expandDiffContext(file: RepositoryDiffFile, source: string): RepositoryDiffHunk[] {
+  const sourceLines = source ? source.replace(/\r\n?/g, "\n").replace(/\n$/, "").split("\n") : [];
+  let oldLine = 1;
+  let newLine = 1;
+  const contextUntil = (end: number): RepositoryDiffLine[] => {
+    const lines: RepositoryDiffLine[] = [];
+    while (newLine < end && newLine <= sourceLines.length) {
+      lines.push({ kind: "context", text: sourceLines[newLine - 1], oldLine: oldLine++, newLine: newLine++ });
+    }
+    return lines;
+  };
+  const expanded = file.hunks.map(hunk => {
+    const range = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(hunk.header);
+    if (!range) return hunk;
+    const oldStart = Number(range[1]) + Number(range[2] === "0");
+    const newStart = Number(range[3]) + Number(range[4] === "0");
+    const context = contextUntil(newStart);
+    oldLine = oldStart + Number(range[2] ?? 1);
+    newLine = newStart + Number(range[4] ?? 1);
+    return { ...hunk, lines: [...context, ...hunk.lines] };
+  });
+  const tail = contextUntil(sourceLines.length + 1);
+  const lastHunk = expanded.at(-1);
+  if (tail.length && lastHunk) lastHunk.lines = lastHunk.lines.concat(tail);
+  else if (tail.length) expanded.push({ header: "", lines: tail });
+  return expanded;
 }
