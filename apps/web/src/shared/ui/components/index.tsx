@@ -1,5 +1,7 @@
 import {
+  cloneElement,
   forwardRef,
+  isValidElement,
   useCallback,
   useEffect,
   useId,
@@ -9,6 +11,7 @@ import {
   useState,
   type ButtonHTMLAttributes,
   type FormHTMLAttributes,
+  type HTMLAttributes,
   type InputHTMLAttributes,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
@@ -1117,79 +1120,153 @@ export function ConfirmDialog({
   );
 }
 
-export function Popover({ trigger, children, placement = "bottom", ariaLabel, triggerAriaLabel, className, triggerClassName, triggerTitle, role = "dialog", dismissOnBlur = role === "menu", fitViewport }: {
+export function Popover({
+  trigger, children, placement = "bottom", ariaLabel, triggerAriaLabel, className, triggerClassName, triggerTitle,
+  triggerMode = "click", openDelayMs = 150, closeDelayMs = 180, role = triggerMode === "hover" ? "region" : "dialog",
+  dismissOnBlur = role === "menu", fitViewport = triggerMode === "hover",
+}: {
   trigger: ReactNode; children: ReactNode | ((dismiss: () => void) => ReactNode);
   placement?: "bottom" | "top"; ariaLabel?: string; triggerAriaLabel?: string;
-  className?: string; triggerClassName?: string; triggerTitle?: string; role?: "dialog" | "menu"; dismissOnBlur?: boolean; fitViewport?: boolean;
+  className?: string; triggerClassName?: string; triggerTitle?: string; role?: "dialog" | "menu" | "region";
+  dismissOnBlur?: boolean; fitViewport?: boolean; triggerMode?: "click" | "hover"; openDelayMs?: number; closeDelayMs?: number;
 }) {
   const { t } = useTranslation("common");
   const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const contentRef = useRef<HTMLDivElement>(null);
+  const rootRef = useRef<HTMLElement>(null);
+  const contentRef = useRef<HTMLElement>(null);
   const contentId = useId();
   const openAtEnd = useRef(false);
-  const dismiss = useCallback(() => {
+  const timer = useRef<number>(undefined);
+  const hover = triggerMode === "hover";
+  const floating = hover && fitViewport;
+  const Wrapper = hover ? "span" : "div";
+  const close = useCallback(() => {
+    window.clearTimeout(timer.current);
     setOpen(false);
-    triggerRef.current?.focus();
   }, []);
+  const dismiss = useCallback(() => {
+    const triggerElement = rootRef.current?.firstElementChild;
+    if ((!hover || contentRef.current?.contains(document.activeElement)) && triggerElement instanceof HTMLElement) {
+      triggerElement.focus();
+    }
+    close();
+  }, [close, hover]);
+
+  useEffect(() => () => window.clearTimeout(timer.current), [hover]);
 
   useEffect(() => {
-    if (!open) return;
+    const root = rootRef.current;
+    const content = contentRef.current;
+    if (!open || !root || !content) return;
     const onPointerDown = (event: PointerEvent) => {
-      if (event.target instanceof Node && !rootRef.current?.contains(event.target)) setOpen(false);
+      if (event.target instanceof Node && !root.contains(event.target)) close();
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented) return;
+      const active = document.activeElement;
+      if (hover && active?.closest('[role="dialog"], [role="menu"]') && !root.contains(active)) return;
       event.preventDefault();
       dismiss();
     };
     document.addEventListener("pointerdown", onPointerDown);
     window.addEventListener("keydown", onKeyDown);
-    const content = contentRef.current;
-    const constrainWidth = () => {
-      if (!content) return;
+    if (floating) content.showPopover?.();
+    const constrainToViewport = () => {
+      const gap = 8;
+      const { clientWidth, clientHeight } = document.documentElement;
+      if (floating) {
+        const { left, top, bottom } = root.getBoundingClientRect();
+        const { height } = content.getBoundingClientRect();
+        const roomAbove = top - gap;
+        const roomBelow = clientHeight - gap - bottom;
+        const roomPreferred = placement === "top" ? roomAbove : roomBelow;
+        const above = height + gap <= roomPreferred ? placement === "top" : roomAbove > roomBelow;
+        const preferredTop = above ? top - gap - height : bottom + gap;
+        content.style.left = `${left}px`;
+        content.style.top = `${Math.max(gap, Math.min(preferredTop, clientHeight - height - gap))}px`;
+      }
       content.style.marginLeft = "";
       const { left, right } = content.getBoundingClientRect();
-      const viewportWidth = document.documentElement.clientWidth;
-      content.style.marginLeft = `${Math.max(8 - left, Math.min(0, viewportWidth - 8 - right))}px`;
+      content.style.marginLeft = `${Math.max(gap - left, Math.min(0, clientWidth - gap - right))}px`;
     };
     if (fitViewport) {
-      constrainWidth();
-      window.addEventListener("resize", constrainWidth);
+      constrainToViewport();
+      window.addEventListener("resize", constrainToViewport);
     }
-    const focusable = content?.querySelectorAll<HTMLElement>(
-      'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])',
-    );
-    (focusable?.[openAtEnd.current ? focusable.length - 1 : 0] ?? content)?.focus();
+    const observer = floating && typeof ResizeObserver !== "undefined" ? new ResizeObserver(constrainToViewport) : undefined;
+    observer?.observe(content);
+    if (floating) window.addEventListener("scroll", constrainToViewport, true);
+    if (!hover) {
+      const focusable = content.querySelectorAll<HTMLElement>(
+        'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])',
+      );
+      (focusable[openAtEnd.current ? focusable.length - 1 : 0] ?? content).focus();
+    }
     openAtEnd.current = false;
     return () => {
       document.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("keydown", onKeyDown);
-      if (fitViewport) window.removeEventListener("resize", constrainWidth);
+      if (fitViewport) window.removeEventListener("resize", constrainToViewport);
+      observer?.disconnect();
+      if (floating) {
+        window.removeEventListener("scroll", constrainToViewport, true);
+        content.hidePopover?.();
+      }
     };
-  }, [open, dismiss, fitViewport]);
+  }, [open, close, dismiss, fitViewport, floating, hover, placement]);
 
-  return (
-    <div ref={rootRef} className={["af-popover", className].filter(Boolean).join(" ")} onKeyDown={open ? event => {
-      if (event.key !== "Escape" || event.defaultPrevented) return;
-      event.preventDefault();
-      event.stopPropagation();
-      dismiss();
-    } : undefined} onBlur={dismissOnBlur ? event => {
-      if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
-    } : undefined}>
-      <button ref={triggerRef} type="button" className={["af-popover__trigger", triggerClassName].filter(Boolean).join(" ")}
-        aria-haspopup={role} aria-controls={open ? contentId : undefined} aria-expanded={open}
-        aria-label={triggerAriaLabel ?? (role === "menu" ? ariaLabel : undefined)} title={triggerTitle}
-        onClick={() => setOpen((value) => !value)}
-        onKeyDown={role === "menu" && !open ? event => {
+  const triggerAria = {
+    "aria-haspopup": role === "region" ? undefined : role,
+    "aria-controls": open ? contentId : undefined,
+    "aria-expanded": open,
+  };
+  // A focusable element supplied in hover mode owns its click behavior and styling.
+  const triggerLabel = triggerAriaLabel ?? (role === "menu" ? ariaLabel : undefined);
+  const triggerElement = hover && isValidElement<HTMLAttributes<HTMLElement>>(trigger)
+    ? cloneElement(trigger, {
+      ...triggerAria,
+      "aria-label": triggerLabel ?? trigger.props["aria-label"],
+      title: triggerTitle ?? trigger.props.title,
+      className: [trigger.props.className, triggerClassName].filter(Boolean).join(" ") || undefined,
+    })
+    : <button type="button" className={["af-popover__trigger", triggerClassName].filter(Boolean).join(" ")}
+        {...triggerAria} aria-label={triggerLabel} title={triggerTitle}
+        onClick={hover ? undefined : () => setOpen(value => !value)}
+        onKeyDown={!hover && role === "menu" && !open ? event => {
           if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
           event.preventDefault();
           openAtEnd.current = event.key === "ArrowUp";
           setOpen(true);
-        } : undefined}>{trigger}</button>
-      {open && <div ref={contentRef} id={contentId} tabIndex={-1} className={`af-popover__content af-popover__content--${placement}`} role={role}
+        } : undefined}>{trigger}</button>;
+
+  return (
+    <Wrapper ref={node => { rootRef.current = node; }} className={["af-popover", hover && "af-popover--hover", className].filter(Boolean).join(" ")}
+      onMouseEnter={hover ? () => {
+        window.clearTimeout(timer.current);
+        if (!open) timer.current = window.setTimeout(() => setOpen(true), openDelayMs);
+      } : undefined}
+      onMouseLeave={hover ? () => {
+        window.clearTimeout(timer.current);
+        if (open && !contentRef.current?.contains(document.activeElement) && !rootRef.current?.querySelector(":focus-visible")) {
+          timer.current = window.setTimeout(close, closeDelayMs);
+        }
+      } : undefined}
+      onFocus={hover ? event => {
+        window.clearTimeout(timer.current);
+        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(true);
+      } : undefined}
+      onBlur={hover || dismissOnBlur ? event => {
+        if (!event.currentTarget.contains(event.relatedTarget)) close();
+      } : undefined}
+      onKeyDown={open ? event => {
+        if (event.key !== "Escape" || event.defaultPrevented) return;
+        event.preventDefault();
+        event.stopPropagation();
+        dismiss();
+      } : undefined}>
+      {triggerElement}
+      {open && <Wrapper ref={node => { contentRef.current = node; }} id={contentId} tabIndex={-1}
+        className={`af-popover__content af-popover__content--${placement}`} role={role} popover={floating ? "manual" : undefined}
         aria-label={ariaLabel ?? t("common:components.additionalOptions")}
         onKeyDown={role === "menu" ? event => {
           if (event.key !== "Tab" || !event.shiftKey) return;
@@ -1197,8 +1274,8 @@ export function Popover({ trigger, children, placement = "bottom", ariaLabel, tr
           dismiss();
         } : undefined}>
         {typeof children === "function" ? children(dismiss) : children}
-      </div>}
-    </div>
+      </Wrapper>}
+    </Wrapper>
   );
 }
 

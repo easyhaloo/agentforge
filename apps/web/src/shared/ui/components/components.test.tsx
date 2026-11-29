@@ -1,6 +1,8 @@
+import "@testing-library/jest-dom/vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { act, fireEvent, render, waitFor } from "@testing-library/react";
 import { useState } from "react";
+import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import i18n from "../../../locales";
 import {
@@ -267,6 +269,104 @@ describe("shared UI primitives", () => {
     fireEvent.keyDown(window, { key: "Escape" });
     await waitFor(() => expect(view.queryByRole("button", { name: "Inside" })).toBeNull());
     expect(view.getByRole("button", { name: "More" }).getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("uses the default hover delays and cancels closing when the pointer enters the panel", () => {
+    vi.useFakeTimers();
+    try {
+      const { getByRole, queryByRole } = render(<Popover triggerMode="hover" trigger="More">Details</Popover>);
+      const trigger = getByRole("button", { name: "More" });
+      fireEvent.mouseEnter(trigger);
+      act(() => vi.advanceTimersByTime(149));
+      expect(queryByRole("region")).not.toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(1));
+      const panel = getByRole("region");
+      expect(trigger).toHaveAttribute("aria-controls", panel.id);
+      expect(trigger).not.toHaveFocus();
+      fireEvent.mouseLeave(trigger);
+      act(() => vi.advanceTimersByTime(100));
+      fireEvent.mouseEnter(panel);
+      act(() => vi.advanceTimersByTime(180));
+      expect(panel).toBeVisible();
+      fireEvent.mouseLeave(panel);
+      act(() => vi.advanceTimersByTime(179));
+      expect(panel).toBeVisible();
+      act(() => vi.advanceTimersByTime(1));
+      expect(panel).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("uses custom hover delays, cancels a pending open, and dismisses pointer-only content on Escape", () => {
+    vi.useFakeTimers();
+    try {
+      const { getByRole, queryByRole } = render(<Popover triggerMode="hover" trigger="More" openDelayMs={30} closeDelayMs={40}>Details</Popover>);
+      const trigger = getByRole("button", { name: "More" });
+      fireEvent.mouseEnter(trigger);
+      fireEvent.mouseLeave(trigger);
+      act(() => vi.advanceTimersByTime(30));
+      expect(queryByRole("region")).not.toBeInTheDocument();
+      fireEvent.mouseEnter(trigger);
+      act(() => vi.advanceTimersByTime(30));
+      expect(getByRole("region")).toBeVisible();
+      fireEvent.mouseLeave(trigger);
+      act(() => vi.advanceTimersByTime(39));
+      expect(getByRole("region")).toBeVisible();
+      act(() => vi.advanceTimersByTime(1));
+      expect(queryByRole("region")).not.toBeInTheDocument();
+      fireEvent.mouseEnter(trigger);
+      act(() => vi.advanceTimersByTime(30));
+      expect(getByRole("region")).toBeVisible();
+      fireEvent.keyDown(document.body, { key: "Escape" });
+      expect(queryByRole("region")).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("opens on focus, keeps focus in the container, and restores the trigger on Escape", () => {
+    const onClick = vi.fn();
+    const { getByRole, queryByRole } = render(<>
+      <Popover triggerMode="hover" trigger={<button type="button" onClick={onClick}>More</button>}>
+        <a href="/details">Details</a>
+      </Popover>
+      <button type="button">Outside</button>
+    </>);
+    const trigger = getByRole("button", { name: "More" });
+    act(() => trigger.focus());
+    expect(trigger).toHaveFocus();
+    fireEvent.click(trigger);
+    expect(onClick).toHaveBeenCalledOnce();
+    const link = getByRole("link", { name: "Details" });
+    act(() => link.focus());
+    expect(link).toHaveFocus();
+    fireEvent.keyDown(link, { key: "Escape" });
+    expect(trigger).toHaveFocus();
+    expect(queryByRole("region")).not.toBeInTheDocument();
+    const outside = getByRole("button", { name: "Outside" });
+    act(() => outside.focus());
+    act(() => trigger.focus());
+    expect(getByRole("region")).toBeVisible();
+    act(() => outside.focus());
+    expect(outside).toHaveFocus();
+    expect(queryByRole("region")).not.toBeInTheDocument();
+  });
+
+  it("preserves a hover Link trigger's click callback and navigation", () => {
+    const onClick = vi.fn();
+    const { getByRole, getByText } = render(<MemoryRouter><Routes>
+      <Route path="/" element={<Popover triggerMode="hover" trigger={<Link to="/details" onClick={onClick}>More</Link>}>
+        Preview
+      </Popover>} />
+      <Route path="/details" element={<p>Destination</p>} />
+    </Routes></MemoryRouter>);
+    const trigger = getByRole("link", { name: "More" });
+    act(() => trigger.focus());
+    expect(getByRole("region")).toBeVisible();
+    fireEvent.click(trigger);
+    expect(onClick).toHaveBeenCalledOnce();
+    expect(getByText("Destination")).toBeVisible();
   });
 
   it("renders accessible shared tabs with roving tab stops", () => {
