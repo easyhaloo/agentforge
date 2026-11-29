@@ -368,6 +368,7 @@ a.af-button{text-decoration:none}
   border-color: var(--button-default-border, var(--af-color-border));
   background: var(--button-default-bg, var(--af-color-surface-raised));
 }
+.af-picker > .af-picker__trigger[aria-expanded="true"] { border-color: var(--af-color-primary); background: var(--af-color-primary-subtle); }
 .af-picker > .af-picker__trigger::after {
   content: "";
   flex: none;
@@ -401,14 +402,17 @@ a.af-button{text-decoration:none}
 .af-picker__action:disabled { color: var(--af-color-text-muted); cursor: default; }
 .af-picker :is(button, select):focus-visible { outline: 2px solid var(--af-color-primary); outline-offset: -2px; }
 .af-picker__footer { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--af-color-border); }
-.af-picker__footer-action { min-height: 32px; padding: 4px 8px; color: var(--af-color-primary); }
+.af-picker__footer-action { min-height: 32px; padding: 4px 8px; color: var(--af-color-primary); text-decoration: none; }
+.af-picker__footer-action:hover:not(:disabled) { background: transparent; text-decoration: underline; }
 
-.af-user-picker__search input { font-size: 13px; }
-.af-user-picker__search > svg { flex: none; }
+.af-user-picker__search.af-search { min-height: 32px; font-size: 14px; }
+.af-user-picker__search input { border: 0; outline: 0; background: transparent; box-shadow: none; }
+.af-user-picker__search input::-webkit-search-cancel-button { display: none; }
 .af-user-picker__list { max-height: 228px; overflow: auto; margin: 8px 0 0; padding: 0; list-style: none; }
 .af-user-picker__item { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 5px 8px; text-align: start; }
 .af-user-picker__item > :is(svg, img) { flex: none; }
 .af-user-picker__item strong { overflow-wrap: anywhere; }
+.af-user-picker__check { margin-inline-start: auto; color: var(--af-color-primary); }
 .af-user-picker__empty { margin: 12px 8px; color: var(--af-color-text-muted); font-size: 13px; }
 
 .af-calendar-picker__navigation { display: grid; grid-template-columns: minmax(0, 1fr) auto 28px 28px; align-items: center; gap: 4px; }
