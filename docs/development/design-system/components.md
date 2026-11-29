@@ -51,3 +51,15 @@
 - **`UnderlineNav`**：高 `44px`，背景 `--bgColor-inset`，激活项 `font-weight: 600` 配 `2px` 珊瑚橙底条（`--underlineNav-borderColor-active`）与 `aria-current="page"`。
 - **`ActionList`**（`ActionList` / `ActionListGroup` / `ActionListItem`）：分组侧栏导航与菜单，激活项带左侧 `4px` 蓝色圆角竖条与 `--bgColor-neutral-muted` 底色。
 - **`Subhead`**：`24px` 标题 + 可选描述 + 右侧操作槽 + 底部 `--borderColor-muted` 分割线，支持 `danger` 变体。
+
+## 7. 通用选择器与提交卡片规范
+
+| 组件 | 配置与职责 |
+| --- | --- |
+| `UserPicker` | 用 `items`、`value` 和 `onChange` 控制选择，`items` 只提供 ID、显示名和可选头像。搜索即时匹配显示名。调用方提供占位、搜索、空状态及可访问名称。提供 `resetLabel` 时才显示重置操作，重置返回 `null`。 |
+| `CalendarPicker` | 接收和返回 `YYYY-MM-DD` 或 `null`。`selectedLabel`、`weekdayLabels`、`monthLabels` 控制展示。`minYear`、`maxYear`、`isDateDisabled` 控制可选范围，`clearLabel` 和 `todayLabel` 分别启用对应操作。月份与年份下拉和翻月按钮只改变浏览位置。 |
+| `CommitCard` | 用 props 接收 SHA、标题、作者、时间及可选的详情、检查、签名和操作。调用方负责取数、组装链接、解释业务状态和执行操作。使用方按需要传入本地化文案及操作标签。 |
+
+- **业务边界**。共享组件接收展示数据和回调。提交历史页面负责作者筛选、日期分组、URL 参数和双语文案。选择器的组件名和 props 使用通用术语。
+- **键盘与焦点**。触发按钮声明 `aria-haspopup="dialog"` 和 `aria-expanded`。打开后焦点进入面板，用户选择器优先聚焦搜索框。按 Escape 关闭并恢复焦点至触发按钮。点击外部关闭时保留点击目标的焦点行为。提交卡片的描述开关用 `aria-expanded` 和 `aria-controls` 标识，签名弹层采用同样的 Escape 和焦点恢复行为。
+- **样式与窄屏**。面板用 12px 圆角和共享的 `--af-color-*` 语义 Token，在浅色和深色主题中保留焦点、选中及禁用状态。320px 视口打开面板时，控件及面板均应留在视口内，页面无水平滚动。工具栏可换行，用户长名称可换行或截断，日历保留七列。提交卡片允许元数据与操作区换行，短 SHA、复制及浏览操作保持可达。

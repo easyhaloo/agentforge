@@ -26,7 +26,7 @@ export function Octicon({ name, label, className }: { name: keyof typeof paths; 
   const size = name.startsWith("chevron-") ? 12 : 16;
   const folder = name === "file-directory-fill" || name === "file-directory-open-fill";
   return <svg className={className} width={size} height={size} viewBox={`0 0 ${size} ${size}`}
-    fill={folder ? "var(--af-color-icon-folder)" : "currentColor"} focusable="false"
+    fill={folder ? "var(--af-color-icon-folder, var(--af-color-text-muted))" : "currentColor"} focusable="false"
     role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
     {label && <title>{label}</title>}
     {paths[name].map(path => <path key={path} d={path}/>)}

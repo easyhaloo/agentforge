@@ -433,6 +433,19 @@
     "allAuthors": "All authors",
     "filterDate": "Filter by date",
     "allDates": "All dates",
+    "verified": "Verified",
+    "showDescription": "Show description for {{sha}}",
+    "hideDescription": "Hide description for {{sha}}",
+    "viewCommitDetails": "View commit details",
+    "verifiedSignature": "Verified signature",
+    "verifiedSignatureSummary": "This commit has a verified signature.",
+    "gpgKeyId": "GPG key ID",
+    "verifiedOn": "Verified on",
+    "checksCount": "{{passed}} / {{total}}",
+    "checksPassed": "{{passed}} of {{total}} checks passed",
+    "compareCommit": "Compare",
+    "learnMore": "Learn more",
+    "authoredOn": "authored on {{date}}",
     "historyLimit": "Showing the latest {{count}} commits. Filters apply to these commits.",
     "copySHA": "Copy full SHA for {{sha}}",
     "shaCopied": "Commit SHA copied.",
@@ -544,7 +557,12 @@
   "history": {
     "title": "Commit history",
     "noSubject": "(no subject)",
-    "compareToCurrent": "Compare to current"
+    "compareToCurrent": "Compare to current",
+    "findAuthor": "Find a user…",
+    "noAuthors": "No users found.",
+    "resetAuthor": "View commits for all users",
+    "clearDate": "Clear",
+    "today": "Today"
   },
   "compare": {
     "ariaLabel": "Commit comparison",
