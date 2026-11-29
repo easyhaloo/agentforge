@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeAll, describe, expect, it, vi } from "vitest";
@@ -49,7 +49,7 @@ describe("CommitCard", () => {
       { name: "Bob", avatarUrl: "/bob.png" },
     ] });
 
-    expect(screen.getByText("Alice and Bob")).toBeVisible();
+    expect(screen.getByText("Alice").parentElement).toHaveTextContent("Alice and Bob");
     const avatars = screen.getAllByAltText("");
     expect(avatars).toHaveLength(2);
     expect(avatars[0]).toHaveAttribute("src", "/alice.png");
@@ -58,16 +58,47 @@ describe("CommitCard", () => {
     expect(screen.getByText(authoredLabel)).toHaveAttribute("datetime", authoredAt);
   });
 
-  it("lets callers handle single-author filtering and displays the supplied checks summary", () => {
+  it("opens the sole author’s profile and preserves filtering and the checks summary", async () => {
     const onAuthorClick = vi.fn();
     renderCard({
-      authors: [{ name: "Alice", onClick: onAuthorClick }],
+      authors: [{ name: "Alice", onClick: onAuthorClick, profile: { name: "Alice", bio: "Alice’s bio" } }],
       checksSummary: { label: "6 / 6", status: "passed" },
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Alice" }));
+    const trigger = screen.getByRole("button", { name: "Alice" });
+    fireEvent.mouseEnter(trigger);
+    const profile = await screen.findByRole("region", { name: "Profile details for Alice" });
+    expect(within(profile).getByText("Alice’s bio")).toBeVisible();
+    fireEvent.click(trigger);
     expect(onAuthorClick).toHaveBeenCalledTimes(1);
     expect(screen.getByText("6 / 6")).toBeVisible();
+  });
+
+  it("opens each author’s profile from both their name and their avatar", () => {
+    vi.useFakeTimers();
+    try {
+      const onClick = vi.fn();
+      renderCard({ authors: [
+        { name: "Alice", profile: { name: "Alice", bio: "Alice’s bio" } },
+        { name: "Bob", onClick, profile: { name: "Bob", bio: "Bob’s bio" } },
+      ] });
+
+      for (const name of ["Alice", "Bob"]) {
+        const label = `Profile details for ${name}`;
+        for (const trigger of [screen.getByRole("button", { name }), screen.getByRole("button", { name: label })]) {
+          fireEvent.mouseEnter(trigger);
+          act(() => vi.advanceTimersByTime(150));
+          const profile = screen.getByRole("region", { name: label });
+          expect(within(profile).getByText(`${name}’s bio`)).toBeVisible();
+          if (name === "Bob") fireEvent.click(trigger);
+          fireEvent.keyDown(document.body, { key: "Escape" });
+          expect(profile).not.toBeInTheDocument();
+        }
+      }
+      expect(onClick).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("renders a plain Verified badge for boolean verification", () => {

@@ -217,6 +217,16 @@ export type RepositoryPreviewRef = { name: string; kind: "branch" | "tag"; sha: 
 export type RepositoryPreviewRefs = RepositoryMergeMethods & { web_commit_signoff_required?: boolean; delete_merged_branches?: boolean; suggest_branch_update?: boolean; issues_disabled?: boolean; auto_close_issues_disabled?: boolean; description?: string; is_template?: boolean; push_ref_limit?: number; protected_refs?: string[]; updated_at?: string; hosting_kind?: "hosted" | "registered"; git_credentials_available?: boolean; repository: string; default_branch: string; resolved_commit_sha: string; items: RepositoryPreviewRef[] };
 export type RepositoryPreviewTree = { repository: string; commit_sha: string; path: string; items: RepositoryPreviewEntry[] };
 export type RepositoryPreviewBlob = { repository: string; commit_sha: string; blob_sha: string; path: string; encoding: "utf-8"; content: string };
+export type RepositoryCommitAuthorProfile = {
+  name?: string;
+  handle?: string;
+  avatar_url?: string;
+  status?: { emoji?: string; text: string };
+  bio?: string;
+  location?: string;
+  memberships?: Array<{ kind: "team" | "org"; label: string; href?: string }>;
+};
+
 export type RepositoryCommit = {
   sha: string;
   parents: string[];
@@ -226,6 +236,7 @@ export type RepositoryCommit = {
   verified?: boolean;
   body?: string;
   co_authors?: string[];
+  author_profiles?: Record<string, RepositoryCommitAuthorProfile>;
   checks?: { passed: number; total: number };
   verification?: { verified: boolean; reason?: string; key_id?: string; verified_at?: string };
 };

@@ -36,6 +36,7 @@ import {
   NumberInput,
   PasswordInput,
   Popover,
+  ProfileHovercard,
   RadioGroup,
   SearchInput,
   SegmentedControl,
@@ -415,6 +416,10 @@ function UIShowcaseContent() {
           <Button onClick={() => setDrawerOpen(true)}>Open drawer</Button>
           <Button variant="danger" onClick={() => setConfirmOpen(true)}>Confirm destructive action</Button>
           <Popover trigger="Show contextual info"><div><b>Popover content</b><p>Use for short contextual details and lightweight actions.</p></div></Popover>
+          <ProfileHovercard profile={{ name: "Alex Morgan", handle: "@alex", status: { emoji: "🎯", text: t("components.profileExampleStatus") } }}
+            ariaLabel={t("commitBar.detailsFor", { name: "Alex Morgan" })}>
+            <Button>{t("components.profileExample")}</Button>
+          </ProfileHovercard>
           <ActionMenu ariaLabel={t("components.fileActions")} trigger={`${t("components.fileActions")} ▾`} items={[
             { id: "preview", label: t("components.previewFile"), onSelect: () => notify({ message: t("components.previewSelected") }) },
             { id: "archive", label: t("components.archiveFile"), disabled: true },

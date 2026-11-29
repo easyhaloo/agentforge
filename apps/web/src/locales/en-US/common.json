@@ -86,6 +86,8 @@
     "status": { "passed": "Passed", "pending": "Pending", "failed": "Failed" }
   },
   "components": {
+    "profileExample": "Show example profile",
+    "profileExampleStatus": "Focusing",
     "cloneControls": "Clone controls",
     "fileActions": "File actions",
     "previewFile": "Preview file",

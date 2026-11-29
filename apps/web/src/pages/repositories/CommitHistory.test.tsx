@@ -8,8 +8,8 @@ import { repositoryPreviewAPI } from "../../shared/api/identity";
 import { CommitHistory } from "./CommitHistory";
 
 vi.mock("react-i18next", async (importOriginal) => {
-  const t = (key: string, options?: { date?: string; sha?: string }) =>
-    [key, options?.date ?? options?.sha].filter(Boolean).join(" ");
+  const t = (key: string, options?: { date?: string; sha?: string; name?: string }) =>
+    [key, options?.date ?? options?.sha ?? options?.name].filter(Boolean).join(" ");
   return { ...await importOriginal<typeof import("react-i18next")>(), useTranslation: () => ({ t, i18n: { language: "en-US" } }) };
 });
 
@@ -106,12 +106,35 @@ describe("CommitHistory", () => {
     vi.mocked(repositoryPreviewAPI.history).mockResolvedValueOnce({ repository: "owner/repo", commit_sha: commits[0].sha, items: [{
       ...commits[1],
       body: "Preserve the selected author while browsing.",
-      co_authors: ["Carol"],
+      co_authors: ["Carol", "Carol", "Bob"],
+      author_profiles: { Bob: {
+        name: "Bob Example", handle: "@bob", avatar_url: "/bob.png", status: { emoji: "🎯", text: "Focusing" },
+        bio: "Maintains build tooling", location: "Hangzhou",
+        memberships: [{ kind: "org", label: "Platform", href: "/orgs/platform" }, { kind: "team", label: "Build" }],
+      } },
       checks: { passed: 6, total: 6 },
       verification: { verified: true, reason: "valid", key_id: "ABC123", verified_at: commits[1].authored_at },
     }] });
-    setup();
-    expect(await screen.findByText("Bob and Carol")).toBeVisible();
+    const { onFilter } = setup();
+    const bob = await screen.findByRole("button", { name: "Bob" });
+    const carol = screen.getByRole("button", { name: "Carol" });
+    expect(bob.closest(".af-commit-card__byline")).toHaveTextContent("Bob and Carol");
+    fireEvent.mouseEnter(bob);
+    const bobProfile = within(await screen.findByRole("region", { name: "repositories:browser.profileCardAria Bob" }));
+    for (const text of ["Bob Example", "@bob", "Focusing", "Maintains build tooling", "Hangzhou", "repositories:browser.committedToRepo", "repositories:browser.memberOf Build"]) {
+      expect(bobProfile.getByText(text)).toBeVisible();
+    }
+    expect(bobProfile.getByRole("link", { name: "repositories:browser.memberOf Platform" })).toHaveAttribute("href", "/orgs/platform");
+    fireEvent.click(bob);
+    expect(onFilter).toHaveBeenLastCalledWith("Bob", "");
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    fireEvent.mouseEnter(carol);
+    const carolProfile = within(await screen.findByRole("region", { name: "repositories:browser.profileCardAria Carol" }));
+    expect(carolProfile.getByText("Carol")).toBeVisible();
+    expect(carolProfile.getByText("repositories:browser.committedToRepo")).toBeVisible();
+    fireEvent.click(carol);
+    expect(onFilter).toHaveBeenLastCalledWith("Carol", "");
+    fireEvent.keyDown(document.body, { key: "Escape" });
     fireEvent.click(screen.getByRole("button", { name: "repositories:browser.showDescription bbbbbbb" }));
     expect(screen.getByText("Preserve the selected author while browsing.")).toBeVisible();
     expect(screen.getByText("repositories:browser.checksCount")).toHaveAttribute("data-status", "passed");
@@ -120,6 +143,15 @@ describe("CommitHistory", () => {
     expect(screen.getByRole("link", { name: "repositories:history.compareToCurrent" })).toHaveAttribute(
       "href", `/?change=${commits[0].sha}&base=${sha}&author=&day=`,
     );
+  });
+
+  it("shows the base profile on a single-author commit without API profile fields", async () => {
+    setup();
+    const subject = await screen.findByRole("link", { name: "First commit" });
+    const row = within(subject.closest("li")!);
+    fireEvent.mouseEnter(row.getByRole("button", { name: "Alice" }));
+    const profile = await row.findByRole("region", { name: "repositories:browser.profileCardAria Alice" });
+    expect(within(profile).getByText("repositories:browser.committedToRepo")).toBeVisible();
   });
 
   it("waits for the history request before rendering filters", async () => {

@@ -984,3 +984,49 @@ test("commit history groups and filters real API-shaped records and preserves th
   await expect(page.getByText(/Pinned commit: bbbbbbbbbbbb/)).toBeVisible();
   await expect(files.getByRole("link", { name: "Initial commit" })).toBeVisible();
 });
+
+test("commit history opens independent author profiles and fits a 320px viewport", async ({ page }) => {
+  const repository = "easyhaloo/agentforge";
+  await page.route(`**/repositories/${repository}/history?**`, route => {
+    if (new URL(route.request().url()).searchParams.get("limit") !== "100") return route.fallback();
+    const sha = "a".repeat(40);
+    return route.fulfill({ json: { repository, commit_sha: sha, items: [{
+      sha, parents: [], author: "Alex Morgan", co_authors: ["Jamie Chen"],
+      subject: "Keep repository navigation in sync", authored_at: "2026-11-20T12:00:00Z",
+      author_profiles: { "Alex Morgan": {
+        status: { emoji: "🎯", text: "Focusing" }, bio: "Maintains build tooling", location: "Hangzhou",
+        memberships: [{ kind: "org", label: "AgentForge", href: "/orgs/demo" }],
+      } },
+    }] } });
+  });
+  await page.goto(`/orgs/demo/repositories/${repository}?view=commits`);
+  const author = page.getByRole("button", { name: "Alex Morgan", exact: true });
+  const alexProfile = page.getByRole("region", { name: "Profile details for Alex Morgan" });
+  await author.hover();
+  await expect(alexProfile.getByText("Focusing")).toBeVisible();
+  await alexProfile.hover();
+  await expect(alexProfile.getByRole("link", { name: "Member of AgentForge" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(alexProfile).toHaveCount(0);
+  await author.focus();
+  await page.keyboard.press("Tab");
+  await expect(alexProfile.getByRole("link", { name: "Member of AgentForge" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(author).toBeFocused();
+  await expect(alexProfile).toHaveCount(0);
+
+  await page.setViewportSize({ width: 320, height: 720 });
+  const jamieAvatar = page.getByRole("button", { name: "Profile details for Jamie Chen" });
+  const jamieProfile = page.getByRole("region", { name: "Profile details for Jamie Chen" });
+  await jamieAvatar.hover();
+  await expect(jamieProfile.getByText("Committed to this repository")).toBeVisible();
+  const bounds = (await jamieProfile.boundingBox())!;
+  expect(bounds.x).toBeGreaterThanOrEqual(8);
+  expect(bounds.x + bounds.width).toBeLessThanOrEqual(312);
+  expect(bounds.y).toBeGreaterThanOrEqual(8);
+  expect(bounds.y + bounds.height).toBeLessThanOrEqual(712);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await page.getByRole("button", { name: "Jamie Chen", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Filter by author" })).toContainText("Jamie Chen");
+  await expect(page.getByRole("link", { name: "Keep repository navigation in sync" })).toBeVisible();
+});
