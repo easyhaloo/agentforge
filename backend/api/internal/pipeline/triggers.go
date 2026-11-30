@@ -8,16 +8,17 @@ import (
 )
 
 type TriggerBinding struct {
-	ID           string `json:"id"`
-	Kind         string `json:"kind"`
-	Version      int    `json:"version"`
-	EverySeconds int    `json:"everySeconds,omitempty"`
-	TagPattern   string `json:"tagPattern,omitempty"`
+	ID            string `json:"id"`
+	Kind          string `json:"kind"`
+	Version       int    `json:"version"`
+	EverySeconds  int    `json:"everySeconds,omitempty"`
+	TagPattern    string `json:"tagPattern,omitempty"`
+	BranchPattern string `json:"branch_pattern,omitempty"`
 }
 
 type TriggerStore interface {
 	WorkflowTriggers(ctx context.Context, org, id string) ([]TriggerBinding, error)
-	EnableWorkflowTrigger(ctx context.Context, org, id, actor, kind, tagPattern string, version, everySeconds int) (TriggerBinding, error)
+	EnableWorkflowTrigger(ctx context.Context, org, id, actor, kind, pattern string, version, everySeconds int) (TriggerBinding, error)
 	DisableWorkflowTrigger(ctx context.Context, org, id, binding string) error
 }
 
@@ -53,5 +54,41 @@ func MatchTagPattern(pattern, tag string) bool {
 		return false
 	}
 	matched, err := path.Match(pattern, tag)
+	return err == nil && matched
+}
+
+const MaxBranchPatternLength = 128
+
+var ErrBranchPattern = errors.New("invalid branch pattern")
+
+// ValidateBranchPattern accepts a glob over the short branch name.
+func ValidateBranchPattern(pattern string) bool {
+	if pattern == "" || len(pattern) > MaxBranchPatternLength || strings.ContainsAny(pattern, `\~^:`) ||
+		strings.Contains(pattern, "..") || strings.Contains(pattern, "@{") {
+		return false
+	}
+	for _, component := range strings.Split(pattern, "/") {
+		if component == "" || strings.HasPrefix(component, ".") || strings.HasSuffix(component, ".lock") {
+			return false
+		}
+	}
+	for _, r := range pattern {
+		if r <= ' ' || r == 127 {
+			return false
+		}
+	}
+	_, err := path.Match(pattern, "")
+	return err == nil
+}
+
+func MatchBranchPattern(pattern, branch string) bool {
+	if branch == "" || !ValidateBranchPattern(pattern) {
+		return false
+	}
+	// The default rule covers nested branch names too.
+	if pattern == "*" {
+		return true
+	}
+	matched, err := path.Match(pattern, branch)
 	return err == nil && matched
 }

@@ -257,9 +257,11 @@ export async function installApiMocks(page: Page, { organizations = [demoOrganiz
         { kind: "branch", name: "main", sha: main }, { kind: "branch", name: "release", sha: previous }, { kind: "tag", name: "v0.1.0", sha: previous },
       ] });
       if (path.endsWith("/tree")) return json({ repository, commit_sha, path: "", items: [{ name: "README.md", path: "README.md", kind: "file", mode: "100644", sha: previous, size: 12 }] });
+      const latest = { sha: main, parents: [previous], author: "Test Author", authored_at: "2026-11-20T12:00:00Z", subject: "Latest commit" };
+      const initial = { sha: previous, parents: [], author: "Initial Author", authored_at: "2026-11-17T12:00:00Z", subject: "Initial commit" };
+      if (path.endsWith(`/commit/${main}`)) return json(latest);
+      if (path.endsWith(`/commit/${previous}`)) return json(initial);
       if (path.endsWith("/history")) {
-        const latest = { sha: main, parents: [previous], author: "Test Author", authored_at: "2026-11-20T12:00:00Z", subject: "Latest commit" };
-        const initial = { sha: previous, parents: [], author: "Initial Author", authored_at: "2026-11-17T12:00:00Z", subject: "Initial commit" };
         const items = commit_sha === previous ? [initial] : [latest, initial];
         return json({ repository, commit_sha, items: items.slice(0, Number(url.searchParams.get("limit") ?? 100)) });
       }

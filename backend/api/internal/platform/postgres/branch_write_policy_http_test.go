@@ -12,8 +12,10 @@ import (
 	"time"
 
 	"github.com/easyhaloo/agentforge/backend/api/internal/delivery"
+	"github.com/easyhaloo/agentforge/backend/api/internal/execution"
 	"github.com/easyhaloo/agentforge/backend/api/internal/githttp"
 	"github.com/easyhaloo/agentforge/backend/api/internal/issues"
+	"github.com/easyhaloo/agentforge/backend/api/internal/pipeline"
 	"github.com/easyhaloo/agentforge/backend/api/internal/platform/httpserver"
 )
 
@@ -134,6 +136,14 @@ func TestPlatformBranchWritesHonorRepositoryRulesets(t *testing.T) {
 	})
 
 	t.Run("WebIDE create and update branch", func(t *testing.T) {
+		org, actor := owner.organizationID, owner.userID
+		def := pipeline.Definition{APIVersion: pipeline.APIVersion, Name: "webide_push", Stages: []pipeline.Stage{{ID: "ci", Jobs: []pipeline.Job{{ID: "job", Steps: []pipeline.Step{{ID: "test", Uses: pipeline.ContainerCheck}}}}}}}
+		_, err := store.CreateRepositoryPipeline(t.Context(), org, "webide-ci", actor, repo, &def)
+		lockMust(t, err)
+		_, err = store.ChangePipeline(t.Context(), org, "webide-ci", actor, "publish", 1, &def)
+		lockMust(t, err)
+		_, err = store.EnableWorkflowTrigger(t.Context(), org, "webide-ci", actor, "push", "agentforge/changesets/*", 1, 0)
+		lockMust(t, err)
 		var created struct{ Changeset struct{ ID string } }
 		lockMust(t, json.Unmarshal(call(t, http.MethodPost, owner.changesetsPath(), `{"repository":"team/repo","title":"Edit file","source_branch":"main"}`, http.StatusCreated), &created))
 		id := created.Changeset.ID
@@ -185,5 +195,24 @@ func TestPlatformBranchWritesHonorRepositoryRulesets(t *testing.T) {
 			t.Fatalf("updated branch content = %q", got)
 		}
 		assertRef(t, "refs/heads/main", base)
+
+		rows, err := store.pool.Query(t.Context(), `SELECT source FROM pipeline_trigger_events ORDER BY id`)
+		lockMust(t, err)
+		defer rows.Close()
+		want := [][2]string{{strings.Repeat("0", len(base)), first}, {first, git(t, "rev-parse", ref)}}
+		for _, tips := range want {
+			var source execution.TriggerSource
+			if !rows.Next() {
+				t.Fatalf("missing WebIDE event for %v: %v", tips, rows.Err())
+			}
+			lockMust(t, rows.Scan(&source))
+			if source.Kind != "push" || source.Ref != ref || source.Branch != branch || source.Repository != repo || source.BeforeSHA != tips[0] || source.SHA != tips[1] {
+				t.Fatalf("incorrect WebIDE event for %v: %+v", tips, source)
+			}
+		}
+		if rows.Next() {
+			t.Fatal("unexpected extra push event from a rejected file save")
+		}
+		lockMust(t, rows.Err())
 	})
 }

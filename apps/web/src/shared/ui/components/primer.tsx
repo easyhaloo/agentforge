@@ -1,4 +1,4 @@
-import { Clock3, Ellipsis, X } from "lucide-react";
+import { Ellipsis } from "lucide-react";
 import { useEffect, useId, useRef, useState, type FormEvent, type HTMLAttributes, type KeyboardEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
@@ -6,6 +6,7 @@ import { useDateFormatting } from "../../i18n/format";
 import { Button, Input, Popover, Tabs, type ButtonProps, type TabsProps } from "./index";
 import { AccountAvatar } from "./AccountAvatar";
 import { Octicon } from "./Octicon";
+import { CommitChecksPopover, type CommitChecksPopoverProps } from "./CommitChecksPopover";
 
 /* ==========================================================================
    CounterLabel
@@ -496,44 +497,6 @@ export function DiffStat({
   );
 }
 
-export type CommitCheckStatus = "passed" | "pending" | "failed";
-export interface CommitCheck {
-  id: string;
-  name: string;
-  status: CommitCheckStatus;
-  detailsTo?: string;
-}
-
-function CommitCheckIcon({ status }: { status: CommitCheckStatus }) {
-  return <span className={`af-commit-check__icon af-commit-check__icon--${status}`} aria-hidden="true">
-    {status === "passed" ? <Octicon name="check"/> : status === "failed" ? <X size={16}/> : <Clock3 size={16}/>}
-  </span>;
-}
-
-function CommitChecksPopover({ checks }: { checks: readonly CommitCheck[] }) {
-  const { t } = useTranslation("common");
-  if (!checks.length) return null;
-  const status = checks.some(check => check.status === "failed") ? "failed"
-    : checks.some(check => check.status === "pending") ? "pending" : "passed";
-  const label = t("commitBar.checks");
-  return <div className="af-commit-checks">
-    <Popover dismissOnBlur ariaLabel={label} triggerTitle={`${label} · ${t(`commitBar.status.${status}`)}`}
-      triggerClassName="af-commit-bar__pill" trigger={<CommitCheckIcon status={status}/>}>
-      <strong>{label}</strong>
-      <ul>
-        {checks.map(check => <li key={check.id}>
-          <CommitCheckIcon status={check.status}/>
-          <div className="af-commit-checks__result">
-            <strong>{check.name}</strong>
-            <span>{t(`commitBar.status.${check.status}`)}</span>
-          </div>
-          {check.detailsTo && <Link to={check.detailsTo} aria-label={t("commitBar.detailsFor", { name: check.name })}>{t("commitBar.details")}</Link>}
-        </li>)}
-      </ul>
-    </Popover>
-  </div>;
-}
-
 export interface LatestCommitSummary {
   author: string;
   avatarUrl?: string;
@@ -542,7 +505,7 @@ export interface LatestCommitSummary {
   body?: string;
   pullRequest?: { number: number; to: string };
   diffStat?: Pick<DiffStatProps, "additions" | "deletions">;
-  checks?: readonly CommitCheck[];
+  checks?: CommitChecksPopoverProps;
 }
 
 function CommitSubjectPreview({ commit, to, time }: { commit: LatestCommitSummary; to: string; time: ReactNode }) {
@@ -644,7 +607,7 @@ function LatestCommitBarContent({ sha, commit, commitTo, historyTo, commitCount,
             aria-expanded={expanded} aria-controls={bodyId} title={toggleLabel} onClick={() => setExpanded(value => !value)}>
             <Ellipsis size={16} aria-hidden="true"/>
           </button>}
-          {commit.checks && <CommitChecksPopover checks={commit.checks}/>}
+          {commit.checks && <CommitChecksPopover {...commit.checks} />}
         </> : fallback}
       </div>
       <div className="af-commit-bar__details">

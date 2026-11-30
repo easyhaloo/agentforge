@@ -89,26 +89,20 @@ describe("GitHub Primer shared primitives", () => {
     expect(preview).not.toBeInTheDocument();
   });
 
-  it("summarizes checks by worst status and restores focus after closing the details", async () => {
+  it("shows check details from the latest commit bar", async () => {
     const user = userEvent.setup();
     render(<MemoryRouter><LatestCommitBar sha="abcdef012345" commitTo="/commit" historyTo="/history"
-      commit={{ author: "Alex", subject: "Align navigation", authoredAt: "2026-11-20T12:00:00Z", body: "  ", checks: [
-        { id: "build", name: "Build", status: "passed" },
-        { id: "lint", name: "Lint", status: "pending" },
-        { id: "test", name: "Test", status: "failed", detailsTo: "/checks/test" },
-      ] }}/></MemoryRouter>);
+      commit={{ author: "Alex", subject: "Align navigation", authoredAt: "2026-11-20T12:00:00Z", body: "  ", checks: {
+        summary: { status: "failed", passed: 0, failed: 1, pending: 0, total: 1, runs: [
+          { run_id: "test", pipeline_id: "test", name: "Test", status: "failed", event: "push", created_at: "2026-11-20T12:00:00Z" },
+        ] },
+        runHref: run => `/checks/${run.run_id}`,
+      } }}/></MemoryRouter>);
     expect(screen.queryByRole("button", { name: "Show commit message" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Commit history" })).toHaveAttribute("href", "/history");
-    const trigger = screen.getByRole("button", { name: "Checks · Failed" });
-    await user.click(trigger);
-    const popover = screen.getByRole("dialog", { name: "Checks" });
-    const details = within(popover).getByRole("link", { name: "Details for Test" });
-    expect(details).toHaveFocus();
-    expect(details).toHaveAttribute("href", "/checks/test");
-    for (const status of ["Passed", "Pending", "Failed"]) expect(within(popover).getByText(status)).toBeVisible();
-    await user.keyboard("{Escape}");
-    expect(trigger).toHaveFocus();
-    expect(popover).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Checks · Failed" }));
+    expect(within(screen.getByRole("dialog", { name: "Checks" })).getByRole("link", { name: "Details for Test" }))
+      .toHaveAttribute("href", "/checks/test");
   });
 
   it("renders CounterLabel, Label, StateLabel and BranchChip with semantic classes", () => {

@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { changesetAPI, type OrganizationSummary, type StoredChangeset } from "../../shared/api/identity";
 import { translateError } from "../../shared/api/errors";
 import { pullRequestPath, pullRequestComparePath } from "../../shared/routing";
-import { Button, SearchInput } from "../../shared/ui";
+import { Button, ChecksBadge, SearchInput } from "../../shared/ui";
 import "./list-compare.css";
 
 type Props = { organization: OrganizationSummary; repository: string; handle: string };
@@ -119,7 +119,10 @@ export function PullRequestListPage({ organization, repository, handle }: Props)
                     #{pr.changeset.id.slice(0, 7)} · {pr.changeset.created_by} · {prData.source_branch} → {prData.base_branch} · {t("pulls:list.comments", { count: prData.comments.length })}
                   </p>
                 </div>
-                <span className={`af-pr-list__state af-pr-list__tone--${state}`}>{t(`pulls:state.${state}`)}</span>
+                <div className="af-pr-list__statuses">
+                  {pr.checks && <ChecksBadge summary={pr.checks}/>}
+                  <span className={`af-pr-list__state af-pr-list__tone--${state}`}>{t(`pulls:state.${state}`)}</span>
+                </div>
               </Link>
             </li>;
           })}

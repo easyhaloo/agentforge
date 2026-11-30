@@ -178,6 +178,11 @@ func pullRevisionTask(t execution.Task) bool {
 	return t.Trigger != nil && t.Trigger.Kind == "changeset_revision" && t.Trigger.BaseSHA != ""
 }
 
+func pinnedRevisionTask(t execution.Task) bool {
+	return pullRevisionTask(t) || (t.Trigger != nil && (t.Trigger.Kind == "push" || t.Trigger.Kind == "rerun") &&
+		t.Trigger.Repository != "" && t.Trigger.SHA != "")
+}
+
 func containerCheck(ctx context.Context, t execution.Task, image string, output io.Writer) error {
 	// The in-container watchdog also bounds runtime if the worker process dies.
 	name := "af-" + t.RunID + "-" + t.StepID + "-" + strconv.Itoa(t.Attempt)
@@ -193,7 +198,7 @@ func containerCheck(ctx context.Context, t execution.Task, image string, output 
 		}
 		defer cleanup()
 		args = append(args, "--volume", dir+":/workspace:ro", "--workdir", "/workspace", "--env", "AGENTFORGE_REVISION_SHA="+t.Integration.CandidateSHA)
-	} else if pullRevisionTask(t) {
+	} else if pinnedRevisionTask(t) {
 		git, err := delivery.NewLocalGitProvider(os.Getenv("GIT_REPOSITORY_ROOT"), time.Minute)
 		if err != nil {
 			return err

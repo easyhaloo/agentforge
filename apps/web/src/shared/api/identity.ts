@@ -147,6 +147,8 @@ export type PullRequestMetadata = {
 };
 
 export type StoredChangeset = {
+  checks?: CommitChecksSummary;
+  pull_number?: number;
   changeset: {
     id: string;
     created_by: string;
@@ -227,6 +229,24 @@ export type RepositoryCommitAuthorProfile = {
   memberships?: Array<{ kind: "team" | "org"; label: string; href?: string }>;
 };
 
+export type CommitCheckRun = {
+  run_id: string;
+  pipeline_id: string;
+  name: string;
+  status: components["schemas"]["RunStatus"];
+  event: string;
+  created_at: string;
+  completed_at?: string;
+  required?: boolean;
+};
+export type CommitChecksSummary = {
+  passed: number;
+  failed: number;
+  pending: number;
+  total: number;
+  status: "passed" | "failed" | "pending";
+  runs?: CommitCheckRun[];
+};
 export type RepositoryCommit = {
   sha: string;
   parents: string[];
@@ -237,7 +257,7 @@ export type RepositoryCommit = {
   body?: string;
   co_authors?: string[];
   author_profiles?: Record<string, RepositoryCommitAuthorProfile>;
-  checks?: { passed: number; total: number };
+  checks?: CommitChecksSummary;
   verification?: { verified: boolean; reason?: string; key_id?: string; verified_at?: string };
 };
 export type PullRequestComparison = RepositoryCompare & { commits: RepositoryCommit[]; commits_truncated: boolean };
@@ -245,7 +265,16 @@ export type PullBranchMethod = "merge" | "rebase";
 export type PullRequestRequiredWorkflows = {
   branch_update?: { base_sha: string; methods: PullBranchMethod[]; signoff_required: boolean };
   revision_id: string;
-  checks: Array<{ pipeline_id: string; name: string; status: "passed" | "waiting" | "behind" | "source_moved" }>;
+  checks: Array<{
+    pipeline_id: string;
+    name: string;
+    status: "passed" | "failed" | "running" | "queued" | "waiting" | "behind" | "source_moved";
+    run_id?: string;
+    run_status?: CommitCheckRun["status"];
+    created_at?: string;
+    completed_at?: string;
+  }>;
+  runs: CommitCheckRun[];
 };
 export type RepositoryCompare = { repository: string; base_sha: string; head_sha: string; patch: string };
 export type RepositoryBlameLine = { line: number; commit_sha: string; author: string; authored_at: string; summary: string; content: string };
@@ -290,6 +319,8 @@ export const repositoryPreviewAPI = {
     if (ref) query.set("ref", ref);
     return request<{ repository: string; commit_sha: string; items: RepositoryCommit[] }>(`/api/v1/organizations/${encodeURIComponent(organizationID)}/repositories/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/history?${query.toString()}`, { signal });
   },
+  commit: (organizationID: string, repository: string, sha: string, signal?: AbortSignal) =>
+    request<RepositoryCommit>(`${repositoryBase(organizationID, repository)}/commit/${encodeURIComponent(sha)}`, { signal }),
   fileHistory: (organizationID: string, repository: string, path: string, ref = "", limit = 30) => {
     const [owner, name] = repository.split("/");
     const query = new URLSearchParams({ path, limit: String(limit) });

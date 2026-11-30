@@ -20,7 +20,7 @@ func (p *LocalGitProvider) CheckoutCandidate(ctx context.Context, org, repositor
 	return p.checkoutCommit(ctx, org, repository, sha, candidateRef(sha))
 }
 
-// CheckoutRevision materializes the exact source commit captured by a revision trigger.
+// CheckoutRevision materializes the exact source commit captured by a trigger.
 func (p *LocalGitProvider) CheckoutRevision(ctx context.Context, org, repository, sha string) (string, func(), error) {
 	return p.checkoutCommit(ctx, org, repository, sha, sha)
 }
