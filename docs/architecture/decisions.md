@@ -100,7 +100,6 @@
 | Inbox | `/orgs/:org/notifications` | Signed-in organization member’s notification inbox (live API) |
 | Workspaces | `/workspaces` | Resource workspace (mock) |
 | Stacks | `/stacks` | Delivery flow (mock) |
-| Self-healing | `/self-healing` | Delivery flow (mock) |
 | Memory | `/memory` | Resource workspace (mock) |
 | CI / CD | `/pipelines` | Resource workspace (mock) |
 | Security | `/security` | Resource workspace (mock) |
@@ -108,8 +107,9 @@
 | Cost & Usage | `/usage` | Resource workspace (mock) |
 | Settings | `/settings` | Personal settings |
 | Saved replies | `/settings/saved-replies` | Account-scoped saved replies (live API) |
-| UI Components | `/dev/ui` | UI showcase |
+| UI Components | `/dev/ui` | UI showcase, including the browser-local Self-healing delivery demo |
 | Changesets | `/orgs/:org/changesets` | Changeset workspace (live API) |
+| | `/orgs/:org/changesets/:id/files` | Read-only diff for the active Changeset revision |
 | Trails | `/orgs/:org/trails` | Changeset workspace (alias) |
 | Review | `/orgs/:org/review` | Changeset workspace (alias) |
 | Eval | `/orgs/:org/eval` | Changeset workspace (alias) |
