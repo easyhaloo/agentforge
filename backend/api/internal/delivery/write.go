@@ -26,6 +26,7 @@ type RepositoryFileWriter interface {
 type GitFileWrite struct {
 	Branch    string
 	CommitSHA string
+	BeforeSHA string
 	BlobSHA   string
 }
 
@@ -136,7 +137,7 @@ func (p *LocalGitProvider) SaveTextFile(ctx context.Context, org, repository, ch
 	if _, err = isolatedGit(ctx, repo, nil, nil, "update-ref", "--no-deref", ref, commit, expected); err != nil {
 		return result, ErrWriteConflict
 	}
-	return GitFileWrite{Branch: branch, CommitSHA: commit, BlobSHA: blob}, nil
+	return GitFileWrite{Branch: branch, CommitSHA: commit, BeforeSHA: expected, BlobSHA: blob}, nil
 }
 
 func (p *RemoteGitProvider) SaveTextFile(ctx context.Context, org, repository, changesetID, baseCommit, baseBlob, filePath string, content []byte, check BranchWriteCheck, signoff WebCommitSignoff) (GitFileWrite, error) {
@@ -254,5 +255,8 @@ func (p *RemoteGitProvider) SaveTextFile(ctx context.Context, org, repository, c
 		}
 		return result, fmt.Errorf("%w: push rejected", ErrProviderUnavailable)
 	}
-	return GitFileWrite{Branch: branch, CommitSHA: commit, BlobSHA: blob}, nil
+	if old == "" {
+		old = strings.Repeat("0", len(commit))
+	}
+	return GitFileWrite{Branch: branch, CommitSHA: commit, BeforeSHA: old, BlobSHA: blob}, nil
 }

@@ -32,12 +32,12 @@ func (s *Store) AdvanceTriggers(ctx context.Context) error {
 	}
 	defer tx.Rollback(ctx)
 	var event int64
-	var org, id, actor, tagPattern string
+	var org, id, actor, tagPattern, branchPattern string
 	var version int
 	var enabled bool
 	var source execution.TriggerSource
-	err = tx.QueryRow(ctx, `SELECT e.id,b.organization_id,b.pipeline_id,b.version,b.actor_id,b.enabled,COALESCE(b.tag_pattern,''),e.source FROM pipeline_trigger_events e JOIN pipeline_trigger_bindings b ON b.id=e.binding_id
- WHERE e.outcome IS NULL AND e.available_at<=now() ORDER BY e.available_at,e.id LIMIT 1 FOR UPDATE OF e SKIP LOCKED FOR SHARE OF b SKIP LOCKED`).Scan(&event, &org, &id, &version, &actor, &enabled, &tagPattern, &source)
+	err = tx.QueryRow(ctx, `SELECT e.id,b.organization_id,b.pipeline_id,b.version,b.actor_id,b.enabled,COALESCE(b.tag_pattern,''),COALESCE(b.branch_pattern,''),e.source FROM pipeline_trigger_events e JOIN pipeline_trigger_bindings b ON b.id=e.binding_id
+ WHERE e.outcome IS NULL AND e.available_at<=now() ORDER BY e.available_at,e.id LIMIT 1 FOR UPDATE OF e SKIP LOCKED FOR SHARE OF b SKIP LOCKED`).Scan(&event, &org, &id, &version, &actor, &enabled, &tagPattern, &branchPattern, &source)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
@@ -47,9 +47,9 @@ func (s *Store) AdvanceTriggers(ctx context.Context) error {
 	outcome := "disabled"
 	var runID *string
 	if enabled {
-		// Tag dispatch re-validates the binding's current pattern: the rule may have changed
-		// between enqueue and dispatch, and a stale event must not start a run.
-		if source.Kind == "tag" && !pipeline.MatchTagPattern(tagPattern, source.Tag) {
+		// The binding's pattern may have changed since capture.
+		if (source.Kind == "tag" && !pipeline.MatchTagPattern(tagPattern, source.Tag)) ||
+			(source.Kind == "push" && !pipeline.MatchBranchPattern(branchPattern, source.Branch)) {
 			outcome = "skipped"
 		} else {
 			run, err := createRunTx(ctx, tx, org, id, version, actor, nil, nil, nil, &source)
@@ -80,7 +80,7 @@ func (s *Store) AdvanceTriggers(ctx context.Context) error {
 }
 
 func (s *Store) WorkflowTriggers(ctx context.Context, org, id string) ([]pipeline.TriggerBinding, error) {
-	rows, err := s.pool.Query(ctx, `SELECT b.id, CASE WHEN b.tag_pattern IS NOT NULL THEN 'tag' WHEN b.repository IS NULL THEN 'schedule' ELSE 'changeset_revision' END, b.version, COALESCE(b.every_seconds,0), COALESCE(b.tag_pattern,'')
+	rows, err := s.pool.Query(ctx, `SELECT b.id, CASE WHEN b.tag_pattern IS NOT NULL THEN 'tag' WHEN b.branch_pattern IS NOT NULL THEN 'push' WHEN b.repository IS NULL THEN 'schedule' ELSE 'changeset_revision' END, b.version, COALESCE(b.every_seconds,0), COALESCE(b.tag_pattern,''), COALESCE(b.branch_pattern,'')
 	FROM pipeline_trigger_bindings b JOIN pipelines p ON (p.organization_id,p.id)=(b.organization_id,b.pipeline_id)
 	WHERE b.organization_id=$1 AND b.pipeline_id=$2 AND p.repository IS NOT NULL AND b.enabled ORDER BY b.id`, org, id)
 	if err != nil {
@@ -89,13 +89,26 @@ func (s *Store) WorkflowTriggers(ctx context.Context, org, id string) ([]pipelin
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[pipeline.TriggerBinding])
 }
 
-func (s *Store) EnableWorkflowTrigger(ctx context.Context, org, id, actor, kind, tagPattern string, version, everySeconds int) (pipeline.TriggerBinding, error) {
-	binding := pipeline.TriggerBinding{Kind: kind, Version: version, EverySeconds: everySeconds, TagPattern: tagPattern}
-	if kind == "tag" && !pipeline.ValidateTagPattern(tagPattern) {
-		return binding, pipeline.ErrTagPattern
-	}
-	if kind != "tag" && tagPattern != "" {
-		return binding, pipeline.ErrTagPattern
+func (s *Store) EnableWorkflowTrigger(ctx context.Context, org, id, actor, kind, pattern string, version, everySeconds int) (pipeline.TriggerBinding, error) {
+	binding := pipeline.TriggerBinding{Kind: kind, Version: version, EverySeconds: everySeconds}
+	switch kind {
+	case "tag":
+		if !pipeline.ValidateTagPattern(pattern) {
+			return binding, pipeline.ErrTagPattern
+		}
+		binding.TagPattern = pattern
+	case "push":
+		if pattern == "" {
+			pattern = "*"
+		}
+		if !pipeline.ValidateBranchPattern(pattern) {
+			return binding, pipeline.ErrBranchPattern
+		}
+		binding.BranchPattern = pattern
+	default:
+		if pattern != "" {
+			return binding, pipeline.ErrTagPattern
+		}
 	}
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -114,12 +127,9 @@ func (s *Store) EnableWorkflowTrigger(ctx context.Context, org, id, actor, kind,
 	if archived {
 		return binding, pipeline.ErrConflict
 	}
-	// Duplicates are decided by the binding's own kind: tag rows carry a pattern, schedule rows
-	// have no repository, everything else is a changeset binding. This also catches the tag
-	// duplicates the partial unique index guards concurrently.
 	var exists bool
 	err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pipeline_trigger_bindings WHERE organization_id=$1 AND pipeline_id=$2 AND enabled AND
-	CASE WHEN tag_pattern IS NOT NULL THEN 'tag' WHEN repository IS NULL THEN 'schedule' ELSE 'changeset_revision' END=$3)`, org, id, kind).Scan(&exists)
+	CASE WHEN tag_pattern IS NOT NULL THEN 'tag' WHEN branch_pattern IS NOT NULL THEN 'push' WHEN repository IS NULL THEN 'schedule' ELSE 'changeset_revision' END=$3)`, org, id, kind).Scan(&exists)
 	if err != nil {
 		return binding, err
 	}
@@ -129,19 +139,19 @@ func (s *Store) EnableWorkflowTrigger(ctx context.Context, org, id, actor, kind,
 	if _, err = runDefinition(ctx, tx, org, id, version, nil, false); err != nil {
 		return binding, err
 	}
-	// schedule keeps its repository NULL (the CHECK requires it); tag and changeset bindings
+	// schedule keeps its repository NULL (the CHECK requires it); other bindings
 	// always pin the pipeline's repository. next_due only applies to schedule intervals.
-	err = tx.QueryRow(ctx, `INSERT INTO pipeline_trigger_bindings(organization_id,pipeline_id,version,actor_id,repository,every_seconds,next_due,tag_pattern)
+	err = tx.QueryRow(ctx, `INSERT INTO pipeline_trigger_bindings(organization_id,pipeline_id,version,actor_id,repository,every_seconds,next_due,tag_pattern,branch_pattern)
 	VALUES($1,$2,$3,$4,
 	CASE WHEN $5='schedule' THEN NULL ELSE $7 END,
 	CASE WHEN $5='schedule' AND $8>0 THEN $8 END,
 	CASE WHEN $5='schedule' AND $8>0 THEN now()+make_interval(secs=>$8) END,
-	CASE WHEN $5='tag' THEN $6 END) RETURNING id`,
-		org, id, version, actor, kind, tagPattern, repository, everySeconds).Scan(&binding.ID)
-	// The partial unique index over enabled tag bindings guards duplicates created concurrently.
+	CASE WHEN $5='tag' THEN $6 END, CASE WHEN $5='push' THEN $6 END) RETURNING id`,
+		org, id, version, actor, kind, pattern, repository, everySeconds).Scan(&binding.ID)
+	// The partial unique indexes guard duplicate enabled tag and push bindings.
 	if err != nil {
 		var pgError *pgconn.PgError
-		if errors.As(err, &pgError) && pgError.Code == "23505" && pgError.ConstraintName == "pipeline_trigger_tag_binding" {
+		if errors.As(err, &pgError) && pgError.Code == "23505" && (pgError.ConstraintName == "pipeline_trigger_tag_binding" || pgError.ConstraintName == "pipeline_trigger_push_binding") {
 			return binding, pipeline.ErrConflict
 		}
 		return binding, err

@@ -69,6 +69,23 @@ func TestLocalGitProviderSaveTextFileUsesChangesetBranchAndCAS(t *testing.T) {
 		t.Fatalf("read saved blob: %q %s %v", content, gotBlob, err)
 	}
 
+	advanced, err := provider.SaveTextFile(t.Context(), "org-1", "owner/repo", "cs-123", result.CommitSHA, result.BlobSHA, "hello.txt", []byte("latest\n"), allowBranchWrite, WebCommitSignoff{})
+	if err != nil || advanced.BeforeSHA != result.CommitSHA || advanced.CommitSHA == result.CommitSHA {
+		t.Fatalf("advancing changeset branch: %+v %v", advanced, err)
+	}
+	dir, cleanup, err := provider.CheckoutRevision(t.Context(), "org-1", "owner/repo", result.CommitSHA)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cleanup()
+	pinned, err := os.ReadFile(filepath.Join(dir, "hello.txt"))
+	if err != nil || string(pinned) != "after\n" {
+		t.Fatalf("checkout of saved SHA = %q, %v", pinned, err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".git")); !os.IsNotExist(err) {
+		t.Fatalf("checkout Git metadata: %v", err)
+	}
+
 	_, err = provider.SaveTextFile(context.Background(), "org-1", "owner/repo", "cs-123", base, blob, "hello.txt", []byte("stale\n"), allowBranchWrite, WebCommitSignoff{})
 	if err != ErrWriteConflict {
 		t.Fatalf("expected CAS conflict, got %v", err)

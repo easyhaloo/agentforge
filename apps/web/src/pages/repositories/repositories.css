@@ -947,6 +947,7 @@
 .repo-actions-timing { grid-column: -2 / -1; justify-content: end; flex-direction: column; align-items: end; }
 .repo-actions-branch { min-width: 0; max-width: 180px; overflow-wrap: anywhere; padding: 2px 7px; border-radius: 5px; background: var(--af-color-primary-subtle); color: var(--af-color-primary); font: 12px ui-monospace, monospace; }
 .repo-actions-branch svg { flex: none; }
+.repo-actions-branch:hover { text-decoration: underline; }
 .repo-actions-empty { display: grid; justify-items: center; gap: 8px; text-align: center; padding: 42px 14px; }
 .repo-actions-empty svg, .repo-actions-empty p { color: var(--af-color-text-muted); }
 .repo-actions-empty p, .repo-actions-message { margin: 0; }
@@ -959,8 +960,14 @@
   .repo-actions-timing { grid-row: 1; }
 }
 
+@media (max-width: 420px) {
+  .repo-actions-run { grid-template-columns: auto minmax(0, 1fr); gap: 6px 8px; align-items: start; padding-inline: 10px; }
+  .repo-actions-timing { grid-column: 2; grid-row: auto; flex-direction: row; align-items: center; justify-content: start; }
+}
+
 .repo-workflow-triggers { list-style: none; padding: 0; }
 .repo-workflow-triggers li { display: flex; gap: 8px; align-items: center; justify-content: space-between; padding-block: 6px; }
+.repo-workflow-triggers li > span { min-width: 0; overflow-wrap: anywhere; }
 .repo-workflow-trigger-form { display: grid; gap: 8px; }
 
 .issue-create {

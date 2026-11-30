@@ -176,22 +176,29 @@ func (d DeliveryDependencies) workflowTriggers(w http.ResponseWriter, r *http.Re
 		}
 	case http.MethodPost:
 		var body struct {
-			Kind         string `json:"kind"`
-			Version      int    `json:"version"`
-			EverySeconds int    `json:"everySeconds"`
-			TagPattern   string `json:"tagPattern"`
+			Kind          string `json:"kind"`
+			Version       int    `json:"version"`
+			EverySeconds  int    `json:"everySeconds"`
+			TagPattern    string `json:"tagPattern"`
+			BranchPattern string `json:"branch_pattern"`
 		}
 		if !decodeJSON(w, r, &body) {
 			return
 		}
-		if body.Version < 1 || !((body.Kind == "schedule" && body.EverySeconds >= 60 && body.EverySeconds <= 86400*365) ||
-			(body.Kind == "changeset_revision" && body.EverySeconds == 0) ||
-			(body.Kind == "tag" && body.EverySeconds == 0 && pipeline.ValidateTagPattern(body.TagPattern))) {
+		if body.Version < 1 || (body.Kind != "tag" && body.TagPattern != "") || (body.Kind != "push" && body.BranchPattern != "") ||
+			!((body.Kind == "schedule" && body.EverySeconds >= 60 && body.EverySeconds <= 86400*365) ||
+				(body.Kind == "changeset_revision" && body.EverySeconds == 0) ||
+				(body.Kind == "tag" && body.EverySeconds == 0 && pipeline.ValidateTagPattern(body.TagPattern)) ||
+				(body.Kind == "push" && body.EverySeconds == 0 && (body.BranchPattern == "" || pipeline.ValidateBranchPattern(body.BranchPattern)))) {
 			writeProblem(w, 400, "Invalid trigger", "Provide a published version and a supported trigger configuration")
 			return
 		}
+		pattern := body.TagPattern
+		if body.Kind == "push" {
+			pattern = body.BranchPattern
+		}
 		var binding pipeline.TriggerBinding
-		binding, err = store.EnableWorkflowTrigger(ctx, org, id, user.UserID, body.Kind, body.TagPattern, body.Version, body.EverySeconds)
+		binding, err = store.EnableWorkflowTrigger(ctx, org, id, user.UserID, body.Kind, pattern, body.Version, body.EverySeconds)
 		if err == nil {
 			writeJSON(w, http.StatusCreated, binding)
 			return

@@ -491,7 +491,7 @@ export interface components {
         /** @enum {string} */
         RunStatus: "queued" | "running" | "succeeded" | "failed" | "cancelled" | "timed_out";
         /** @enum {string} */
-        RepositoryActionEvent: "manual" | "webhook" | "changeset_revision" | "schedule" | "merge_queue" | "integration" | "rerun";
+        RepositoryActionEvent: "manual" | "webhook" | "changeset_revision" | "schedule" | "merge_queue" | "integration" | "rerun" | "tag" | "push";
         RepositoryAction: {
             id: string;
             /** @description Workflow name in the published version used by the run. */
@@ -508,9 +508,12 @@ export interface components {
             actor_id: string;
             /** Format: date-time */
             completed_at?: string;
+            changeset_id?: string;
+            pull_number?: number;
+            commit_subject?: string;
         };
         /** @enum {string} */
-        WorkflowTriggerKind: "schedule" | "changeset_revision" | "tag";
+        WorkflowTriggerKind: "schedule" | "changeset_revision" | "tag" | "push";
         WorkflowTrigger: {
             /** Format: uuid */
             id: string;
@@ -518,6 +521,7 @@ export interface components {
             version: number;
             everySeconds?: number;
             tagPattern?: string;
+            branch_pattern?: string;
         };
         Run: {
             id: string;
@@ -556,8 +560,23 @@ export interface components {
                 sha: string;
             } | {
                 /** @enum {string} */
+                kind: "push";
+                /** Format: uuid */
+                bindingId: string;
+                repository: string;
+                ref: string;
+                branch: string;
+                sha: string;
+                beforeSha: string;
+            } | {
+                /** @enum {string} */
                 kind: "rerun";
                 runId: string;
+                repository?: string;
+                sha?: string;
+                changesetId?: string;
+                revisionId?: string;
+                branch?: string;
             };
             webhook?: {
                 hook: string;
@@ -1284,7 +1303,12 @@ export interface operations {
                     version: number;
                     /** @description Required for schedule triggers only. */
                     everySeconds?: number;
-                    /** @description Required for tag triggers only. A glob over the tag name */
+                    /**
+                     * @description Branch glob for push triggers only.
+                     * @default *
+                     */
+                    branch_pattern?: string;
+                    /** @description Required for tag triggers only. A glob over the tag name, for example v*. */
                     tagPattern?: string;
                 };
             };

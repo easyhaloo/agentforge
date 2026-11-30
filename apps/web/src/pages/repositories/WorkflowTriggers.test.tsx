@@ -8,10 +8,10 @@ import { APIError, translateError } from "../../shared/api/errors";
 import type { WorkflowTrigger } from "../../shared/api/pipelines";
 import type { Summary } from "../../shared/api/pipelines";
 
-vi.mock("react-i18next", async (importOriginal) => ({
-  ...await importOriginal<typeof import("react-i18next")>(),
-  useTranslation: () => ({ t: (key: string) => key }),
-}));
+vi.mock("react-i18next", async (importOriginal) => {
+  const t = (key: string) => key;
+  return { ...await importOriginal<typeof import("react-i18next")>(), useTranslation: () => ({ t }) };
+});
 
 const triggers = vi.fn();
 const enableTrigger = vi.fn();
@@ -33,7 +33,7 @@ beforeEach(() => {
   disableTrigger.mockReset();
 });
 
-describe("WorkflowTriggers tag binding", () => {
+describe("WorkflowTriggers", () => {
   it("enables a tag trigger with its pattern", async () => {
     const user = userEvent.setup();
     triggers.mockResolvedValue({ items: [] });
@@ -72,6 +72,29 @@ describe("WorkflowTriggers tag binding", () => {
     // The label text mixes translated segments; assert on the pattern code element instead.
     expect(await screen.findByText("release-*")).toBeInTheDocument();
     expect(screen.getByText(/actions\.events\.tag/)).toBeInTheDocument();
+  });
+
+  it("validates and enables a branch push trigger with its glob", async () => {
+    const user = userEvent.setup();
+    triggers.mockResolvedValue({ items: [] });
+    const binding: WorkflowTrigger = { id: "p1", kind: "push", version: 2, branch_pattern: "feat/*" };
+    enableTrigger.mockResolvedValue(binding);
+    render(<WorkflowTriggers org="org1" workflow={workflow} {...owner} onClose={() => {}} />);
+    await user.click(await screen.findByRole("combobox", { name: "actions.event" }));
+    await user.click(screen.getByRole("option", { name: "actions.events.push" }));
+    const pattern = screen.getByLabelText("actions.triggers.branchPattern");
+    const enable = screen.getByRole("button", { name: "actions.triggers.enable" });
+    expect(pattern).toHaveValue("*");
+    await user.clear(pattern);
+    await user.type(pattern, "/invalid");
+    expect(enable).toBeDisabled();
+    await user.clear(pattern);
+    await user.type(pattern, "feat/*");
+    const ready = screen.getByRole("button", { name: "actions.triggers.enable" });
+    expect(ready).toBeEnabled();
+    await user.click(ready);
+    expect(enableTrigger).toHaveBeenCalledWith("org1", "release", { kind: "push", version: 2, branch_pattern: "feat/*" });
+    expect(await screen.findByText("feat/*")).toBeVisible();
   });
 
   it("shows the duplicate-rule message when the API answers 409", async () => {

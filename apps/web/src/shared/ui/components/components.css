@@ -115,7 +115,7 @@ a.af-button{text-decoration:none}
   text-align: start;
   white-space: normal;
 }
-.af-popover--hover > .af-popover__content[popover] { position: fixed; inset: auto; margin: 0; }
+.af-popover > .af-popover__content[popover] { position: fixed; inset: auto; margin: 0; }
 .af-popover__content:has(> .af-profile-card) { width: 320px; padding: 0; }
 .af-select{position:relative;width:100%}
 .af-select-trigger{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;height:34px;padding:0 10px;border:1px solid var(--af-color-border);border-radius:6px;background:var(--af-color-surface);color:var(--af-color-text);font-family:inherit;font-size:11px;text-align:left;cursor:pointer;outline:none;transition:border-color .15s,box-shadow .15s}
@@ -302,9 +302,6 @@ a.af-button{text-decoration:none}
 }
 .af-commit-card__author:hover { color: var(--af-color-primary); text-decoration: underline; }
 .af-commit-card__avatars button { display: block; border-radius: 50%; }
-.af-commit-card__checks svg { flex: none; color: var(--af-color-success); }
-.af-commit-card__checks[data-status="failed"] svg { color: var(--af-color-danger); }
-.af-commit-card__checks[data-status="pending"] svg { color: var(--af-color-warning); }
 .af-commit-card__actions {
   display: flex;
   flex-wrap: wrap;

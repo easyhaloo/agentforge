@@ -16,7 +16,10 @@ export function RunActions({ organization, actorId, run, definition, onChanged }
   const { t } = useTranslation("pipelines");
   const [intent, setIntent] = useState<Intent>();
   const active = run.status === "queued" || run.status === "running";
-  const canRerun = !active && run.repository && run.actorId === actorId && !run.webhook && !run.integration && (!run.trigger || run.trigger.kind === "rerun");
+  const pinned = run.trigger && "sha" in run.trigger && run.trigger.sha &&
+    ["changeset_revision", "push", "tag", "rerun"].includes(run.trigger.kind);
+  const canRerun = !active && run.repository && !run.webhook && !run.integration &&
+    (pinned || (run.actorId === actorId && (!run.trigger || run.trigger.kind === "rerun")));
   if (organization.role === "viewer" || (!active && !canRerun && !intent)) return null;
   const canDecide = organization.role === "owner" || organization.role === "admin";
   const waiting = canDecide && active ? definition?.stages.flatMap(stage => stage.jobs).flatMap(job => job.steps)
