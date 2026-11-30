@@ -52,6 +52,9 @@ temp/
 # Git worktrees
 .worktrees/
 
+# AI assistant workspace
+.workbuddy-ai/
+
 # Package manager lock files (project uses npm)
 # pnpm-lock.yaml exists but project uses npm per CLAUDE.md
 pnpm-lock.yaml
