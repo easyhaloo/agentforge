@@ -162,11 +162,13 @@ type DeliveryDependencies struct {
 }
 
 type storedChangesetResponse struct {
-	Changeset *delivery.Changeset `json:"changeset"`
-	Status    string              `json:"status"`
-	Version   int64               `json:"version"`
-	CreatedAt time.Time           `json:"created_at"`
-	UpdatedAt time.Time           `json:"updated_at"`
+	Checks     *delivery.CommitChecksSummary `json:"checks,omitempty"`
+	PullNumber *int64                        `json:"pull_number,omitempty"`
+	Changeset  *delivery.Changeset           `json:"changeset"`
+	Status     string                        `json:"status"`
+	Version    int64                         `json:"version"`
+	CreatedAt  time.Time                     `json:"created_at"`
+	UpdatedAt  time.Time                     `json:"updated_at"`
 }
 
 type changesetListResponse struct {
@@ -225,6 +227,7 @@ func newDeliveryHandler(deps DeliveryDependencies) http.Handler {
 	mux.HandleFunc("GET /api/v1/organizations/{organizationID}/repositories/{owner}/{repo}/blob", deps.readRepositoryBlob)
 	mux.HandleFunc("GET /api/v1/organizations/{organizationID}/repositories/{owner}/{repo}/history", deps.listRepositoryHistory)
 	mux.HandleFunc("GET /api/v1/organizations/{organizationID}/repositories/{owner}/{repo}/commit-issues", deps.listCommitIssues)
+	mux.HandleFunc("GET /api/v1/organizations/{organizationID}/repositories/{owner}/{repo}/commit/{sha}", deps.getRepositoryCommit)
 	mux.HandleFunc("GET /api/v1/organizations/{organizationID}/repositories/{owner}/{repo}/compare", deps.compareRepositoryCommits)
 	mux.HandleFunc("GET /api/v1/organizations/{organizationID}/repositories/{owner}/{repo}/file-history", deps.listRepositoryFileHistory)
 	mux.HandleFunc("GET /api/v1/organizations/{organizationID}/repositories/{owner}/{repo}/blame", deps.blameRepositoryFile)
@@ -851,7 +854,14 @@ func (d DeliveryDependencies) saveChangesetFile(w http.ResponseWriter, r *http.R
 		writeDeliveryError(w, err)
 		return
 	}
-	updated, err := d.Repository.Update(r.Context(), principal.OrganizationID, stored.Changeset, stored.Version)
+	var updated delivery.StoredChangeset
+	if repo, ok := d.Repository.(interface {
+		UpdateWebFileRevision(context.Context, string, *delivery.Changeset, int64, delivery.GitFileWrite) (delivery.StoredChangeset, error)
+	}); ok {
+		updated, err = repo.UpdateWebFileRevision(r.Context(), principal.OrganizationID, stored.Changeset, stored.Version, result)
+	} else {
+		updated, err = d.Repository.Update(r.Context(), principal.OrganizationID, stored.Changeset, stored.Version)
+	}
 	if err != nil {
 		writeRepositoryError(w, err)
 		return
@@ -1399,6 +1409,10 @@ func (d DeliveryDependencies) getChangesetComparison(w http.ResponseWriter, r *h
 		return
 	}
 	comparison, err := d.compareCommits(r.Context(), principal.OrganizationID, stored.Changeset.Repository, revision.BaseSHA, revision.CommitSHA, "merge-base", true)
+	if errors.Is(err, errCommitChecks) {
+		writeChecksUnavailable(w)
+		return
+	}
 	if err != nil {
 		writeProblem(w, http.StatusUnprocessableEntity, "Comparison failed", "Could not compute the diff")
 		return
@@ -1729,7 +1743,7 @@ func decodeJSON(w http.ResponseWriter, r *http.Request, target any) bool {
 }
 
 func toChangesetResponse(stored delivery.StoredChangeset) storedChangesetResponse {
-	return storedChangesetResponse{Changeset: stored.Changeset, Status: string(stored.Changeset.Lifecycle()), Version: stored.Version, CreatedAt: stored.CreatedAt, UpdatedAt: stored.UpdatedAt}
+	return storedChangesetResponse{Checks: stored.Checks, PullNumber: stored.PullNumber, Changeset: stored.Changeset, Status: string(stored.Changeset.Lifecycle()), Version: stored.Version, CreatedAt: stored.CreatedAt, UpdatedAt: stored.UpdatedAt}
 }
 
 func newID() (string, error) {

@@ -8,6 +8,7 @@ export { DiffFileTree, type DiffFileTreeItem, type DiffFileStatus } from "./comp
 export { UIThemeProvider, useUITheme } from "./theme/provider";
 export { agentForgeTokens, type AgentForgeTokens } from "./theme/tokens";
 export { CommitCard, type CommitCardProps } from "./components/CommitCard";
+export { ChecksBadge, CommitChecksPopover, CheckRunStatusIcon, CheckRunTime, type CommitCheckStatus, type CommitChecksPopoverProps } from "./components/CommitChecksPopover";
 export { ProfileCard, type ProfileCardProps, type ProfileMetaItem } from "./components/ProfileCard";
 export { UserPicker, type UserPickerProps } from "./components/UserPicker";
 export { CalendarPicker, type CalendarPickerProps } from "./components/CalendarPicker";
@@ -109,8 +110,6 @@ export {
   type BorderBoxRowProps,
   type BranchChipProps,
   type ButtonGroupProps,
-  type CommitCheck,
-  type CommitCheckStatus,
   type CounterLabelProps,
   type DiffStatBlock,
   type DiffStatProps,

@@ -193,7 +193,7 @@ test("repository Actions creates and runs a workflow and preserves history filte
   await capture("actions-mobile");
   await page.setViewportSize({ width: 1440, height: 900 });
 
-  await result.filter({ has: page.getByRole("img", { name: "Running", exact: true }) }).getByRole("link").click();
+  await result.filter({ has: page.getByRole("img", { name: "Running", exact: true }) }).locator("a.repo-link").first().click();
   await expect(titleStatus).toHaveAttribute("data-state", "running");
   await expect(titleStatus).toHaveCSS("animation-name", "pipeline-status-spin");
   await expect(page.getByRole("navigation", { name: "Run navigation" }).getByRole("link", { name: /Running.*checks/ })).toBeVisible();
@@ -209,7 +209,7 @@ test("repository Actions creates and runs a workflow and preserves history filte
   await page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "Actions", exact: true }).click();
   await selectOption(page, page.getByRole("combobox", { name: "Status", exact: true }), "Failed");
   await expect(result).toHaveCount(1);
-  await result.getByRole("link").click();
+  await result.locator("a.repo-link").first().click();
   await expect(titleStatus).toHaveAttribute("data-state", "failed");
   await expect(page.getByRole("navigation", { name: "Run navigation" }).getByRole("link", { name: /Failed.*checks/ })).toBeVisible();
   await expect(emptyArtifacts).toBeVisible();
@@ -351,7 +351,7 @@ test("repository Actions enables and disables the live Changeset revision trigge
     expect((await response.json()).items).toHaveLength(1);
   }).toPass({ timeout: 15_000 });
   const runResponse = page.waitForResponse(response => /\/pipeline-runs\/[^/?]+$/.test(new URL(response.url()).pathname) && response.request().method() === "GET");
-  await page.locator(".repo-actions-run").getByRole("link", { name: "revision-ci" }).click();
+  await page.locator(".repo-actions-run").filter({ hasText: "revision-ci" }).locator("a.repo-link").first().click();
   const response = await runResponse;
   expect(response.ok()).toBe(true);
   const run = await response.json() as Run;

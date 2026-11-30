@@ -154,11 +154,11 @@ func createChangeset(ctx context.Context, db interface {
 	var stored delivery.StoredChangeset
 	stored.Changeset = changeset
 	err = db.QueryRow(ctx, `
-		INSERT INTO delivery_changesets (organization_id, id, repository, title, state)
-		VALUES ($1, $2, $3, $4, $5)
-		RETURNING version, created_at, updated_at
-	`, organizationID, string(changeset.ID), changeset.Repository, changeset.Title, state).
-		Scan(&stored.Version, &stored.CreatedAt, &stored.UpdatedAt)
+		INSERT INTO delivery_changesets (organization_id, id, repository, title, state, pull_number)
+		VALUES ($1, $2, $3, $4, $5, CASE WHEN $6 THEN nextval('delivery_pull_number_seq') END)
+		RETURNING version, created_at, updated_at, pull_number
+	`, organizationID, string(changeset.ID), changeset.Repository, changeset.Title, state, changeset.PullRequest != nil).
+		Scan(&stored.Version, &stored.CreatedAt, &stored.UpdatedAt, &stored.PullNumber)
 	if err != nil {
 		var pgError *pgconn.PgError
 		if errors.As(err, &pgError) && pgError.Code == "23505" {
@@ -212,9 +212,9 @@ func updateChangeset(ctx context.Context, db changesetUpdateQueryer, organizatio
 		UPDATE delivery_changesets
 		SET repository = $3, title = $4, state = $5, version = version + 1, updated_at = now()
 		WHERE organization_id = $1 AND id = $2 AND version = $6 AND pull_merge_intent IS NULL
-		RETURNING version, created_at, updated_at
+		RETURNING version, created_at, updated_at, pull_number
 	`, organizationID, string(changeset.ID), changeset.Repository, changeset.Title, state, expectedVersion).
-		Scan(&stored.Version, &stored.CreatedAt, &stored.UpdatedAt)
+		Scan(&stored.Version, &stored.CreatedAt, &stored.UpdatedAt, &stored.PullNumber)
 	if errors.Is(err, pgx.ErrNoRows) {
 		var exists bool
 		if checkErr := db.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM delivery_changesets WHERE organization_id = $1 AND id = $2)", organizationID, string(changeset.ID)).Scan(&exists); checkErr != nil {
@@ -238,9 +238,9 @@ func (s *Store) Get(ctx context.Context, organizationID string, id delivery.ID) 
 	var stored delivery.StoredChangeset
 	var state []byte
 	err := s.pool.QueryRow(ctx, `
-		SELECT state, version, created_at, updated_at
+		SELECT state, version, created_at, updated_at, pull_number
 		FROM delivery_changesets WHERE organization_id = $1 AND id = $2
-	`, organizationID, string(id)).Scan(&state, &stored.Version, &stored.CreatedAt, &stored.UpdatedAt)
+	`, organizationID, string(id)).Scan(&state, &stored.Version, &stored.CreatedAt, &stored.UpdatedAt, &stored.PullNumber)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return delivery.StoredChangeset{}, delivery.ErrNotFound
 	}
@@ -290,7 +290,7 @@ func (s *Store) List(ctx context.Context, organizationID string, filter delivery
 			return nil, 0, fmt.Errorf("count changesets: %w", err)
 		}
 		items, err := s.queryChangesets(ctx, fmt.Sprintf(`
-			SELECT state, version, created_at, updated_at
+			SELECT state, version, created_at, updated_at, pull_number
 			FROM delivery_changesets
 			WHERE %s
 			ORDER BY updated_at DESC, id COLLATE "C" ASC
@@ -298,20 +298,20 @@ func (s *Store) List(ctx context.Context, organizationID string, filter delivery
 		if err != nil {
 			return nil, 0, err
 		}
-		return items, total, nil
+		return items, total, s.attachPullChecks(ctx, organizationID, items)
 	}
 	candidates, err := s.queryChangesets(ctx, `
-		SELECT state, version, created_at, updated_at
+		SELECT state, version, created_at, updated_at, pull_number
 		FROM delivery_changesets
 		WHERE `+where, args...)
 	if err != nil {
 		return nil, 0, err
 	}
 	items, total := delivery.FilterAndPage(candidates, filter, limit, offset)
-	return items, total, nil
+	return items, total, s.attachPullChecks(ctx, organizationID, items)
 }
 
-// queryChangesets runs a query selecting (state, version, created_at, updated_at) and decodes every
+// queryChangesets runs a query selecting (state, version, created_at, updated_at, pull_number) and decodes every
 // row it returns.
 func (s *Store) queryChangesets(ctx context.Context, query string, args ...any) ([]delivery.StoredChangeset, error) {
 	rows, err := s.pool.Query(ctx, query, args...)
@@ -324,7 +324,7 @@ func (s *Store) queryChangesets(ctx context.Context, query string, args ...any) 
 	for rows.Next() {
 		var stored delivery.StoredChangeset
 		var state []byte
-		if err := rows.Scan(&state, &stored.Version, &stored.CreatedAt, &stored.UpdatedAt); err != nil {
+		if err := rows.Scan(&state, &stored.Version, &stored.CreatedAt, &stored.UpdatedAt, &stored.PullNumber); err != nil {
 			return nil, fmt.Errorf("scan changeset: %w", err)
 		}
 		var changeset delivery.Changeset

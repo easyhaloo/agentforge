@@ -42,6 +42,9 @@ type TriggerSource struct {
 	ChangesetID string     `json:"changesetId,omitempty"`
 	RevisionID  string     `json:"revisionId,omitempty"`
 	Tag         string     `json:"tag,omitempty"`
+	Ref         string     `json:"ref,omitempty"`
+	Branch      string     `json:"branch,omitempty"`
+	BeforeSHA   string     `json:"beforeSha,omitempty"`
 	SHA         string     `json:"sha,omitempty"`
 	BaseSHA     string     `json:"baseSha,omitempty"`
 }

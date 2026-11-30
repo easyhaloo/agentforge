@@ -135,9 +135,17 @@ fi
 			}
 			candidate := task.Integration
 			task.Integration = nil
-			task.Trigger = &execution.TriggerSource{Kind: "changeset_revision", Repository: candidate.Repository, SHA: candidate.Sources[0].SHA, BaseSHA: candidate.Target.SHA}
-			if err := containerCheck(ctx, task, image, &capture); err != nil || capture.text() != "" {
-				t.Fatalf("revision checkout isolation or log suppression failed: %v", err)
+			for _, kind := range []string{"changeset_revision", "push", "rerun"} {
+				t.Run(kind, func(t *testing.T) {
+					var capture logPrefix
+					task.Trigger = &execution.TriggerSource{Kind: kind, Repository: candidate.Repository, SHA: candidate.Sources[0].SHA}
+					if kind == "changeset_revision" {
+						task.Trigger.BaseSHA = candidate.Target.SHA
+					}
+					if err := containerCheck(ctx, task, image, &capture); err != nil || capture.text() != "" {
+						t.Fatalf("revision checkout isolation or log suppression failed: %v", err)
+					}
+				})
 			}
 		}
 	}
@@ -174,5 +182,84 @@ func TestSecretInputIsStepScoped(t *testing.T) {
 		if _, err := secretInput(base, task); err != secretUnavailable {
 			t.Fatal("resolved outside step scope")
 		}
+	}
+}
+
+func TestPinnedRevisionTasksPreservePullEvidenceBoundary(t *testing.T) {
+	for _, tc := range []struct {
+		kind, base, repo, sha string
+		checkout, pull        bool
+	}{
+		{"changeset_revision", "base", "team/repo", "commit", true, true},
+		{"changeset_revision", "", "team/repo", "commit", false, false},
+		{"push", "base", "team/repo", "commit", true, false},
+		{"rerun", "base", "team/repo", "commit", true, false},
+		{"rerun", "", "team/repo", "", false, false},
+		{"rerun", "", "", "commit", false, false},
+		{"schedule", "", "", "", false, false},
+	} {
+		task := execution.Task{Trigger: &execution.TriggerSource{Kind: tc.kind, BaseSHA: tc.base, Repository: tc.repo, SHA: tc.sha}}
+		if pinnedRevisionTask(task) != tc.checkout || pullRevisionTask(task) != tc.pull {
+			t.Errorf("%+v: checkout=%v, pull evidence=%v", tc, pinnedRevisionTask(task), pullRevisionTask(task))
+		}
+	}
+}
+
+func TestContainerCheckPinsPushAndRerun(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("GIT_REPOSITORY_ROOT", root)
+	repo := filepath.Join(root, "org", "team", "repo")
+	if err := os.MkdirAll(repo, 0700); err != nil {
+		t.Fatal(err)
+	}
+	git := func(args ...string) string {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-C", repo, "-c", "user.name=fixture", "-c", "user.email=test@example.invalid"}, args...)...)
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v %s", args, err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	git("init", "-b", "main")
+	for _, content := range []string{"pinned", "new tip"} {
+		if err := os.WriteFile(filepath.Join(repo, "build-input"), []byte(content), 0600); err != nil {
+			t.Fatal(err)
+		}
+		git("add", "build-input")
+		git("commit", "-m", content)
+	}
+	sha := git("rev-parse", "HEAD^")
+	bin := t.TempDir()
+	docker := `#!/bin/sh
+set -eu
+for arg in "$@"; do
+  case "$arg" in
+    type=bind,source=*,target=/workspace,readonly)
+      checkout=${arg#type=bind,source=}
+      checkout=${checkout%,target=/workspace,readonly} ;;
+    AGENTFORGE_REVISION_SHA=*) revision=${arg#AGENTFORGE_REVISION_SHA=} ;;
+  esac
+done
+test ! -e "$checkout/.git"
+printf '%s\n' "$revision"
+cat "$checkout/build-input"
+`
+	if err := os.WriteFile(filepath.Join(bin, "docker"), []byte(docker), 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	for _, kind := range []string{"push", "rerun"} {
+		t.Run(kind, func(t *testing.T) {
+			task := execution.Task{OrganizationID: "org", RunID: "run", StepID: "check", Attempt: 1,
+				Trigger: &execution.TriggerSource{Kind: kind, Repository: "team/repo", SHA: sha}}
+			var capture logPrefix
+			if err := containerCheck(t.Context(), task, "fixture", &capture); err != nil {
+				t.Fatal(err)
+			}
+			if got := capture.text(); got != sha+"\npinned" {
+				t.Fatalf("workspace source = %q, want %q", got, sha+"\npinned")
+			}
+		})
 	}
 }

@@ -21,14 +21,14 @@ type issueLinker interface {
 	LinkCommitIssues(ctx context.Context, org, repository, sha, subject, message string) error
 }
 
-type tagEnqueuer interface {
+type pushTriggerEnqueuer interface {
 	EnqueueTagRuns(ctx context.Context, org, repository, ref, sha string) error
+	EnqueuePushRuns(ctx context.Context, org, repository, pushID, ref, beforeSHA, sha string) error
 }
 
-// projectGitIssues is the single consumer of the push journal. Each event walks pushed commits
-// for issue links and then enqueues tag trigger runs for refs/tags updates, so one archive
-// rename covers both projections and no second cursor can race it for the same file.
-func projectGitIssues(ctx context.Context, git *delivery.LocalGitProvider, issues issueLinker, store tagEnqueuer, logger *slog.Logger) {
+// projectGitIssues is the single consumer of the push journal. It projects issue links and
+// workflow triggers before archiving the event.
+func projectGitIssues(ctx context.Context, git *delivery.LocalGitProvider, issues issueLinker, store pushTriggerEnqueuer, logger *slog.Logger) {
 	journal := filepath.Join(git.Root, ".agentforge-push-events")
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
@@ -59,7 +59,7 @@ func projectGitIssues(ctx context.Context, git *delivery.LocalGitProvider, issue
 	}
 }
 
-func projectPushEvent(ctx context.Context, journal, name string, git *delivery.LocalGitProvider, issues issueLinker, store tagEnqueuer) error {
+func projectPushEvent(ctx context.Context, journal, name string, git *delivery.LocalGitProvider, issues issueLinker, store pushTriggerEnqueuer) error {
 	path := filepath.Join(journal, name)
 	payload, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
@@ -90,6 +90,9 @@ func projectPushEvent(ctx context.Context, journal, name string, git *delivery.L
 		case strings.HasPrefix(update.Ref, "refs/heads/"):
 			if strings.Trim(update.New, "0") == "" {
 				continue
+			}
+			if err := store.EnqueuePushRuns(ctx, event.Organization, event.Repository, event.ID, update.Ref, update.Old, update.New); err != nil {
+				return err
 			}
 			base := update.Old
 			if strings.Trim(base, "0") == "" {

@@ -5,10 +5,11 @@ import { useTranslation } from "react-i18next";
 import { repositoryPreviewAPI, type RepositoryCommit } from "../../shared/api/identity";
 import { translateError } from "../../shared/api/errors";
 import { formatDate as formatDateInTimeZone, useDateFormatting } from "../../shared/i18n/format";
+import { pipelineRunPath, repositoryActionsContext } from "../../shared/routing";
 import { Button, CalendarPicker, CommitCard, UserPicker, type CommitAuthor, type ProfileMetaItem } from "../../shared/ui";
 
 type Props = {
-  organizationID: string; repository: string; refName: string;
+  organizationID: string; repository: string; refName: string; handle: string;
   makeQuery: (params: Record<string, string>) => string;
   referencePicker: ReactNode; author: string; day: string;
   onFilter: (author: string, day: string) => void;
@@ -40,7 +41,7 @@ export function commitAuthors(commit: RepositoryCommit, t: TFunction<"repositori
   });
 }
 
-export function CommitHistory({ organizationID, repository, refName, makeQuery, referencePicker, author, day, onFilter, onCopy, onCopySHA }: Props) {
+export function CommitHistory({ organizationID, repository, refName, handle, makeQuery, referencePicker, author, day, onFilter, onCopy, onCopySHA }: Props) {
   const { t } = useTranslation("repositories");
   const { formatDate, formatDateTime, formatRelativeTime, formatCalendarDay, formatISOCalendarDay } = useDateFormatting();
   const [history, setHistory] = useState<{ commit_sha: string; items: RepositoryCommit[] }>();
@@ -116,11 +117,7 @@ export function CommitHistory({ organizationID, repository, refName, makeQuery, 
               authors={commitAuthors(commit, t, name => onFilter(name, activeDay))}
               authoredLabel={t("repositories:browser.authoredOn", { date: formatRelativeTime(commit.authored_at) })}
               authoredAt={commit.authored_at} authoredTitle={formatDateTime(commit.authored_at)}
-              checksSummary={checks && {
-                label: t("repositories:browser.checksCount", { passed: checks.passed, total: checks.total }),
-                status: checks.passed === checks.total ? "passed" : "pending",
-                title: t("repositories:browser.checksPassed", { passed: checks.passed, total: checks.total }),
-              }}
+              checksSummary={checks} checksRunHref={run => pipelineRunPath(handle, run.run_id) + repositoryActionsContext(repository)}
               verified={verified && hasSignatureDetails ? {
                 summary: verification.reason && verification.reason !== "valid"
                   ? verification.reason : t("repositories:browser.verifiedSignatureSummary"),

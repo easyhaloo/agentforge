@@ -227,12 +227,19 @@ func (s *Store) RerunWorkflow(ctx context.Context, org, id, actor string) (execu
 	if err != nil {
 		return execution.Run{}, err
 	}
-	if prior.ActorID != actor {
+	var pinned bool
+	if prior.Trigger != nil && prior.Trigger.Repository != "" && prior.Trigger.SHA != "" {
+		switch prior.Trigger.Kind {
+		case "changeset_revision", "push", "tag", "rerun":
+			pinned = true
+		}
+	}
+	if !pinned && prior.ActorID != actor {
 		return execution.Run{}, execution.ErrTriggerDenied
 	}
-	// Automated runs can carry revision or merge-queue authority that a manual rerun must not inherit.
+	// Preserve source attribution for a pinned rerun. It never inherits the original trigger event or merge authority.
 	if prior.Repository == "" || prior.Webhook != nil || prior.Integration != nil ||
-		(prior.Trigger != nil && prior.Trigger.Kind != "rerun") || prior.Status == "queued" || prior.Status == "running" {
+		(!pinned && prior.Trigger != nil && prior.Trigger.Kind != "rerun") || prior.Status == "queued" || prior.Status == "running" {
 		return execution.Run{}, pipeline.ErrConflict
 	}
 	version, err := s.PipelineVersion(ctx, org, prior.PipelineID, prior.Version)
@@ -252,6 +259,11 @@ func (s *Store) RerunWorkflow(ctx context.Context, org, id, actor string) (execu
 	}
 	defer tx.Rollback(ctx)
 	source := &execution.TriggerSource{Kind: "rerun", RunID: prior.ID}
+	if pinned {
+		source.Repository, source.SHA = prior.Trigger.Repository, prior.Trigger.SHA
+		source.ChangesetID, source.RevisionID = prior.Trigger.ChangesetID, prior.Trigger.RevisionID
+		source.Branch = prior.Trigger.Branch
+	}
 	run, err := createRunTx(ctx, tx, org, prior.PipelineID, prior.Version, actor, inputs, nil, nil, source)
 	if err != nil {
 		return execution.Run{}, err

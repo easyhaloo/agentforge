@@ -2,6 +2,7 @@ package httpserver
 
 import (
 	"context"
+	"encoding/hex"
 	"errors"
 	"net/http"
 	"strconv"
@@ -29,7 +30,10 @@ func (d DeliveryDependencies) previewRepository(w http.ResponseWriter, r *http.R
 	if !ok {
 		return Principal{}, delivery.RepositoryMetadata{}, "", false
 	}
-	ref := strings.TrimSpace(r.URL.Query().Get("ref"))
+	ref := r.PathValue("sha")
+	if ref == "" {
+		ref = strings.TrimSpace(r.URL.Query().Get("ref"))
+	}
 	if ref == "" {
 		ref = registered.DefaultBranch
 	}
@@ -178,7 +182,65 @@ func (d DeliveryDependencies) listRepositoryHistory(w http.ResponseWriter, r *ht
 		writeProblem(w, http.StatusNotFound, "Repository history unavailable", "Commit history could not be read at this revision")
 		return
 	}
+	if err := d.attachCommitChecks(r.Context(), principal.OrganizationID, repository.Slug, commits); err != nil {
+		writeChecksUnavailable(w)
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"repository": repository.Slug, "commit_sha": commitSHA, "items": commits})
+}
+
+func (d DeliveryDependencies) getRepositoryCommit(w http.ResponseWriter, r *http.Request) {
+	principal, repo, sha, ok := d.previewRepository(w, r)
+	if !ok {
+		return
+	}
+	requested := r.PathValue("sha")
+	if _, err := hex.DecodeString(requested); err != nil || !strings.EqualFold(sha, requested) {
+		writeProblem(w, http.StatusBadRequest, "Invalid commit SHA", "A full commit SHA is required")
+		return
+	}
+	reader, ok := d.Preview.(delivery.RepositoryHistoryReader)
+	if !ok {
+		writeProblem(w, http.StatusServiceUnavailable, "Commit unavailable", "The configured Git provider does not support commit history")
+		return
+	}
+	commits, err := reader.ListHistory(r.Context(), principal.OrganizationID, repo.Slug, sha, 1)
+	if err != nil || len(commits) == 0 {
+		writeProblem(w, http.StatusNotFound, "Commit unavailable", "The requested commit could not be read")
+		return
+	}
+	if err := d.attachCommitChecks(r.Context(), principal.OrganizationID, repo.Slug, commits); err != nil {
+		writeChecksUnavailable(w)
+		return
+	}
+	writeJSON(w, http.StatusOK, commits[0])
+}
+
+var errCommitChecks = errors.New("commit checks unavailable")
+
+func writeChecksUnavailable(w http.ResponseWriter) {
+	writeProblem(w, http.StatusServiceUnavailable, "Commit checks unavailable", "Could not read the workflow results")
+}
+
+func (d DeliveryDependencies) attachCommitChecks(ctx context.Context, org, repo string, commits []delivery.RepositoryCommit) error {
+	store, ok := d.Runs.(interface {
+		CommitChecks(context.Context, string, string, []string) (map[string]*delivery.CommitChecksSummary, error)
+	})
+	if !ok || len(commits) == 0 {
+		return nil
+	}
+	shas := make([]string, len(commits))
+	for i, commit := range commits {
+		shas[i] = commit.SHA
+	}
+	checks, err := store.CommitChecks(ctx, org, repo, shas)
+	if err != nil {
+		return errors.Join(errCommitChecks, err)
+	}
+	for i := range commits {
+		commits[i].Checks = checks[commits[i].SHA]
+	}
+	return nil
 }
 
 func (d DeliveryDependencies) compareRepositoryCommits(w http.ResponseWriter, r *http.Request) {
@@ -219,6 +281,10 @@ func (d DeliveryDependencies) compareRepositoryCommits(w http.ResponseWriter, r 
 		return
 	}
 	comparison, err := d.compareCommits(r.Context(), principal.OrganizationID, repository.Slug, baseSHA, head.CommitSHA, mode, query.Get("include_commits") == "true")
+	if errors.Is(err, errCommitChecks) {
+		writeChecksUnavailable(w)
+		return
+	}
 	if errors.Is(err, delivery.ErrPreviewTooLarge) {
 		writeProblem(w, http.StatusRequestEntityTooLarge, "Compare too large", "The comparison exceeds the 1 MiB preview output limit")
 		return
@@ -263,6 +329,9 @@ func (d DeliveryDependencies) compareCommits(ctx context.Context, org, repo, bas
 		if err != nil {
 			return out, err
 		}
+		if err := d.attachCommitChecks(ctx, org, repo, commits); err != nil {
+			return out, err
+		}
 		out.Commits, out.CommitsTruncated = &commits, &truncated
 	}
 	return out, nil
@@ -299,6 +368,10 @@ func (d DeliveryDependencies) listRepositoryFileHistory(w http.ResponseWriter, r
 	}
 	if err != nil {
 		writeProblem(w, http.StatusNotFound, "File history unavailable", "The requested file history could not be read at this revision")
+		return
+	}
+	if err := d.attachCommitChecks(r.Context(), principal.OrganizationID, repository.Slug, items); err != nil {
+		writeChecksUnavailable(w)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"repository": repository.Slug, "commit_sha": commitSHA, "path": filePath, "items": items})

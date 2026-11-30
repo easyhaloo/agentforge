@@ -82,6 +82,7 @@
 .af-pr-list__content h3 { margin: 0; font-size: 14px; line-height: 1.45; }
 .af-pr-list__meta { margin: 3px 0 0; color: var(--af-color-text-secondary); font-size: 12px; }
 .af-pr-list__icon { margin-top: 2px; }
+.af-pr-list__statuses { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .af-pr-list__tone--open { color: var(--af-color-success); }
 .af-pr-list__tone--closed { color: var(--af-color-danger); }
 .af-pr-list__tone--merged { color: var(--af-color-merged); }
@@ -181,5 +182,5 @@
   .af-pr-compare__branches { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .af-pr-compare__direction { display: none; }
   .af-pr-list__row { grid-template-columns: auto minmax(0, 1fr); }
-  .af-pr-list__state { grid-column: 2; justify-self: start; }
+  .af-pr-list__statuses { grid-column: 2; }
 }

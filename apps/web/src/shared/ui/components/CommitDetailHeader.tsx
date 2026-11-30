@@ -3,6 +3,8 @@ import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Link2 } from "lucide-react";
 import { CommitAuthorByline } from "./CommitAuthorByline";
+import { CommitChecksPopover, type CommitChecksPopoverProps } from "./CommitChecksPopover";
+import type { CommitChecksSummary } from "../../api/identity";
 import { Button } from "./index";
 import { Octicon } from "./Octicon";
 
@@ -12,11 +14,12 @@ type CommitDetailHeaderProps = {
   browseTo: string;
   onCopyPermalink: () => void;
   author: ComponentProps<typeof CommitAuthorByline>;
-  checks?: { passed: number; total: number };
+  checks?: CommitChecksSummary | { passed: number; total: number };
+  checksRunHref?: CommitChecksPopoverProps["runHref"];
   verified?: boolean;
 };
 
-export function CommitDetailHeader({ sha, title, browseTo, onCopyPermalink, author, checks, verified }: CommitDetailHeaderProps) {
+export function CommitDetailHeader({ sha, title, browseTo, onCopyPermalink, author, checks, checksRunHref, verified }: CommitDetailHeaderProps) {
   const { t } = useTranslation("repositories");
   const browseLabel = t("browser.browseAtCommit");
   const copyLabel = t("preview.copyPermalink");
@@ -34,9 +37,11 @@ export function CommitDetailHeader({ sha, title, browseTo, onCopyPermalink, auth
     </div>
     <div className="af-commit-detail-header__author">
       <CommitAuthorByline {...author} collapseAuthors/>
-      {checks && <span className="af-commit-detail-header__checks" title={t("browser.checksPassed", checks)}>
-        <span aria-hidden="true">·</span><Octicon name="check"/><span>{t("diff.checksCount", checks)}</span>
-      </span>}
+      {checks && ("runs" in checks && checks.runs?.length
+        ? <CommitChecksPopover summary={checks} runHref={checksRunHref} />
+        : <span className="af-commit-detail-header__checks" title={t("browser.checksPassed", checks)}>
+          <span aria-hidden="true">·</span><Octicon name="check"/><span>{t("diff.checksCount", checks)}</span>
+        </span>)}
       {verified && <span className="af-commit-detail-header__verified">{t("browser.verified")}</span>}
     </div>
   </header>;

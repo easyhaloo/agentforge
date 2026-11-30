@@ -630,7 +630,7 @@ a.af-action-list__item { text-decoration: none; }
     padding-block: 0 8px;
   }
 }
-.af-commit-bar__card, .af-commit-checks .af-popover__content {
+.af-commit-bar__card {
   padding: 12px;
   border: 1px solid var(--af-color-border);
   border-radius: var(--af-radius-md);
@@ -642,24 +642,30 @@ a.af-action-list__item { text-decoration: none; }
 .af-commit-bar__preview-info > span { color: var(--af-color-text-secondary); font-size: 12px; }
 .af-commit-bar__preview-info .af-commit-bar__message { max-height: 8em; overflow: auto; }
 .af-commit-bar__preview-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 8px; }
-.af-commit-checks .af-popover { position: static; }
-.af-commit-checks .af-popover__content {
-  width: min(300px, 100vw - 24px);
+.af-commit-bar__preview-meta a { color: var(--af-color-primary); }
+.af-checks-badge { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.af-commit-checks__trigger.af-popover__trigger {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 4px;
+  border: 1px solid transparent;
+  border-radius: var(--af-radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.af-commit-checks__trigger:is(:hover, [aria-expanded="true"]) { background: var(--af-color-row-hover); }
+.af-commit-checks > .af-popover__content {
+  width: min(320px, 100vw - 16px);
   min-width: 0;
-  max-width: 100%;
-  inset-inline: auto 0;
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
   font-size: 13px;
   overflow-wrap: anywhere;
+  background: var(--af-color-overlay);
+  box-shadow: var(--shadow-overlay);
 }
-@supports (anchor-scope: --commit-check-trigger) {
-  .af-commit-checks { anchor-scope: --commit-check-trigger; }
-  .af-commit-checks .af-popover__trigger { anchor-name: --commit-check-trigger; }
-  .af-commit-checks .af-popover__content {
-    inset-inline-start: clamp(0px, anchor(--commit-check-trigger start), calc(100% - 300px));
-    inset-inline-end: auto;
-  }
-}
-.af-commit-bar__preview-meta a, .af-commit-checks a { color: var(--af-color-primary); }
+.af-commit-checks a { color: var(--af-color-primary); }
 .af-commit-checks ul { margin: 6px 0 0; padding: 0; list-style: none; }
 .af-commit-checks li { display: flex; align-items: center; gap: 8px; padding-block: 8px; border-top: 1px solid var(--af-color-border); }
 .af-commit-checks__result { display: grid; flex: 1; min-width: 0; color: var(--af-color-text-secondary); }

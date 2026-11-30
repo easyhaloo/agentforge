@@ -1,9 +1,14 @@
-import { GitCommitHorizontal } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useDateFormatting } from "../../shared/i18n/format";
 import type { RepositoryCommit } from "../../shared/api/identity";
+import { CommitCard } from "../../shared/ui";
 
-export function PullRequestCommitsTab({ commits, truncated }: { commits: RepositoryCommit[]; truncated: boolean }) {
+export function PullRequestCommitsTab({ commits, truncated, commitHref, runHref }: {
+  commits: RepositoryCommit[];
+  truncated: boolean;
+  commitHref: (sha: string) => string;
+  runHref: (runID: string) => string;
+}) {
   const { t } = useTranslation("pulls");
   const { formatDateTime } = useDateFormatting();
 
@@ -15,18 +20,11 @@ export function PullRequestCommitsTab({ commits, truncated }: { commits: Reposit
     {commits.length === 0 ? (
       <p className="text-muted">{t("pulls:commits.noCommits")}</p>
     ) : (
-      <div className="commit-list">
+      <div className="pull-commit-list">
         {commits.map(commit => (
-          <div key={commit.sha} className="commit-item">
-            <div className="commit-icon"><GitCommitHorizontal size={18} aria-hidden="true"/></div>
-            <div className="commit-content">
-              <div className="commit-subject">{commit.subject}</div>
-              <div className="commit-meta">
-                <span>{t("pulls:commits.author", { author: commit.author, date: formatDateTime(commit.authored_at) })}</span>
-              </div>
-            </div>
-            <code className="commit-sha" title={commit.sha}>{commit.sha.slice(0, 7)}</code>
-          </div>
+          <CommitCard key={commit.sha} sha={commit.sha} subject={commit.subject} authors={[{ name: commit.author }]}
+            authoredAt={commit.authored_at} authoredLabel={formatDateTime(commit.authored_at)}
+            detailsHref={commitHref(commit.sha)} checksSummary={commit.checks} checksRunHref={run => runHref(run.run_id)}/>
         ))}
       </div>
     )}
