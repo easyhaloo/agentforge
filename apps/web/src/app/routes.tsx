@@ -19,7 +19,7 @@ import type { RouteHandle } from "./navigation";
 import { OrganizationGate } from "./OrganizationGate";
 import { FocusedLayout } from "./layouts/FocusedLayout";
 import { AdminIdentityPage } from "../pages/organization/settings/AdminIdentityPage";
-import { ChangesetDetailRoute, ChangesetsRoute, DeliveryRoute, LoginRoute, RegisterRoute, NotFound, NotificationsRoute, OrganizationIssuesRoute, OrganizationRoute, OrganizationGeneralSettingsRoute, OrganizationAuditSettingsRoute, OverviewRoute, PageError, PipelineEditorRoute, PipelineRunRoute, PipelinesRoute, PullRequestCompareRoute, PullRequestDetailRoute, PullRequestListRoute, ProjectsRedirect, ProjectsRoute, RepositoriesRoute, RepositoryCreateRoute, RepositoryDetailRoute, IssueDetailRoute, IssueCreateRoute, WebIDERoute, WorkspaceEditorRoute, ResourceRoute, RootError, SettingsRoute, ReviewRoute, EvalRoute, TrailsRoute } from "./RouteElements";
+import { ChangesetDetailRoute, ChangesetsRoute, LoginRoute, RegisterRoute, NotFound, NotificationsRoute, OrganizationIssuesRoute, OrganizationRoute, OrganizationGeneralSettingsRoute, OrganizationAuditSettingsRoute, OverviewRoute, PageError, PipelineEditorRoute, PipelineRunRoute, PipelinesRoute, PullRequestCompareRoute, PullRequestDetailRoute, PullRequestListRoute, ProjectsRedirect, ProjectsRoute, RepositoriesRoute, RepositoryCreateRoute, RepositoryDetailRoute, IssueDetailRoute, IssueCreateRoute, WebIDERoute, WorkspaceEditorRoute, ResourceRoute, RootError, SettingsRoute, ReviewRoute, EvalRoute, TrailsRoute } from "./RouteElements";
 
 /**
  * The only place that knows the whole URL tree (see ADR-008). Every leaf declares its label in `handle`;
@@ -31,7 +31,6 @@ import { ChangesetDetailRoute, ChangesetsRoute, DeliveryRoute, LoginRoute, Regis
  */
 const routeHandle = (label: string): RouteHandle => ({ label });
 const resource = (path: string, label: string): RouteObject => ({ path, handle: routeHandle(label), element: <ResourceRoute label={label} /> });
-const delivery = (path: string, label: string): RouteObject => ({ path, handle: routeHandle(label), element: <DeliveryRoute label={label} /> });
 const organizationPage = (section: string, label: string, element: ReactElement): RouteObject => ({ path: `orgs/:org/${section}`, handle: routeHandle(label), element });
 /** Each part of a changeset is its own route, so every step of the lifecycle is linkable. */
 const changesetDetail = (tab: ChangesetTab): RouteObject => ({
@@ -112,7 +111,6 @@ export const routes: RouteObject[] = [
           { index: true, handle: routeHandle("Overview"), element: <OverviewRoute /> },
           { path: "projects", handle: routeHandle("Projects"), element: <ProjectsRedirect /> },
           resource("workspaces", "Workspaces"),
-          delivery("self-healing", "Self-healing"),
           resource("memory", "Memory"),
           {
             element: <OrganizationGate variant="projects" />,
@@ -168,6 +166,7 @@ export const routes: RouteObject[] = [
               changesetDetail("revisions"),
               changesetDetail("evaluation"),
               changesetDetail("review"),
+              changesetDetail("files"),
               changesetDetail("merge"),
               organizationPage("webide", "WebIDE", <WebIDERoute />),
               organizationPage("trails", "Trails", <TrailsRoute />),

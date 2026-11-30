@@ -1,4 +1,24 @@
 {
+  "listSearch": {
+    "me": "我",
+    "filters": "筛选",
+    "searchOptions": "搜索选项",
+    "noOptions": "没有匹配的选项",
+    "open": "开放",
+    "closed": "已关闭",
+    "author": "作者",
+    "sort": "排序",
+    "clear": "清除筛选",
+    "recentlyUpdated": "最近更新",
+    "newest": "最新创建",
+    "oldest": "最早创建",
+    "demoTitle": "列表搜索与筛选（演示）",
+    "demoQuery": "已提交的查询：{{query}}",
+    "demoApply": "应用",
+    "reviews": "评审",
+    "allOpen": "开放的条目",
+    "allClosed": "已关闭的条目"
+  },
   "resourceDemoNotice": "此页展示示例数据。更改仅保存在当前浏览器。",
   "resourceActions": {
     "project": "新建项目",
@@ -257,6 +277,7 @@
       "seedEvidence_other": "{{id}} 通过 {{count}} 项检查"
     },
     "healing": {
+      "demoTitle": "自愈交付演示",
       "localNotice": "本地演示。示例数据保存在当前浏览器中。",
       "revision": "修订 {{number}}",
       "pending": "等待评估",

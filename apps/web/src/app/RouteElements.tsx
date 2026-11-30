@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, useLocation, useOutletContext, useParams, useRouteError, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { DeliveryFlow } from "../features/delivery";
 import { ChangesetDetailPage } from "../pages/changesets/ChangesetDetailPage";
 import { ChangesetsPage } from "../pages/changesets/ChangesetsPage";
 import { ReviewPage } from "../pages/review";
@@ -88,11 +87,6 @@ export function ProjectsRoute({ page }: { page: "list" | "create" | "detail" }) 
   if (page === "create") return <ProjectCreatePage key={organization.id} organization={organization} />;
   if (page === "detail") return <ProjectDetailPage key={`${organization.id}:${number}`} organization={organization} number={number} />;
   return <ProjectsPage key={organization.id} organization={organization} />;
-}
-
-export function DeliveryRoute({ label }: { label: string }) {
-  const notify = useNotify();
-  return <DeliveryFlow page={label} onNotify={notify} />;
 }
 
 export function ChangesetsRoute() {

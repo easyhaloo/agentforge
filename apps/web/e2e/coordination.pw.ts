@@ -72,15 +72,23 @@ test("Trails preserves change activity when membership audit is restricted", asy
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
 
-test("Self-healing shows a new revision awaiting its own evaluation", async ({ page }) => {
-  await page.goto("/self-healing");
-  await expect(page.getByRole("banner").getByText("Self-healing", { exact: true })).toBeVisible();
-  await expect(page.getByRole("main", { name: "Self-healing" }).locator(".page-heading")).toHaveCount(0);
-  await expect(page.getByText("Local demo. Uses sample data stored in this browser.")).toBeVisible();
-  await expect(page.getByText("CS-2481 · Revision 3")).toBeVisible();
-  await page.getByRole("button", { name: "Simulate repair" }).click();
-  await expect(page.getByText("CS-2481 · Revision 4")).toBeVisible();
-  await expect(page.locator(".self-healing").getByRole("status")).toHaveText("Awaiting evaluation");
-  await page.getByRole("button", { name: "Simulate evaluation" }).click();
-  await expect(page.locator(".self-healing").getByRole("status")).toHaveText("Passed");
+test("The Self-healing showcase demo evaluates each sample revision separately", async ({ page }, testInfo) => {
+  await page.goto("/dev/ui");
+  const demo = page.getByRole("region", { name: "Self-healing delivery demo" });
+  await expect(demo.getByText("Local demo. Uses sample data stored in this browser.")).toBeVisible();
+  await expect(demo.getByText("CS-2481 · Revision 3")).toBeVisible();
+  const repair = demo.getByRole("button", { name: "Simulate repair" });
+  await repair.focus();
+  await page.keyboard.press("Enter");
+  await expect(repair).toBeFocused();
+  await expect(demo.getByText("CS-2481 · Revision 4")).toBeVisible();
+  await expect(demo.getByRole("status")).toHaveText("Awaiting evaluation");
+  await demo.screenshot({ path: testInfo.outputPath("self-healing-demo.png") });
+
+  await page.getByRole("button", { name: "Light default" }).click();
+  await page.setViewportSize({ width: 320, height: 800 });
+  await demo.getByRole("button", { name: "Simulate evaluation" }).click();
+  await expect(demo.getByRole("status")).toHaveText("Passed");
+  expect(await demo.evaluate(element => element.scrollWidth)).toBeLessThanOrEqual(320);
+  await demo.screenshot({ path: testInfo.outputPath("self-healing-demo-320.png") });
 });

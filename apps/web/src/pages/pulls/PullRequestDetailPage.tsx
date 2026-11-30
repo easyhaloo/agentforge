@@ -2,10 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { Check, ChevronDown, CircleCheck, ClipboardCheck, CornerDownLeft, FileDiff, GitCommitHorizontal, GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft, Layers3, MessagesSquare, Pencil, TriangleAlert } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { Trans, useTranslation } from "react-i18next";
-import { changesetAPI, repositoryAPI, type RepositorySettings, type PullRequestMergeMethod, type PullRequestMergeInput, type OrganizationSummary, type StoredChangeset, type PullRequestComparison, type PullRequestRequiredWorkflows, type PullBranchMethod, organizationAPI, type OrganizationMember } from "../../shared/api/identity";
+import { changesetAPI, repositoryAPI, type RepositorySettings, type PullRequestMergeMethod, type PullRequestMergeInput, type OrganizationSummary, type StoredChangeset, type PullRequestComparison, type PullRequestRequiredWorkflows, type PullBranchMethod, listActiveOrganizationMembers, type OrganizationMember } from "../../shared/api/identity";
 import { APIError, translateError } from "../../shared/api/errors";
 import { changesetPath, orgPath, pullRequestPath, type PullRequestTab } from "../../shared/routing";
 import { Button, Checkbox, Input, Popover, Select, Tabs, type TabsItem, ConfirmDialog } from "../../shared/ui";
+import { currentChangesetGates } from "../../features/changesets/current-gates";
+import { RepositoryCommitDiff } from "../repositories/RepositoryCommitDiff";
 import { parseRepositoryDiff } from "../repositories/repositoryDiff";
 import { PullRequestConversationTab } from "./PullRequestConversationTab";
 import { PullRequestCommitsTab } from "./PullRequestCommitsTab";
@@ -64,6 +66,7 @@ export function PullRequestDetailPage({ organization, repository, handle, pullNu
   const [mergeError, setMergeError] = useState("");
   const [comparison, setComparison] = useState<{ revisionKey: string; data?: PullRequestComparison; error?: string }>();
   const [comparisonRetry, setComparisonRetry] = useState(0);
+  const [previousComparisonKey, setPreviousComparisonKey] = useState("");
   const [workflowResult, setWorkflowResult] = useState<WorkflowResult>();
   const [branchDraft, setBranchDraft] = useState<{ revision: string; base: string; method: PullBranchMethod; signoff: boolean }>();
   const [branchError, setBranchError] = useState<{ key: string; message: string }>();
@@ -74,6 +77,8 @@ export function PullRequestDetailPage({ organization, repository, handle, pullNu
   const activeRevision = current?.changeset.revisions.at(-1);
   const revisionKey = activeRevision ? `${organization.id}/${pullNumber}/${activeRevision.id}` : "";
   const revisionHead = activeRevision?.commit_sha;
+  const previousRevision = current?.changeset.revisions.at(-2);
+  const comparePrevious = !!previousRevision && previousComparisonKey === revisionKey;
   const currentComparison = comparison?.revisionKey === revisionKey ? comparison : undefined;
   const patch = currentComparison?.data?.patch;
   const files = useMemo(() => patch === undefined ? undefined : parseRepositoryDiff(patch), [patch]);
@@ -167,8 +172,8 @@ export function PullRequestDetailPage({ organization, repository, handle, pullNu
 
   useEffect(() => {
     let live = true;
-    void organizationAPI.members(organization.id)
-      .then(result => { if (live) setMembers(result.items); })
+    void listActiveOrganizationMembers(organization.id)
+      .then(result => { if (live) setMembers(result); })
       .catch(() => { /* The current member remains available if eligible. */ });
     return () => { live = false; };
   }, [organization.id]);
@@ -275,18 +280,19 @@ export function PullRequestDetailPage({ organization, repository, handle, pullNu
   const StateIcon = stateIcons[state];
   const stateClass = `pull-state pull-state-${state}`;
   const stateLabel = <><StateIcon size={16} aria-hidden="true"/>{t(`pulls:state.${state}`)}</>;
-  const activeEvaluation = changeset.changeset.evaluations.slice().reverse().find(item => item.revision_id === activeRevision?.id);
-  const activeEvidence = changeset.changeset.evidence.filter(item => item.revision_id === activeRevision?.id && item.evaluation_id === activeEvaluation?.id && item.status === "active");
+  const { evaluation: activeEvaluation, evidence: activeEvidence, reviews, historicalReviews,
+    historicalEvaluations, approvals, requiredApprovals, rejected } = currentChangesetGates(changeset.changeset);
   const evidenceStatus = activeEvaluation?.status === "failed" ? "failed" :
     activeEvaluation?.status === "passed" && activeEvidence.length > 0 ? "passed" : "required";
   const commitCount = currentComparison?.data && `${currentComparison.data.commits.length}${currentComparison.data.commits_truncated ? "+" : ""}`;
-
-  const review = changeset.changeset.reviews.slice().reverse().find(item => item.revision_id === activeRevision?.id && item.status !== "superseded" && item.status !== "stale");
+  const ownReview = reviews.find(review => review.reviewer === userID && review.status === "pending");
+  const approvedReviewers = new Set(reviews.filter(review => review.status === "approved").map(review => review.reviewer));
+  const reviewLabel = (status: string) => t(status === "rejected" ? "pulls:review.changes_requested" : `pulls:review.${status}`);
   const memberName = (id: string) => members.find(member => member.user_id === id)?.display_name || id;
   const reviewerOptions = [
     { value: "", label: t("pulls:sidebar.assignReviewer") },
-    ...(userID && userID !== changeset.changeset.created_by ? [{ value: userID, label: t("pulls:review.yourself") }] : []),
-    ...members.filter(member => member.user_id !== userID && member.user_id !== changeset.changeset.created_by && member.status === "active" && member.role !== "viewer")
+    ...(userID && userID !== changeset.changeset.created_by && !approvedReviewers.has(userID) ? [{ value: userID, label: t("pulls:review.yourself") }] : []),
+    ...members.filter(member => member.user_id !== userID && member.user_id !== changeset.changeset.created_by && member.status === "active" && member.role !== "viewer" && !approvedReviewers.has(member.user_id))
       .map(member => ({ value: member.user_id, label: member.display_name || member.user_id })),
   ];
   const selectedReviewer = reviewerOptions.some(option => option.value === reviewerID) ? reviewerID : "";
@@ -314,7 +320,7 @@ export function PullRequestDetailPage({ organization, repository, handle, pullNu
     <span>{t(`pulls:detail.tabs.${key}`)}</span>
     {count !== undefined && <span className="pull-tab-count">{count}</span>}
   </> }));
-  const showComparison = tab === "commits" || tab === "files";
+  const showComparison = tab === "commits" || (tab === "files" && !comparePrevious);
   const retryComparison = () => {
     setComparison(undefined);
     setComparisonRetry(attempt => attempt + 1);
@@ -384,6 +390,12 @@ export function PullRequestDetailPage({ organization, repository, handle, pullNu
     />
 
     <div className="pull-request-content" id={`${tabListId}-panel`} role="tabpanel" aria-labelledby={`${tabListId}-tab-${tab}`} tabIndex={0}>
+      {tab === "files" && previousRevision && <div className="pull-revision-compare">
+        <Select label={t("pulls:comparison.label")} value={comparePrevious ? "previous" : "base"}
+          onChange={event => setPreviousComparisonKey(event.target.value === "previous" ? revisionKey : "")}
+          options={[{ value: "base", label: t("pulls:comparison.base", { branch: pr.base_branch }) },
+            { value: "previous", label: t("pulls:comparison.previous", { sha: previousRevision.commit_sha.slice(0, 7) }) }]}/>
+      </div>}
       {showComparison && !currentComparison && <div className="org-loading" role="status">{t("common:status.loading")}</div>}
       {showComparison && currentComparison?.error && <div className="org-error" role="alert">
         {currentComparison.error} <Button onClick={retryComparison}>{t("pulls:actions.retry")}</Button>
@@ -512,18 +524,30 @@ export function PullRequestDetailPage({ organization, repository, handle, pullNu
           </section>
           <section className="pull-reviewers">
             <h3>{t("pulls:sidebar.reviewers")}</h3>
-            {review ? <div className="pull-reviewer-status"><strong>{memberName(review.reviewer)}</strong>
+            {activeRevision && <p className="pull-review-count">
+              {t("pulls:gate.approvalCount", { approvals, required: requiredApprovals })}
+              {rejected && <strong className="checks-failed">{t("pulls:gate.reviewBlocked")}</strong>}
+            </p>}
+            {reviews.length ? <ul className="pull-review-list">{reviews.map(review => <li className="pull-reviewer-status" key={review.id}>
+              <strong>{memberName(review.reviewer)}</strong>
               <span className={review.status === "approved" ? "checks-passed" : undefined}>
-                {review.status === "approved" && <CircleCheck size={15} aria-hidden="true"/>}{t(`pulls:review.${review.status}`)}
-              </span></div> : <p>{t("pulls:sidebar.noReviewers")}</p>}
+                {review.status === "approved" && <CircleCheck size={15} aria-hidden="true"/>}{reviewLabel(review.status)}
+              </span>
+            </li>)}</ul> : <p>{t("pulls:sidebar.noReviewers")}</p>}
+            {historicalReviews.length > 0 && <details className="pull-gate-history" key={`reviews/${revisionKey}`}>
+              <summary>{t("pulls:history.reviews", { count: historicalReviews.length })}</summary>
+              <ul>{[...historicalReviews].reverse().map(review => <li key={review.id}>
+                <strong>{memberName(review.reviewer)}</strong> · {reviewLabel(review.status)} · <code>{review.revision_id}</code>
+              </li>)}</ul>
+            </details>}
             {canWrite && state === "open" && activeRevision && <>
               <form onSubmit={event => { event.preventDefault(); if (selectedReviewer) void run(() => changesetAPI.assignReview(organization.id, pullNumber, selectedReviewer, "")); }}>
                 <Select aria-label={t("pulls:sidebar.reviewers")} value={selectedReviewer} onChange={event => setReviewerID(event.target.value)} options={reviewerOptions}/>
                 <Button type="submit" disabled={actionBusy || !selectedReviewer || !["review_required", "in_review", "changes_requested"].includes(changeset.status)}>{t("changesets:detail.assignReviewButton")}</Button>
               </form>
-              {review?.reviewer === userID && review.status === "pending" && <div className="org-actions">
-                <Button disabled={actionBusy} onClick={() => void run(() => changesetAPI.decideReview(organization.id, pullNumber, review.id, true, ""))}>{t("changesets:detail.approveButton")}</Button>
-                <Button disabled={actionBusy} onClick={() => void run(() => changesetAPI.decideReview(organization.id, pullNumber, review.id, false, ""))}>{t("changesets:detail.requestChangesButton")}</Button>
+              {ownReview && <div className="org-actions">
+                <Button disabled={actionBusy || evidenceStatus !== "passed"} onClick={() => void run(() => changesetAPI.decideReview(organization.id, pullNumber, ownReview.id, true, ""))}>{t("changesets:detail.approveButton")}</Button>
+                <Button disabled={actionBusy} onClick={() => void run(() => changesetAPI.decideReview(organization.id, pullNumber, ownReview.id, false, ""))}>{t("changesets:detail.requestChangesButton")}</Button>
               </div>}
             </>}
             {canManage && state === "open" && <>
@@ -539,7 +563,7 @@ export function PullRequestDetailPage({ organization, repository, handle, pullNu
       {tab === "commits" && currentComparison?.data && (
         <PullRequestCommitsTab commits={currentComparison.data.commits} truncated={currentComparison.data.commits_truncated}/>
       )}
-      {tab === "checks" && (
+      {tab === "checks" && <>
         <PullRequestChecksTab
           activeRevision={activeRevision}
           activeEvaluation={activeEvaluation}
@@ -550,8 +574,18 @@ export function PullRequestDetailPage({ organization, repository, handle, pullNu
           canEvaluate={canWrite && !actionBusy && state !== "merged" && state !== "closed" && !!activeRevision}
           onEvaluate={() => void run(() => changesetAPI.evaluate(organization.id, pullNumber))}
         />
-      )}
-      {tab === "files" && files && (
+        {historicalEvaluations.length > 0 && <details className="pull-gate-history card" key={`evaluations/${revisionKey}`}>
+          <summary>{t("pulls:history.evaluations", { count: historicalEvaluations.length })}</summary>
+          <ul>{[...historicalEvaluations].reverse().map(evaluation => <li key={evaluation.id}>
+            <strong>{t(`pulls:checks.status.${evaluation.status}`)}</strong> · <code>{evaluation.revision_id}</code>
+            <p>{evaluation.summary}</p>
+          </li>)}</ul>
+        </details>}
+      </>}
+      {tab === "files" && comparePrevious && previousRevision && activeRevision && <div className="pull-revision-diff card">
+        <RepositoryCommitDiff organizationID={organization.id} repository={repository} base={previousRevision.commit_sha} head={activeRevision.commit_sha}/>
+      </div>}
+      {tab === "files" && !comparePrevious && files && (
         <PullRequestFilesTab
           key={revisionKey}
           files={files}

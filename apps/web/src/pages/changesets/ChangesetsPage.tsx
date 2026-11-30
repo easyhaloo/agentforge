@@ -1,25 +1,30 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Plus, GitCommitHorizontal, GitBranch, AlertTriangle } from "lucide-react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { changesetAPI, changesetStatuses, repositoryAPI, type OrganizationSummary, type RepositoryMetadata, type StoredChangeset } from "../../shared/api/identity";
+import { changesetAPI, changesetKinds, changesetStatuses, repositoryAPI, repositoryPreviewAPI, type OrganizationSummary, type RepositoryMetadata, type RepositoryPreviewRefs, type StoredChangeset } from "../../shared/api/identity";
 import { translateError } from "../../shared/api/errors";
-import { changesetPath, organizationHandle } from "../../shared/routing";
-import { Button, Input, SearchInput, Select } from "../../shared/ui";
-import { ChangesetTable, changesetRows } from "./ui/ChangesetTable";
-import { CHANGESET_QUERY_MAX, readChangesetFilters, writeChangesetFilters, type ChangesetFilters } from "./changeset-filters";
+import { changesetPath, organizationHandle, pullRequestPath } from "../../shared/routing";
+import { BorderBox, Button, FilterMenu, Input, ListFilterHeader, QualifierSearchBar, Select } from "../../shared/ui";
+import { ChangesetTable, type ChangesetRow } from "./ui/ChangesetTable";
+import { changesetQueryFilters, listAliases, listQualifierKeys, readChangesetFilters } from "./changeset-filters";
+import { useListSearch } from "../../shared/routing/list-search";
+import { useChangesetPeople, useChangesetSortOptions } from "../../features/changesets/list-filters";
 
 type Props = { organization: OrganizationSummary; onNotify: (message: string) => void };
 
 /** The changeset list: a collection view whose filters live in the URL, so a list is linkable. */
 export function ChangesetsPage({ organization, onNotify }: Props) {
   const { t } = useTranslation();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const search = useListSearch(listAliases);
   const navigate = useNavigate();
   const { org } = useParams();
   const handle = org || organizationHandle(organization);
-  const filters = readChangesetFilters(searchParams);
-  const [queryDraft, setQueryDraft] = useState(filters.q);
+  const { limit, offset } = readChangesetFilters(search.params);
+  const { kind, q, repository: repositoryFilter, status, reviewer, author, sort } = changesetQueryFilters(search.query);
+  const draft = changesetQueryFilters(search.draft);
+  const people = useChangesetPeople(organization.id);
+  const sortOptions = useChangesetSortOptions();
   const [items, setItems] = useState<StoredChangeset[]>([]);
   const [total, setTotal] = useState(0);
   const [repositories, setRepositories] = useState<RepositoryMetadata[]>([]);
@@ -27,43 +32,67 @@ export function ChangesetsPage({ organization, onNotify }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [repository, setRepository] = useState("");
+  const [branch, setBranch] = useState("");
+  const [refResult, setRefResult] = useState<{ repository: string; refs?: RepositoryPreviewRefs }>();
+  const currentRefs = refResult?.repository === repository ? refResult : undefined;
   const [title, setTitle] = useState("");
   const [reloadToken, setReloadToken] = useState(0);
-  const rows = changesetRows(items);
-  const page = Math.floor(filters.offset / filters.limit) + 1;
+  const pathFor = (row: ChangesetRow) => row.kind === "pr"
+    ? pullRequestPath(handle, row.repository, row.id)
+    : changesetPath(handle, row.id);
+  const filtered = Boolean(kind || q || repositoryFilter || status || reviewer || author);
+  const page = Math.floor(offset / limit) + 1;
 
-  const load = useCallback(async () => {
-    setLoading(true); setError("");
-    try {
-      const [page, repoPage] = await Promise.all([
-        changesetAPI.list(organization.id, {
-          q: filters.q, repository: filters.repository, status: filters.status || undefined, reviewer: filters.reviewer,
-          limit: filters.limit, offset: filters.offset,
-        }),
-        repositoryAPI.list(organization.id),
-      ]);
-      setItems(page.items); setTotal(page.total); setRepositories(repoPage.items);
-      setRepository(current => current || repoPage.items[0]?.slug || "");
-    } catch (cause) { setError(translateError(cause, t, "changesets:errors.listFailed")); }
-    finally { setLoading(false); }
-  }, [organization.id, filters.q, filters.repository, filters.status, filters.reviewer, filters.limit, filters.offset, reloadToken, t]);
-  useEffect(() => { void load(); }, [load]);
-  // The URL owns the search term; the field is the edit buffer of the term the URL carries.
-  useEffect(() => { setQueryDraft(filters.q); }, [filters.q]);
+  useEffect(() => {
+    const controller = new AbortController();
+    void repositoryAPI.list(organization.id, controller.signal).then(({ items }) => {
+      if (controller.signal.aborted) return;
+      setRepositories(items);
+      setRepository(current => items.some(item => item.slug === current) ? current : items[0]?.slug ?? "");
+    }, cause => {
+      if (!controller.signal.aborted) setError(translateError(cause, t, "changesets:errors.listFailed"));
+    });
+    return () => controller.abort();
+  }, [organization.id, t]);
 
-  /** Every filter change is a URL change, so the list stays linkable and survives a reload. */
-  const applyFilters = (patch: Partial<ChangesetFilters>) => setSearchParams(writeChangesetFilters(patch, searchParams));
-
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    setError("");
+    void changesetAPI.list(organization.id, {
+      kind, q, repository: repositoryFilter, status, reviewer, author, sort, limit, offset,
+    }, controller.signal).then(result => {
+      if (controller.signal.aborted) return;
+      setItems(result.items);
+      setTotal(result.total);
+    }).catch(cause => {
+      if (!controller.signal.aborted) setError(translateError(cause, t, "changesets:errors.listFailed"));
+    }).finally(() => {
+      if (!controller.signal.aborted) setLoading(false);
+    });
+    return () => controller.abort();
+  }, [organization.id, kind, q, repositoryFilter, status, reviewer, author, sort, limit, offset, reloadToken, t]);
+  useEffect(() => {
+    if (!repository || organization.role === "viewer") return;
+    let live = true;
+    void repositoryPreviewAPI.refs(organization.id, repository).then(refs => {
+      if (live) setRefResult({ repository, refs });
+    }, () => {
+      if (live) setRefResult({ repository });
+    });
+    return () => { live = false; };
+  }, [organization.id, organization.role, repository]);
   const create = async (event: FormEvent) => {
     event.preventDefault();
     setBusy(true); setError("");
     try {
-      await changesetAPI.create(organization.id, repository, title.trim());
+      await changesetAPI.create(organization.id, repository, title.trim(), branch || undefined);
+      setBranch("");
       setTitle("");
       onNotify(t("changesets:create.successMessage"));
       // A new changeset belongs to an unfiltered list, so the list starts again and shows it.
-      if (filters.q || filters.repository || filters.status || filters.reviewer || filters.offset) {
-        setSearchParams(writeChangesetFilters({ offset: 0 }, new URLSearchParams()), { replace: true });
+      if (search.query || offset) {
+        search.setParams(search.queryParams(""), { replace: true });
       }
       setReloadToken(value => value + 1);
     } catch (cause) { setError(translateError(cause, t, "changesets:create.errorMessage")); }
@@ -76,36 +105,61 @@ export function ChangesetsPage({ organization, onNotify }: Props) {
       <span className="org-role">{organization.role}</span>
     </div>
     {error && <div className="org-error" role="alert">{error}</div>}
-    {repositories.length > 0 && <form className="changeset-create card" onSubmit={create}>
+    {organization.role !== "viewer" && repositories.length > 0 && <form className="changeset-create card" onSubmit={create}>
       <div className="changeset-create__heading"><div><h3>{t("changesets:create.title")}</h3><p>{t("changesets:create.description")}</p></div><span className="changeset-create__secure">{t("changesets:create.validated")}</span></div>
       <div className="changeset-create__fields">
-        <Select label={t("changesets:create.repositoryLabel")} required value={repository} onChange={event => setRepository(event.target.value)} options={repositories.map(item => ({ value: item.slug, label: `${item.slug} · ${item.default_branch}` }))}/>
+        <Select label={t("changesets:create.repositoryLabel")} required value={repository} onChange={event => { setRepository(event.target.value); setBranch(""); setRefResult(undefined); }} options={repositories.map(item => ({ value: item.slug, label: `${item.slug} · ${item.default_branch}` }))}/>
+        <Select label={t("changesets:create.branchLabel")} value={branch} onChange={event => setBranch(event.target.value)}
+          disabled={!currentRefs?.refs}
+          options={[{ value: "", label: t("changesets:create.noBranch") }, ...(currentRefs?.refs?.items ?? [])
+            .filter(ref => ref.kind === "branch").map(ref => ({ value: ref.name, label: ref.name }))]}/>
         <Input label={t("changesets:create.titleLabel")} required maxLength={200} value={title} onChange={event => setTitle(event.target.value)} placeholder={t("changesets:create.titlePlaceholder")}/>
         <Button className="button primary" type="submit" disabled={busy || !repository}><Plus size={14}/> {t("changesets:create.createButton")}</Button>
       </div>
+      {currentRefs && !currentRefs.refs && <p className="changeset-hint" role="status">{t("changesets:create.branchesUnavailable")}</p>}
     </form>}
     {!repositories.length && !loading && <div className="org-admin-empty card"><GitBranch size={22}/><h2>{t("changesets:empty.noRepositories")}</h2><p>{t("changesets:empty.noRepositoriesDescription")}</p></div>}
-    <div className="changesets-list card">
+    <div className="changesets-list">
       <div className="changesets-list__head">
         <div><h3>{t("changesets:list.title")}</h3><p>{t("changesets:list.description", { organizationName: organization.name })}</p></div>
-        <div className="changesets-filters">
-          <SearchInput value={queryDraft} onChange={setQueryDraft} onSearch={value => applyFilters({ q: value.slice(0, CHANGESET_QUERY_MAX) })} placeholder={t("changesets:list.searchPlaceholder")} className="changesets-search"/>
-          <Select aria-label={t("changesets:list.filterByStatus")} placeholder={t("changesets:list.allStatuses")} value={filters.status} onChange={event => applyFilters({ status: event.target.value as ChangesetFilters["status"] })} options={changesetStatuses.map(status => ({ value: status, label: t(`changesets:status.${status}`) }))}/>
-          <Select aria-label={t("changesets:list.filterByRepository")} placeholder={t("changesets:list.allRepositories")} value={filters.repository} onChange={event => applyFilters({ repository: event.target.value })} options={repositories.map(item => ({ value: item.slug, label: item.slug }))}/>
-          <Button className="button secondary" aria-pressed={filters.reviewer === "me" && filters.status === "in_review"} onClick={() => applyFilters({ reviewer: "me", status: "in_review" })}>{t("changesets:list.myPendingReviews")}</Button>
-        </div>
+        <QualifierSearchBar value={search.draft} onChange={search.setDraft} onSearch={search.submit}
+          placeholder={t("changesets:list.searchPlaceholder")} allowedQualifiers={listQualifierKeys}
+          presets={[{ label: t("changesets:list.myPendingReviews"), query: "reviewer:me status:in_review" }]} />
       </div>
+      <BorderBox aria-busy={loading}>
+        <ListFilterHeader states={[]} filters={<>
+          <FilterMenu label={t("changesets:list.typeFilter")} title={t("changesets:list.filterByKind")}
+            options={changesetKinds.filter(value => value !== "all").map(value => ({ value, label: t(`changesets:kind.${value}`) }))}
+            value={draft.kind ?? ""} clearLabel={t("common:listSearch.clear")} onChange={value => search.select("kind", value || null)} />
+          <FilterMenu label={t("changesets:list.statusFilter")} title={t("changesets:list.filterByStatus")}
+            options={changesetStatuses.map(value => ({ value, label: t(`changesets:status.${value}`) }))}
+            value={draft.status ?? ""} clearLabel={t("common:listSearch.clear")} onChange={value => search.select("status", value || null)} />
+          <FilterMenu label={t("changesets:list.repositoryFilter")} title={t("changesets:list.filterByRepository")} searchable
+            options={repositories.map(item => ({ value: item.slug, label: item.slug }))}
+            value={draft.repository ?? ""} clearLabel={t("common:listSearch.clear")} onChange={value => search.select("repo", value || null)} />
+          <FilterMenu label={t("changesets:list.reviewerFilter")} searchable
+            options={[{ value: "me", label: t("common:listSearch.me") }, ...people]}
+            value={draft.reviewer ?? ""} clearLabel={t("common:listSearch.clear")} onChange={value => search.select("reviewer", value || null)} />
+          </>} sort={<FilterMenu label={t("common:listSearch.sort")} options={sortOptions}
+            value={draft.sort ?? "updated-desc"} onChange={value => search.select("sort", value === "updated-desc" ? null : value)} />} />
       {loading ? <div className="org-loading">{t("changesets:page.loadingMessage")}</div> : <ChangesetTable
         items={items}
         total={total}
         page={page}
-        pageSize={filters.limit}
-        emptyText={filters.q || filters.repository || filters.status || filters.reviewer ? t("changesets:list.emptyFiltered") : t("changesets:list.emptyDefault")}
-        pathFor={id => changesetPath(handle, id)}
-        onPageChange={(nextPage, pageSize) => applyFilters({ limit: pageSize, offset: (nextPage - 1) * pageSize })}
-        onOpen={id => navigate(changesetPath(handle, id))}
+        pageSize={limit}
+        emptyText={filtered ? t("changesets:list.emptyFiltered") : t("changesets:list.emptyDefault")}
+        pathFor={pathFor}
+        repositories={repositories}
+        onPageChange={(nextPage, pageSize) => {
+          const params = new URLSearchParams(search.params);
+          params.set("limit", String(pageSize));
+          params.set("offset", String((nextPage - 1) * pageSize));
+          search.setParams(params);
+        }}
+        onOpen={row => navigate(pathFor(row))}
       />}
-      <div className="changesets-list__foot"><span>{t("changesets:list.footer", { count: rows.length, total })}</span><span><AlertTriangle size={12}/> {t("changesets:list.dataSource")}</span></div>
+      <div className="changesets-list__foot"><span>{t("changesets:list.footer", { count: items.length, total })}</span><span><AlertTriangle size={12}/> {t("changesets:list.dataSource")}</span></div>
+      </BorderBox>
     </div>
   </section>;
 }

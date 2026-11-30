@@ -5,7 +5,6 @@
     "projects": "Projects",
     "workspaces": "Workspaces",
     "stacks": "Stacks",
-    "selfHealing": "Self-healing",
     "memory": "Memory",
     "cicd": "Pipelines",
     "pipelines": "Pipelines",

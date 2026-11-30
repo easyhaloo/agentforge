@@ -81,6 +81,18 @@ export type RegisterResponse = {
   display_name: string;
 };
 
+/** Active organization members across all pages, for user pickers. */
+export async function listActiveOrganizationMembers(organizationID: string) {
+  const members: OrganizationMember[] = [];
+  let offset = 0;
+  for (;;) {
+    const page = await organizationAPI.members(organizationID, offset);
+    members.push(...page.items.filter(member => member.status === "active"));
+    if (page.limit <= 0 || page.items.length < page.limit) return members;
+    offset += page.limit;
+  }
+}
+
 export const authAPI = {
   logout: () => request<void>("/api/v1/auth/logout", { method: "POST" }),
   localLogin: (email: string, password: string) =>
@@ -99,7 +111,8 @@ export type ChangesetStatus =
   | "in_review"
   | "changes_requested"
   | "ready_to_merge"
-  | "merged";
+  | "merged"
+  | "closed";
 
 /** The statuses the changeset list endpoint accepts as a filter. */
 export const changesetStatuses: ChangesetStatus[] = [
@@ -112,14 +125,23 @@ export const changesetStatuses: ChangesetStatus[] = [
   "changes_requested",
   "ready_to_merge",
   "merged",
+  "closed",
 ];
 
 /** The filters the changeset list endpoint accepts; empty fields are not sent. */
-export type ChangesetListFilters = { state?: "open" | "closed";
+export const changesetKinds = ["all", "pr", "changeset"] as const;
+export type ChangesetKind = typeof changesetKinds[number];
+export const changesetSorts = ["updated-desc", "created-desc", "created-asc"] as const;
+export type ChangesetSort = typeof changesetSorts[number];
+export type ChangesetListFilters = {
+  state?: "open" | "closed";
+  kind?: ChangesetKind;
   q?: string;
   repository?: string;
   status?: ChangesetStatus;
   reviewer?: string;
+  author?: string;
+  sort?: ChangesetSort;
   limit?: number;
   offset?: number;
 };
@@ -146,16 +168,30 @@ export type PullRequestMetadata = {
   comments: PullRequestComment[];
 };
 
+export type ChangesetReview = {
+  id: string;
+  revision_id: string;
+  reviewer: string;
+  status: "pending" | "approved" | "rejected" | "stale";
+  comment: string;
+  created_at: string;
+};
+
 export type StoredChangeset = {
   changeset: {
     id: string;
     created_by: string;
     repository: string;
     title: string;
+    source_branch?: string;
+    closed?: boolean;
+    closed_at?: string;
+    closed_by?: string;
+    required_approvals?: number;
     revisions: Array<{ id: string; ref: string; commit_sha: string; parent_sha?: string; base_sha?: string; created_at: string }>;
     evaluations: Array<{ id: string; revision_id: string; base_sha?: string; status: string; summary: string; created_at: string }>;
     evidence: Array<{ id: string; revision_id: string; evaluation_id: string; kind: string; uri: string; sha256?: string; size?: number; status: string; created_at: string }>;
-    reviews: Array<{ id: string; revision_id: string; reviewer: string; status: string; comment: string; created_at: string }>;
+    reviews: ChangesetReview[];
     merge?: { id: string; revision_id: string; actor: string; target_ref: string; commit_sha: string; created_at: string };
     audit: Array<{ sequence: number; actor: string; operation: string; target_id: string; outcome: string; at: string }>;
     pull_request?: PullRequestMetadata;
@@ -167,7 +203,7 @@ export type StoredChangeset = {
 };
 
 /** A page of changesets plus the number of matches before paging. */
-export type ChangesetPage = { items: StoredChangeset[]; total: number; limit: number; offset: number };
+export type ChangesetPage = { items: StoredChangeset[]; total: number; limit: number; offset: number; open_count?: number; closed_count?: number };
 export type RepositoryVisibility = "public" | "private";
 export type RefNamePattern = {
   operator: "starts_with" | "ends_with" | "contains" | "regex";
@@ -202,7 +238,7 @@ type RepositoryMergeMethods = {
   merge_commit_message_format?: RepositoryMergeMessageFormat;
   squash_commit_message_format?: RepositoryMergeMessageFormat | "commits";
 };
-export type RepositoryMetadata = RepositoryMergeMethods & { web_commit_signoff_required?: boolean; delete_merged_branches?: boolean; suggest_branch_update?: boolean; ref_rules?: RepositoryRefRule[]; is_template?: boolean; push_ref_limit?: number; protected_refs?: string[]; actions_disabled?: boolean; actions_retention_days?: number; issues_disabled?: boolean; auto_close_issues_disabled?: boolean; visibility?: RepositoryVisibility; fork?: boolean; organization_id: string; slug: string; default_branch: string; description?: string; created_by: string; created_at: string; updated_at: string };
+export type RepositoryMetadata = RepositoryMergeMethods & { web_commit_signoff_required?: boolean; delete_merged_branches?: boolean; suggest_branch_update?: boolean; required_approvals?: number; ref_rules?: RepositoryRefRule[]; is_template?: boolean; push_ref_limit?: number; protected_refs?: string[]; actions_disabled?: boolean; actions_retention_days?: number; issues_disabled?: boolean; auto_close_issues_disabled?: boolean; visibility?: RepositoryVisibility; fork?: boolean; organization_id: string; slug: string; default_branch: string; description?: string; created_by: string; created_at: string; updated_at: string };
 export type PullRequestMergeMethod = "merge" | "squash" | "rebase";
 type PullRequestMergeSnapshot = { revision_id: string; base_sha: string };
 export type PullRequestMergeMessage = PullRequestMergeSnapshot & { title: string; body: string };
@@ -214,7 +250,7 @@ export type RepositorySettings = RepositoryMetadata & {
 };
 export type RepositoryPreviewEntry = { name: string; path: string; kind: "tree" | "file" | "symlink" | "blob"; mode: string; sha: string; size?: number };
 export type RepositoryPreviewRef = { name: string; kind: "branch" | "tag"; sha: string };
-export type RepositoryPreviewRefs = RepositoryMergeMethods & { web_commit_signoff_required?: boolean; delete_merged_branches?: boolean; suggest_branch_update?: boolean; issues_disabled?: boolean; auto_close_issues_disabled?: boolean; description?: string; is_template?: boolean; push_ref_limit?: number; protected_refs?: string[]; updated_at?: string; hosting_kind?: "hosted" | "registered"; git_credentials_available?: boolean; repository: string; default_branch: string; resolved_commit_sha: string; items: RepositoryPreviewRef[] };
+export type RepositoryPreviewRefs = RepositoryMergeMethods & { web_commit_signoff_required?: boolean; delete_merged_branches?: boolean; suggest_branch_update?: boolean; required_approvals?: number; issues_disabled?: boolean; auto_close_issues_disabled?: boolean; description?: string; is_template?: boolean; push_ref_limit?: number; protected_refs?: string[]; updated_at?: string; hosting_kind?: "hosted" | "registered"; git_credentials_available?: boolean; repository: string; default_branch: string; resolved_commit_sha: string; items: RepositoryPreviewRef[] };
 export type RepositoryPreviewTree = { repository: string; commit_sha: string; path: string; items: RepositoryPreviewEntry[] };
 export type RepositoryPreviewBlob = { repository: string; commit_sha: string; blob_sha: string; path: string; encoding: "utf-8"; content: string };
 export type RepositoryCommitAuthorProfile = {
@@ -274,10 +310,10 @@ export const repositoryPreviewAPI = {
     if (ref) query.set("ref", ref);
     return request<RepositoryPreviewTree>(`/api/v1/organizations/${encodeURIComponent(organizationID)}/repositories/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/tree?${query.toString()}`);
   },
-  compare: (organizationID: string, repository: string, base: string, head: string) => {
+  compare: (organizationID: string, repository: string, base: string, head: string, signal?: AbortSignal) => {
     const [owner, name] = repository.split("/");
     const query = new URLSearchParams({ base, head });
-    return request<RepositoryCompare>(`/api/v1/organizations/${encodeURIComponent(organizationID)}/repositories/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/compare?${query.toString()}`);
+    return request<RepositoryCompare>(`/api/v1/organizations/${encodeURIComponent(organizationID)}/repositories/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/compare?${query.toString()}`, { signal });
   },
   compareBranches: (organizationID: string, repository: string, base: string, head: string) => {
     const [owner, name] = repository.split("/");
@@ -402,6 +438,10 @@ export const changesetAPI = {
   saveFile: (organizationID: string, id: string, input: { path: string; base_commit_sha: string; base_blob_sha: string; content: string; signoff?: boolean }) => request<{ changeset: StoredChangeset; path: string; branch: string; commit_sha: string; blob_sha: string }>(`/api/v1/organizations/${encodeURIComponent(organizationID)}/changesets/${encodeURIComponent(id)}/files`, { method: "PUT", body: JSON.stringify(input) }),
 
   get: (organizationID: string, id: string) => request<StoredChangeset>(`/api/v1/organizations/${encodeURIComponent(organizationID)}/changesets/${encodeURIComponent(id)}`),
+  updateState: (organizationID: string, id: string, action: "close" | "reopen") =>
+    request<StoredChangeset>(`/api/v1/organizations/${encodeURIComponent(organizationID)}/changesets/${encodeURIComponent(id)}/state`, {
+      method: "POST", body: JSON.stringify({ action }),
+    }),
   addRevision: (organizationID: string,id: string,ref: string) => request<StoredChangeset>(`/api/v1/organizations/${encodeURIComponent(organizationID)}/changesets/${encodeURIComponent(id)}/revisions`,{method:"POST",body:JSON.stringify({ref})}),
   evaluate: (organizationID: string,id: string) => request<StoredChangeset>(`/api/v1/organizations/${encodeURIComponent(organizationID)}/changesets/${encodeURIComponent(id)}/evaluations`,{method:"POST",body:JSON.stringify({})}),
   attachEvidence: (organizationID: string,id: string,evaluationID: string) => request<StoredChangeset>(`/api/v1/organizations/${encodeURIComponent(organizationID)}/changesets/${encodeURIComponent(id)}/evidence`,{method:"POST",body:JSON.stringify({evaluation_id:evaluationID})}),
@@ -419,14 +459,17 @@ export const changesetAPI = {
     if (filters.repository) query.set("repository", filters.repository);
     if (filters.status) query.set("status", filters.status);
     if (filters.state) query.set("state", filters.state);
+    if (filters.kind && filters.kind !== "all") query.set("kind", filters.kind);
     if (filters.reviewer) query.set("reviewer", filters.reviewer);
+    if (filters.author) query.set("author", filters.author);
+    if (filters.sort) query.set("sort", filters.sort);
     query.set("limit", String(filters.limit ?? 20));
     query.set("offset", String(filters.offset ?? 0));
     return request<ChangesetPage>(`/api/v1/organizations/${encodeURIComponent(organizationID)}/changesets?${query.toString()}`, { signal });
   },
-  create: (organizationID: string, repository: string, title: string) =>
+  create: (organizationID: string, repository: string, title: string, sourceBranch?: string) =>
     request<StoredChangeset>(`/api/v1/organizations/${encodeURIComponent(organizationID)}/changesets`, {
-      method: "POST", body: JSON.stringify({ repository, title }),
+      method: "POST", body: JSON.stringify({ repository, title, source_branch: sourceBranch }),
     }),
   createPullRequest: (organizationID: string, repository: string, title: string, baseBranch: string, sourceBranch: string, expectedHeadSHA: string, description: string, draft: boolean, issueNumber?: number) =>
     request<StoredChangeset>(`/api/v1/organizations/${encodeURIComponent(organizationID)}/changesets`, {

@@ -237,8 +237,16 @@
     "stateChangeFailed": "更改拉取请求状态失败",
     "cannotMerge": "无法合并：检查未通过或存在冲突",
     "mergeMethod": "合并方式",
-    "methods": { "merge": "创建合并提交", "squash": "压缩并合并", "rebase": "变基并合并" },
-    "confirmMethods": {"merge": "确认合并", "squash": "确认压缩并合并", "rebase": "确认变基并合并"},
+    "methods": {
+      "merge": "创建合并提交",
+      "squash": "压缩并合并",
+      "rebase": "变基并合并"
+    },
+    "confirmMethods": {
+      "merge": "确认合并",
+      "squash": "确认压缩并合并",
+      "rebase": "确认变基并合并"
+    },
     "commitMessage": "提交信息",
     "extendedDescription": "详细说明",
     "loadingMergeMessage": "正在加载提交信息…",
@@ -289,7 +297,9 @@
     "yourself": "自己",
     "pending": "等待评审",
     "approved": "已批准",
-    "changes_requested": "已请求修改"
+    "changes_requested": "已请求修改",
+    "stale": "已过期",
+    "superseded": "已被替代"
   },
   "gate": {
     "conversationsRequired": "合并前请解决所有行内讨论。",
@@ -308,6 +318,17 @@
     "draftHelp": "草稿拉取请求无法合并。",
     "mergeTitle": "合并条件",
     "merged": "拉取请求已合并",
-    "ready": "此修订的证据已验证，审查已批准。"
+    "ready": "此修订的证据已验证，审查已批准。",
+    "approvalCount": "已获 {{approvals}} / {{required}} 个批准",
+    "reviewBlocked": "需要处理评审人请求的修改。"
+  },
+  "comparison": {
+    "label": "比较当前版本与",
+    "base": "基线分支 · {{branch}}",
+    "previous": "上一版本 · {{sha}}"
+  },
+  "history": {
+    "reviews_other": "历史评审（{{count}}）",
+    "evaluations_other": "历史评估（{{count}}）"
   }
 }

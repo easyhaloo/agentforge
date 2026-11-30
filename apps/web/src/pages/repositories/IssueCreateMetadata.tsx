@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { issuesAPI, issueTypes, type IssueProject, type IssueType } from "../../shared/api/issues";
-import { organizationAPI, type OrganizationMember } from "../../shared/api/identity";
+import { listActiveOrganizationMembers } from "../../shared/api/identity";
 import { Button, Checkbox, RadioGroup } from "../../shared/ui";
 
 export interface IssueMetadata {
@@ -15,20 +15,9 @@ export interface IssueMetadata {
 type Option = { id: string; name: string };
 type Options = Record<Exclude<keyof IssueMetadata, "issue_type" | "project_ids">, Option[]>;
 
-async function activeMembers(organizationID: string) {
-  const members: OrganizationMember[] = [];
-  let offset = 0;
-  for (;;) {
-    const page = await organizationAPI.members(organizationID, offset);
-    members.push(...page.items.filter((member) => member.status === "active"));
-    if (page.items.length < page.limit) return members;
-    offset += page.limit;
-  }
-}
-
 async function loadOptions(organizationID: string, owner: string, repo: string): Promise<Options> {
   const [members, labels, milestones] = await Promise.all([
-    activeMembers(organizationID),
+    listActiveOrganizationMembers(organizationID),
     issuesAPI.labels(organizationID, owner, repo),
     issuesAPI.milestones(organizationID, owner, repo),
   ]);

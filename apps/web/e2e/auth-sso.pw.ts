@@ -18,7 +18,12 @@ test("named SSO links stay in order and preserve a deep link after a callback er
   await page.route((url) => url.pathname === google.login_url, (route) => {
     expect(new URL(route.request().url()).searchParams.get("return")).toBe(destination);
     expect(route.request().isNavigationRequest()).toBe(true);
-    return route.fulfill({ status: 303, headers: { Location: `/login?${callbackErrorQuery}` } });
+    // Start a new navigation so the callback page can also be served by a route mock.
+    // The Go identity tests cover the provider callback's HTTP redirect.
+    return route.fulfill({
+      contentType: "text/html",
+      body: `<script>location.replace(${JSON.stringify(`/login?${callbackErrorQuery}`)})</script>`,
+    });
   });
 
   await page.goto(`/login?${returnQuery}`);
@@ -33,6 +38,7 @@ test("named SSO links stay in order and preserve a deep link after a callback er
   await page.keyboard.press("Tab");
   await expect(googleLink).toBeFocused();
   await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(`/login?${callbackErrorQuery}`);
   await expect(page.getByRole("alert")).toHaveText(/Single sign-on was cancelled/);
   await expect(googleLink).toHaveAttribute("href", googleEntry);
   await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeEnabled();

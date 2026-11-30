@@ -21,6 +21,7 @@ import {
 import { Search, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { translateError } from "../../api/errors";
+import { searchQualifierTokens } from "./searchQualifiers";
 
 export function getFocusTrapTargetIndex(
   focusableCount: number,
@@ -346,12 +347,12 @@ export interface SearchInputProps {
 function highlightSearchQualifiers(value: string, allowedKeys?: readonly string[]) {
   const parts: ReactNode[] = [];
   let end = 0;
-  for (const match of value.matchAll(/(?:^|\s)([a-zA-Z0-9_-]+):(\S+)/g)) {
-    const [, key, token] = match;
-    if (allowedKeys && !allowedKeys.includes(key)) continue;
-    const start = match.index + match[0].length - token.length;
-    parts.push(value.slice(end, start), <mark key={start} className="af-search__token">{token}</mark>);
-    end = start + token.length;
+  for (const token of searchQualifierTokens(value, allowedKeys)) {
+    if (!token.qualifier) continue;
+    const { literal } = token.qualifier;
+    const start = token.index + token.raw.length - literal.length;
+    parts.push(value.slice(end, start), <mark key={start} className="af-search__token">{literal}</mark>);
+    end = start + literal.length;
   }
   return [...parts, value.slice(end)];
 }
@@ -425,6 +426,7 @@ export function SearchInput({
   }, [highlight, value]);
 
   const submitImmediately = (query = value) => {
+    if (isComposing) return;
     window.clearTimeout(timerRef.current);
     lastSearchValue.current = query;
     onSearchRef.current?.(query.trim());
@@ -1123,11 +1125,12 @@ export function ConfirmDialog({
 export function Popover({
   trigger, children, placement = "bottom", ariaLabel, triggerAriaLabel, className, triggerClassName, triggerTitle,
   triggerMode = "click", openDelayMs = 150, closeDelayMs = 180, role = triggerMode === "hover" ? "region" : "dialog",
-  dismissOnBlur = role === "menu", fitViewport = triggerMode === "hover",
+  dismissOnBlur = role === "menu", fitViewport = triggerMode === "hover", disabled = false, align = "start",
 }: {
   trigger: ReactNode; children: ReactNode | ((dismiss: () => void) => ReactNode);
   placement?: "bottom" | "top"; ariaLabel?: string; triggerAriaLabel?: string;
   className?: string; triggerClassName?: string; triggerTitle?: string; role?: "dialog" | "menu" | "region";
+  disabled?: boolean; align?: "start" | "end";
   dismissOnBlur?: boolean; fitViewport?: boolean; triggerMode?: "click" | "hover"; openDelayMs?: number; closeDelayMs?: number;
 }) {
   const { t } = useTranslation("common");
@@ -1138,7 +1141,7 @@ export function Popover({
   const openAtEnd = useRef(false);
   const timer = useRef<number>(undefined);
   const hover = triggerMode === "hover";
-  const floating = hover && fitViewport;
+  const floating = fitViewport;
   const Wrapper = hover ? "span" : "div";
   const close = useCallback(() => {
     window.clearTimeout(timer.current);
@@ -1162,7 +1165,7 @@ export function Popover({
       if (event.target instanceof Node && !root.contains(event.target)) close();
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
       const active = document.activeElement;
       if (hover && active?.closest('[role="dialog"], [role="menu"]') && !root.contains(active)) return;
       event.preventDefault();
@@ -1175,14 +1178,14 @@ export function Popover({
       const gap = 8;
       const { clientWidth, clientHeight } = document.documentElement;
       if (floating) {
-        const { left, top, bottom } = root.getBoundingClientRect();
-        const { height } = content.getBoundingClientRect();
+        const { left, right, top, bottom } = root.getBoundingClientRect();
+        const { width, height } = content.getBoundingClientRect();
         const roomAbove = top - gap;
         const roomBelow = clientHeight - gap - bottom;
         const roomPreferred = placement === "top" ? roomAbove : roomBelow;
         const above = height + gap <= roomPreferred ? placement === "top" : roomAbove > roomBelow;
         const preferredTop = above ? top - gap - height : bottom + gap;
-        content.style.left = `${left}px`;
+        content.style.left = `${align === "end" ? right - width : left}px`;
         content.style.top = `${Math.max(gap, Math.min(preferredTop, clientHeight - height - gap))}px`;
       }
       content.style.marginLeft = "";
@@ -1213,7 +1216,7 @@ export function Popover({
         content.hidePopover?.();
       }
     };
-  }, [open, close, dismiss, fitViewport, floating, hover, placement]);
+  }, [open, close, dismiss, fitViewport, floating, hover, placement, align]);
 
   const triggerAria = {
     "aria-haspopup": role === "region" ? undefined : role,
@@ -1231,7 +1234,7 @@ export function Popover({
       className: [trigger.props.className, triggerClassName].filter(Boolean).join(" ") || undefined,
     })
     : <button type="button" className={["af-popover__trigger", triggerClassName].filter(Boolean).join(" ")}
-        {...triggerAria} aria-label={triggerLabel} title={triggerTitle}
+        {...triggerAria} aria-label={triggerLabel} title={triggerTitle} disabled={disabled}
         onClick={() => setOpen(value => hover || !value)}
         onKeyDown={!hover && role === "menu" && !open ? event => {
           if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
@@ -1260,7 +1263,7 @@ export function Popover({
         if (!event.currentTarget.contains(event.relatedTarget)) close();
       } : undefined}
       onKeyDown={open ? event => {
-        if (event.key !== "Escape" || event.defaultPrevented) return;
+        if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing) return;
         event.preventDefault();
         event.stopPropagation();
         dismiss();

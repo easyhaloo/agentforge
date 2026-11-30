@@ -16,6 +16,9 @@
     "descriptionLabel": "Description",
     "descriptionPlaceholder": "What should this change accomplish?",
     "repositoryLabel": "Repository",
+    "branchLabel": "Initial branch (optional)",
+    "noBranch": "No initial branch",
+    "branchesUnavailable": "Branches could not be loaded. You can still create a changeset without an initial branch.",
     "createButton": "New",
     "okButton": "New resource",
     "newResourceEyebrow": "NEW RESOURCE",
@@ -36,7 +39,13 @@
     "emptyDefault": "No changesets yet.",
     "dataSource": "Data from organization API",
     "footer_one": "{{count}} of {{total}} changeset",
-    "footer_other": "{{count}} of {{total}} changesets"
+    "footer_other": "{{count}} of {{total}} changesets",
+    "typeFilter": "Type",
+    "statusFilter": "Status",
+    "repositoryFilter": "Repository",
+    "reviewerFilter": "Reviewer",
+    "filterByKind": "Filter by type",
+    "branches": "{{source}} → {{base}}"
   },
   "columns": {
     "changeset": "CHANGESET",
@@ -51,12 +60,13 @@
     "revisions": "Revisions",
     "evaluation": "Evaluation",
     "review": "Review",
-    "merge": "Merge"
+    "merge": "Merge",
+    "files": "Files"
   },
   "reviewStatus": {
     "pending": "Pending",
     "approved": "Approved",
-    "rejected": "Rejected",
+    "rejected": "Changes requested",
     "stale": "Stale"
   },
   "detail": {
@@ -70,8 +80,8 @@
     "noReviewAssigned": "No review assigned yet.",
     "auditTitle": "Lifecycle audit",
     "auditEntry": "{{actor}} · {{at}}",
-    "resolveRefLabel": "Resolve Git ref",
-    "refPlaceholder": "branch, tag or commit SHA",
+    "resolveRefLabel": "Branch or tag",
+    "refPlaceholder": "Select a branch or tag",
     "addRevisionButton": "Add revision",
     "revisionsTitle": "Revisions",
     "currentRevisionBadge": "The current revision",
@@ -82,8 +92,8 @@
     "evidencePending": "Evidence is generated automatically from a passing evaluation report.",
     "evidenceVerified": "Verified artifact",
     "evidenceAwaiting": "Awaiting passing evaluation",
-    "assignReviewLabel": "Assign review (active member ID)",
-    "reviewerPlaceholder": "reviewer user ID",
+    "assignReviewLabel": "Organization member",
+    "reviewerPlaceholder": "Select a reviewer",
     "reviewCommentPlaceholder": "Review context (optional)",
     "assignReviewButton": "Assign review",
     "reviewDecisionTitle": "Review decision",
@@ -94,7 +104,15 @@
     "mergeTargetLabel": "Merge target",
     "mergeButton": "Merge changeset",
     "mergedAs": "Merged as {{commit}} into {{ref}}",
-    "viewFilesInWebIDE": "View files in WebIDE"
+    "viewFilesInWebIDE": "View files in WebIDE",
+    "refKind": {
+      "branch": "Branch · {{name}}",
+      "tag": "Tag · {{name}}"
+    },
+    "noRefs": "No available branches or tags.",
+    "noEligibleReviewers": "No eligible reviewers.",
+    "diffBase": "Compared with {{base}} ({{sha}}) · Read-only",
+    "noDiffBase": "No comparison base is available."
   },
   "notify": {
     "revisionResolved": "Git revision resolved and persisted.",
@@ -112,7 +130,9 @@
     "loadFailed": "Unable to load delivery data",
     "listFailed": "Unable to load the changesets",
     "detailLoadFailed": "Unable to load the changeset",
-    "operationFailed": "Delivery operation failed"
+    "operationFailed": "Delivery operation failed",
+    "refsFailed": "Unable to load repository branches and tags",
+    "membersFailed": "Unable to load organization members"
   },
   "status": {
     "draft": "Draft",
@@ -123,7 +143,8 @@
     "in_review": "In review",
     "changes_requested": "Changes requested",
     "ready_to_merge": "Ready to merge",
-    "merged": "Merged"
+    "merged": "Merged",
+    "closed": "Closed"
   },
   "lifecycle": {
     "repository": "Repository",
@@ -152,7 +173,9 @@
       "pull_request_ready": "Marked ready for review",
       "pull_request_closed": "Closed pull request",
       "pull_request_reopened": "Reopened pull request",
-      "pull_request_title_changed": "Changed pull request title"
+      "pull_request_title_changed": "Changed pull request title",
+      "changeset_closed": "Closed changeset",
+      "changeset_reopened": "Reopened changeset"
     },
     "outcomes": {
       "succeeded": "Succeeded",
@@ -161,5 +184,34 @@
       "rejected": "Changes requested",
       "stale": "Superseded"
     }
+  },
+  "kind": {
+    "all": "All kinds",
+    "pr": "PR",
+    "changeset": "Changeset"
+  },
+  "gate": {
+    "title": "Gate checklist",
+    "passed": "Passed",
+    "blocked": "Blocked",
+    "noRevision": "Add a revision to continue.",
+    "noEvaluation": "The current revision has no passing evaluation.",
+    "evaluationFailed": "The evaluation for the current revision failed.",
+    "evaluationPassed": "The evaluation for the current revision passed.",
+    "evidenceActive": "Active evidence is attached to the current evaluation.",
+    "noEvidence": "Active evidence is missing for the current evaluation.",
+    "reviewRejected": "A reviewer requested changes.",
+    "reviewNeedsEvidence": "Approval requires active evidence for the current revision.",
+    "approvalsMet": "{{approvals}} of {{required}} approvals received.",
+    "approvalsMissing": "{{approvals}} of {{required}} approvals received. More reviews are needed.",
+    "closed": "This changeset is closed. Reopen it to continue delivery."
+  },
+  "state": {
+    "close": "Close changeset",
+    "reopen": "Reopen changeset",
+    "closeConfirm": "Closing pauses delivery. You can reopen this changeset later.",
+    "reopenConfirm": "Reopen this changeset to resume delivery.",
+    "closeDone": "Changeset closed.",
+    "reopenDone": "Changeset reopened."
   }
 }
