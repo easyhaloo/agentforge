@@ -324,6 +324,8 @@ export interface ActionMenuItem {
   to?: string;
   onSelect?: () => void;
   disabled?: boolean;
+  checked?: boolean;
+  checkable?: "radio" | "checkbox";
 }
 
 export interface ActionMenuProps {
@@ -336,13 +338,13 @@ export interface ActionMenuProps {
 }
 
 export function ActionMenu({ trigger, triggerVariant = "secondary", triggerSize = "middle", triggerClassName = "", ariaLabel, items }: ActionMenuProps) {
-  return <Popover trigger={trigger} ariaLabel={ariaLabel} role="menu"
+  return <Popover trigger={trigger} ariaLabel={ariaLabel} role="menu" fitViewport
     triggerClassName={`af-button af-button--${triggerVariant} af-button--${triggerSize} ${triggerClassName}`.trim()}>
     {dismiss => <ActionList onKeyDown={event => {
       const keys = ["ArrowDown", "ArrowUp", "Home", "End"];
       if (!keys.includes(event.key)) return;
       event.preventDefault();
-      const enabled = Array.from(event.currentTarget.querySelectorAll<HTMLElement>("[role=menuitem]:not(:disabled)"));
+      const enabled = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[role^="menuitem"]:not(:disabled)'));
       if (!enabled.length) return;
       const index = enabled.findIndex(item => item === event.target);
       const step = event.key === "ArrowDown" ? 1 : -1;
@@ -350,12 +352,13 @@ export function ActionMenu({ trigger, triggerVariant = "secondary", triggerSize 
         : (index + step + enabled.length) % enabled.length;
       enabled[next]?.focus();
     }}>
-      {items.map(({ id, label, icon, href, to, onSelect, disabled }) => {
+      {items.map(({ id, label, icon, href, to, onSelect, disabled, checked, checkable }) => {
         const content = <span className="af-action-list__lead">
           {icon && <span className="af-action-list__icon" aria-hidden="true">{icon}</span>}{label}
         </span>;
         const props = {
-          role: "menuitem",
+          role: checkable ? `menuitem${checkable}` : "menuitem",
+          "aria-checked": checkable ? checked : undefined,
           className: "af-action-list__item",
           tabIndex: -1,
           onClick: () => { dismiss(); onSelect?.(); },

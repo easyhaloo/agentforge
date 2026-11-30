@@ -899,7 +899,7 @@ test("register a repository, commit a Changeset revision and complete an Issue t
       await verifyLinks();
       await markdown.getByRole("link", { name: shortSHA, exact: true }).first().click();
       await expect(page).toHaveURL(`${base.origin}${commitURL}`);
-      await expect(page.locator(".repo-commit-identity code")).toHaveAttribute("title", committedSHA);
+      await expect(page.locator(".af-commit-detail-header h2 code")).toHaveAttribute("title", committedSHA);
     });
 
     await test.step("ISSUE-15: follow the parent commit to view the root commit diff", async () => {

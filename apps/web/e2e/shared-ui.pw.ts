@@ -57,6 +57,22 @@ test("the showcase commit preview and checks support pointer and keyboard intera
   expect(box && box.x + box.width).toBeLessThanOrEqual(320);
 });
 
+test("the showcase composes the shared commit detail and diff controls", async ({ page }) => {
+  await installApiMocks(page);
+  await page.goto("/dev/ui");
+  await expect(page.getByRole("heading", { name: "Commit e491d28" })).toBeVisible();
+  await page.getByRole("button", { name: "3 people" }).click();
+  await expect(page.getByRole("region", { name: "Commit authors" })).toContainText("Sam Rivera");
+  await page.keyboard.press("Escape");
+  const tree = page.getByRole("navigation", { name: "Changed file tree" });
+  await expect(tree.getByText(".github/workflows", { exact: true })).toBeVisible();
+  const file = ".github/workflows/verify.yml";
+  await page.getByRole("button", { name: `Collapse ${file}` }).click();
+  await expect(page.getByText("name: verify", { exact: true })).toBeHidden();
+  await tree.getByRole("link", { name: /verify.yml/ }).click();
+  await expect(page.getByText("name: verify", { exact: true })).toBeVisible();
+});
+
 test("modal traps focus, closes with Escape, and restores the opener", async ({ page }) => {
   const opener = page.getByRole("button", { name: "Open modal" });
   await opener.click();

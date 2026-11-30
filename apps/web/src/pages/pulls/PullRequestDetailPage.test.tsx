@@ -81,7 +81,7 @@ describe("PullRequestDetailPage", () => {
     const tree = await screen.findByRole("navigation", { name: "Changed file tree" });
     expect(screen.getByText("4 files,")).toHaveTextContent("4 files, +2 -2");
     const folder = within(tree).getByText("feature").closest("details");
-    const editLink = within(tree).getByRole("link", { name: "Modified edit.txt +1 -1" });
+    const editLink = within(tree).getByRole("link", { name: "Modified edit.txt" });
     expect(folder).toHaveAttribute("open");
     expect(editLink).toHaveAttribute("title", "src/feature/edit.txt");
     for (const status of ["Added", "Deleted", "Renamed", "Modified"]) {

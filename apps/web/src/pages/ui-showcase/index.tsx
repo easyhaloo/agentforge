@@ -14,12 +14,21 @@ import {
   Button,
   ButtonGroup,
   Checkbox,
+  ChangesetHovercard,
+  CommitAuthorByline,
+  CommitDetailHeader,
+  CommitMessageCard,
+  CommitMetaHovercard,
   ConfirmDialog,
   CopyField,
   CounterLabel,
   DataTable,
   DatePicker,
   DateRangePicker,
+  DiffExplorer,
+  FileDiffCard,
+  FileDiffHunk,
+  FileDiffLine,
   DiffStat,
   Drawer,
   Empty,
@@ -91,6 +100,7 @@ export function UIShowcasePage() {
 }
 
 function UIShowcaseContent() {
+  const [demoDiffCollapsed, setDemoDiffCollapsed] = useState(false);
   const { t } = useTranslation();
   const { notify } = useNotification();
   const [previewTheme, setPreviewTheme] = useState<PrimerTheme>(() => {
@@ -420,10 +430,43 @@ function UIShowcaseContent() {
             ariaLabel={t("commitBar.detailsFor", { name: "Alex Morgan" })}>
             <ProfileCard name="Alex Morgan" handle="@alex" status={{ emoji: "🎯", text: t("components.profileExampleStatus") }} />
           </Popover>
+          <CommitAuthorByline authors={[
+            { name: "Alex Morgan", profile: { name: "Alex Morgan", handle: "@alex" } },
+            { name: "Jo Chen", profile: { name: "Jo Chen", handle: "@jo" } },
+          ]} authoredLabel={t("repositories:browser.authoredOn", { date: t("repositories:history.today") })} authoredAt="2026-01-01"/>
+          <CommitMetaHovercard trigger={<Button>a1b2c3d</Button>} ariaLabel={t("repositories:browser.parentCommit")}
+            title={t("repositories:browser.parentCommit")} reference="a1b2c3d" branch="main"/>
+          <ChangesetHovercard trigger={<Button>#12</Button>} ariaLabel={t("repositories:browser.linkedIssues")}
+            title={t("repositories:browser.linkedIssues")} reference="#12" stats={{ additions: 8, deletions: 2 }}/>
           <ActionMenu ariaLabel={t("components.fileActions")} trigger={`${t("components.fileActions")} ▾`} items={[
             { id: "preview", label: t("components.previewFile"), onSelect: () => notify({ message: t("components.previewSelected") }) },
             { id: "archive", label: t("components.archiveFile"), disabled: true },
           ]}/>
+        </div>
+        <div className="af-showcase-card">
+          <h4>{t("repositories:diff.fileTree")}</h4>
+          <CommitDetailHeader sha="e491d28de69ea120659134b6aba78e4a003cb638" browseTo="#demo-diff"
+            onCopyPermalink={() => void navigator.clipboard.writeText(window.location.href)}
+            author={{ authors: [{ name: "Alex Morgan" }, { name: "Jo Chen" }, { name: "Sam Rivera" }], authoredAt: "2026-01-01",
+              authoredLabel: t("repositories:diff.committed", { date: t("repositories:history.today") }) }}
+            checks={{ passed: 5, total: 6 }} verified/>
+          <CommitMessageCard sha="e491d28de69ea120659134b6aba78e4a003cb638" subject={`${t("commitBar.exampleSubject")} #12`}
+            body={t("commitBar.exampleBody")} branch="main" references={[{ number: 12, kind: "pull", to: "#demo-diff" }]}
+            parents={[{ sha: "a1b2c3d", to: "#demo-diff" }]} stats={{ count: 1, additions: 1, deletions: 0 }}
+            onCopySHA={sha => void navigator.clipboard.writeText(sha)}/>
+          <DiffExplorer files={[{ path: ".github/workflows/verify.yml", status: "modified", id: "demo-diff" }]}
+            onSelectFile={() => {
+              setDemoDiffCollapsed(false);
+              document.getElementById("demo-diff")?.scrollIntoView({ block: "nearest" });
+            }}
+            countMatches={(_, query) => "name: verify".includes(query) ? 1 : 0}
+            renderFile={file => <FileDiffCard key={file.path} id={file.id} path={file.path} collapsed={demoDiffCollapsed}
+              onToggle={() => setDemoDiffCollapsed(value => !value)}
+              onCopyPath={() => void navigator.clipboard.writeText(file.path)} additions={1} deletions={0}
+              actions={[{ id: "view", label: t("repositories:diff.viewFile"), to: "#demo-diff" }]}>
+              <FileDiffHunk header="@@ -0,0 +1 @@"/>
+              <FileDiffLine kind="add" newNumber={1} marker="+">name: verify</FileDiffLine>
+            </FileDiffCard>}/>
         </div>
         <div className="af-showcase-card">
           <h4>{t("components.cloneControls")}</h4>
