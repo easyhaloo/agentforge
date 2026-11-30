@@ -9,18 +9,57 @@ import (
 )
 
 func (s *Store) PullMergeIntent(ctx context.Context, org string, id delivery.ID) (*delivery.PullMergeIntent, error) {
-	var intent *delivery.PullMergeIntent
-	err := s.pool.QueryRow(ctx, `SELECT pull_merge_intent FROM delivery_changesets WHERE organization_id=$1 AND id=$2`, org, id).Scan(&intent)
-	return intent, err
+	var intent delivery.PullMergeIntent
+	c := &intent.Candidate
+	var refs, shas []string
+	err := s.pool.QueryRow(ctx, `SELECT id,revision_id,actor,created_at,target_ref,target_sha,candidate_sha,strategy,
+    merge_message_title,merge_message_body,candidate_status,tree_sha,conflict_at,conflict_paths,
+    ARRAY(SELECT ref FROM delivery_pull_merge_intent_sources s WHERE (s.organization_id,s.changeset_id)=(i.organization_id,i.changeset_id) ORDER BY seq),
+    ARRAY(SELECT sha FROM delivery_pull_merge_intent_sources s WHERE (s.organization_id,s.changeset_id)=(i.organization_id,i.changeset_id) ORDER BY seq)
+    FROM delivery_pull_merge_intents i WHERE organization_id=$1 AND changeset_id=$2`, org, id).
+		Scan(&intent.ID, &intent.RevisionID, &intent.Actor, &intent.CreatedAt, &c.Target.Ref, &c.Target.SHA, &c.CandidateSHA, &intent.Strategy,
+			&intent.MergeMessageTitle, &intent.MergeMessageBody, &c.Status, &c.TreeSHA, &c.ConflictAt, &c.ConflictPaths, &refs, &shas)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	for i, ref := range refs {
+		c.Sources = append(c.Sources, delivery.PinnedRef{Ref: ref, SHA: shas[i]})
+	}
+	return &intent, nil
 }
 
 func (s *Store) WritePullMergeIntent(ctx context.Context, org string, id delivery.ID, version int64, intent *delivery.PullMergeIntent) error {
-	var saved delivery.ID
-	err := s.pool.QueryRow(ctx, `UPDATE delivery_changesets SET pull_merge_intent=$4 WHERE organization_id=$1 AND id=$2 AND version=$3 RETURNING id`, org, id, version, intent).Scan(&saved)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return delivery.ErrVersionConflict
-	}
-	return err
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		if err := lockChangesetVersion(ctx, tx, org, id, version); err != nil {
+			if errors.Is(err, delivery.ErrNotFound) {
+				return delivery.ErrVersionConflict
+			}
+			return err
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM delivery_pull_merge_intents WHERE organization_id=$1 AND changeset_id=$2`, org, id); err != nil || intent == nil {
+			return err
+		}
+		var source delivery.PinnedRef
+		c := intent.Candidate
+		if len(c.Sources) > 0 {
+			source = c.Sources[0]
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO delivery_pull_merge_intents (organization_id,changeset_id,id,revision_id,actor,created_at,
+        target_ref,target_sha,candidate_sha,strategy,source_ref,source_sha,merge_message_title,merge_message_body,candidate_status,tree_sha,conflict_at,conflict_paths)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`, org, id, intent.ID, intent.RevisionID, intent.Actor, intent.CreatedAt,
+			c.Target.Ref, c.Target.SHA, c.CandidateSHA, intent.Strategy, source.Ref, source.SHA, intent.MergeMessageTitle, intent.MergeMessageBody, c.Status, c.TreeSHA, c.ConflictAt, c.ConflictPaths); err != nil {
+			return err
+		}
+		for i, source := range c.Sources {
+			if _, err := tx.Exec(ctx, `INSERT INTO delivery_pull_merge_intent_sources (organization_id,changeset_id,seq,ref,sha) VALUES ($1,$2,$3,$4,$5)`, org, id, i+1, source.Ref, source.SHA); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 func (s *Store) CompletePullMergeIntent(ctx context.Context, org string, stored delivery.StoredChangeset, intent delivery.PullMergeIntent, git *delivery.LocalGitProvider) (delivery.StoredChangeset, error) {
@@ -37,12 +76,17 @@ func (s *Store) CompletePullMergeIntent(ctx context.Context, org string, stored 
 		return delivery.StoredChangeset{}, err
 	}
 	defer tx.Rollback(ctx)
-	err = tx.QueryRow(ctx, `UPDATE delivery_changesets SET state=$4, version=version+1, updated_at=now(), pull_merge_intent=NULL
-		WHERE organization_id=$1 AND id=$2 AND version=$3 AND pull_merge_intent->>'id'=$5
-		RETURNING version,updated_at`, org, c.ID, stored.Version, c, intent.ID).Scan(&stored.Version, &stored.UpdatedAt)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if err := lockChangesetVersion(ctx, tx, org, c.ID, stored.Version); err != nil {
+		return delivery.StoredChangeset{}, err
+	}
+	deleted, err := tx.Exec(ctx, `DELETE FROM delivery_pull_merge_intents WHERE organization_id=$1 AND changeset_id=$2 AND id=$3`, org, c.ID, intent.ID)
+	if err != nil {
+		return delivery.StoredChangeset{}, err
+	}
+	if deleted.RowsAffected() != 1 {
 		return delivery.StoredChangeset{}, delivery.ErrVersionConflict
 	}
+	stored, err = updateChangeset(ctx, tx, org, c, stored.Version)
 	if err != nil {
 		return delivery.StoredChangeset{}, err
 	}

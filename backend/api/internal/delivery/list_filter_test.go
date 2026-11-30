@@ -121,7 +121,8 @@ func listFilterIDs(items []StoredChangeset) []ID {
 // listFilterRun calls FilterAndPage and enforces the contract every caller relies on.
 func listFilterRun(t *testing.T, items []StoredChangeset, filter ListFilter, limit, offset int) ([]StoredChangeset, int) {
 	t.Helper()
-	got, total := FilterAndPage(items, filter, limit, offset)
+	got, counts := FilterAndPage(items, filter, limit, offset)
+	total := counts.Total
 	if got == nil {
 		t.Fatal("items must be an empty slice, not nil, so the API encodes []")
 	}
@@ -297,40 +298,16 @@ func TestFilterAndPageReviewerIgnoresSupersededReviews(t *testing.T) {
 		t.Fatalf("bob's pending review: reviewer=bob&status=in_review total=%d, want 1", got)
 	}
 
-	// carol's assignment supersedes bob's pending review
 	listFilterMust(t, c.AssignReview("review-2", "rev-1", "carol", "gina", "", now))
-	for _, tc := range []struct {
-		name   string
-		filter ListFilter
-		want   int
-	}{
-		{"bob no longer matches", ListFilter{Reviewer: "bob"}, 0},
-		{"bob's queue no longer lists it", ListFilter{Reviewer: "bob", Status: LifecycleInReview}, 0},
-		{"carol matches", ListFilter{Reviewer: "carol"}, 1},
-		{"carol's queue lists it", ListFilter{Reviewer: "carol", Status: LifecycleInReview}, 1},
-	} {
-		if got := total(tc.filter); got != tc.want {
-			t.Errorf("%s: total=%d, want %d", tc.name, got, tc.want)
+	listFilterMust(t, c.AssignReview("review-3", "rev-1", "bob", "gina", "", now))
+	for _, reviewer := range []string{"bob", "carol"} {
+		if got := total(ListFilter{Reviewer: reviewer, Status: LifecycleInReview}); got != 1 || c.Reviews[0].Status != ReviewStale {
+			t.Fatalf("%s's queue total=%d, reviews=%+v", reviewer, got, c.Reviews)
 		}
 	}
-
-	// a rejection is a decision, not a supersession: carol keeps matching, bob's stale review stays out
-	listFilterMust(t, c.DecideReview("review-2", false, "carol", "needs work", now))
-	if got := total(ListFilter{Reviewer: "carol"}); got != 1 {
-		t.Errorf("carol's rejected review: total=%d, want 1", got)
-	}
+	listFilterMust(t, c.AddGitRevision("rev-2", "feature", "new-sha", "base", "gina", now))
 	if got := total(ListFilter{Reviewer: "bob"}); got != 0 {
-		t.Errorf("bob's superseded review after carol's rejection: total=%d, want 0", got)
-	}
-
-	// bob is assigned again: he matches through the new pending review, and through its approval
-	listFilterMust(t, c.AssignReview("review-3", "rev-1", "bob", "gina", "", now))
-	if got := total(ListFilter{Reviewer: "bob", Status: LifecycleInReview}); got != 1 {
-		t.Errorf("bob's new pending review: total=%d, want 1", got)
-	}
-	listFilterMust(t, c.DecideReview("review-3", true, "bob", "approved", now))
-	if got := total(ListFilter{Reviewer: "bob", Status: LifecycleReadyToMerge}); got != 1 {
-		t.Errorf("bob's approved review: total=%d, want 1", got)
+		t.Fatalf("bob's old reviews matched: total=%d", got)
 	}
 }
 

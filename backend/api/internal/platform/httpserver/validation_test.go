@@ -83,14 +83,14 @@ func TestCreateChangesetBranchValidation(t *testing.T) {
 		{
 			name:           "Path traversal attempt fails",
 			sourceBranch:   "../../../etc/passwd",
-			expectStatus:   http.StatusUnprocessableEntity,
-			expectContains: "could not be resolved",
+			expectStatus:   http.StatusBadRequest,
+			expectContains: "must name a Git branch",
 		},
 		{
 			name:           "Invalid ref format fails",
 			sourceBranch:   "refs/heads/../../../etc/passwd",
-			expectStatus:   http.StatusUnprocessableEntity,
-			expectContains: "could not be resolved",
+			expectStatus:   http.StatusBadRequest,
+			expectContains: "must name a Git branch",
 		},
 	}
 

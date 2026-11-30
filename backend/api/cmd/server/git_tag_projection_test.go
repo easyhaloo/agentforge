@@ -103,6 +103,9 @@ func TestProjectTagPushes(t *testing.T) {
 	if _, ok := enqueued["refs/tags/gone"]; ok {
 		t.Fatal("tag deletion enqueued an event")
 	}
+	if len(store.branches) != 1 || store.branches[0].Ref != "refs/heads/main" || store.branches[0].New != second {
+		t.Fatalf("branch projection got %+v", store.branches)
+	}
 	if len(issues.linked) != 1 || issues.linked[0] != second {
 		t.Fatalf("branch push linked %v, want [%s]", issues.linked, second)
 	}
@@ -119,9 +122,15 @@ func TestProjectTagPushes(t *testing.T) {
 }
 
 type tagEnqueueRecorder struct {
-	enqueue func(org, repository, ref, sha string) error
+	branches []githttp.RefUpdate
+	enqueue  func(org, repository, ref, sha string) error
 }
 
 func (t *tagEnqueueRecorder) EnqueueTagRuns(ctx context.Context, org, repository, ref, sha string) error {
 	return t.enqueue(org, repository, ref, sha)
+}
+
+func (t *tagEnqueueRecorder) ProjectBranchPush(_ context.Context, _ githttp.PushEvent, update githttp.RefUpdate, _ *delivery.LocalGitProvider) error {
+	t.branches = append(t.branches, update)
+	return nil
 }

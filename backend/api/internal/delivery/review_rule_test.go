@@ -44,9 +44,8 @@ func listFilterReviewByID(t *testing.T, c *Changeset, id ID) Review {
 	return Review{}
 }
 
-// A revision has at most one active review. Once the current revision is approved, a further
-// assignment is refused and nothing changes.
-func TestAssignReviewIsRefusedOnceTheCurrentRevisionIsApproved(t *testing.T) {
+// An approval prevents reassignment to the same reviewer. Other reviewers may join.
+func TestAssignReviewIsRefusedForTheApprovingReviewer(t *testing.T) {
 	now := listFilterEpoch
 	c := listFilterReviewable(t)
 	listFilterMust(t, c.AssignReview("review-1", "rev-1", "bob", "author", "", now))
@@ -56,24 +55,14 @@ func TestAssignReviewIsRefusedOnceTheCurrentRevisionIsApproved(t *testing.T) {
 	if got, want := ErrReviewAlreadyApproved.Error(), "a review is already approved for the current revision"; got != want {
 		t.Fatalf("ErrReviewAlreadyApproved = %q, want %q", got, want)
 	}
-	refused := []struct {
-		name   string
-		assign func() error
-	}{
-		{"AssignReview to another reviewer", func() error { return c.AssignReview("review-2", "rev-1", "carol", "maintainer", "", now) }},
-		{"SubmitReview", func() error { return c.SubmitReview("review-3", "rev-1", "dave", "", now) }},
-		{"the approving reviewer again", func() error { return c.AssignReview("review-4", "rev-1", "bob", "author", "", now) }},
+	if err := c.AssignReview("review-2", "rev-1", "bob", "author", "", now); !errors.Is(err, ErrReviewAlreadyApproved) {
+		t.Fatalf("error = %v, want ErrReviewAlreadyApproved", err)
 	}
-	for _, tc := range refused {
-		t.Run(tc.name, func(t *testing.T) {
-			if err := tc.assign(); !errors.Is(err, ErrReviewAlreadyApproved) {
-				t.Fatalf("error = %v, want ErrReviewAlreadyApproved", err)
-			}
-			if after := listFilterSnapshot(t, c); !bytes.Equal(before, after) {
-				t.Fatalf("a refused assignment changed the changeset:\n before %s\n after  %s", before, after)
-			}
-		})
+	if !bytes.Equal(before, listFilterSnapshot(t, c)) {
+		t.Fatal("a refused assignment changed the changeset")
 	}
+	listFilterMust(t, c.AssignReview("review-2", "rev-1", "carol", "maintainer", "", now))
+	listFilterMust(t, c.SubmitReview("review-3", "rev-1", "dave", "", now))
 	if got := c.Lifecycle(); got != LifecycleReadyToMerge {
 		t.Fatalf("Lifecycle() = %q after the refused assignments, want ready_to_merge", got)
 	}
@@ -119,14 +108,14 @@ func TestAssignReviewSupersedesThePendingReview(t *testing.T) {
 	c := listFilterReviewable(t)
 	listFilterMust(t, c.AssignReview("review-1", "rev-1", "bob", "author", "first", now))
 	recorded := len(c.Audit)
-	listFilterMust(t, c.AssignReview("review-2", "rev-1", "carol", "maintainer", "second", now))
+	listFilterMust(t, c.AssignReview("review-2", "rev-1", "bob", "maintainer", "second", now))
 
 	if got := listFilterReviewByID(t, c, "review-1").Status; got != ReviewStale {
 		t.Fatalf("superseded review is %q, want stale", got)
 	}
 	second := listFilterReviewByID(t, c, "review-2")
-	if second.Status != ReviewPending || second.Reviewer != "carol" || second.RevisionID != "rev-1" || second.Comment != "second" {
-		t.Fatalf("new review = %+v, want a pending review of rev-1 assigned to carol", second)
+	if second.Status != ReviewPending || second.Reviewer != "bob" || second.RevisionID != "rev-1" || second.Comment != "second" {
+		t.Fatalf("new review = %+v, want a pending review of rev-1 assigned to bob", second)
 	}
 	wantAudit := []AuditEvent{
 		{Sequence: uint64(recorded + 1), Actor: "maintainer", Operation: "review.superseded", TargetID: "review-1", Outcome: "stale", At: now},
@@ -144,8 +133,8 @@ func TestAssignReviewSupersedesThePendingReview(t *testing.T) {
 }
 
 // Changesets persisted before the rule can hold several pending reviews on one revision; the next
-// assignment supersedes every one of them and leaves other decisions alone.
-func TestAssignReviewSupersedesEveryPendingReviewOfTheCurrentRevision(t *testing.T) {
+// assignment supersedes only those for the assigned reviewer.
+func TestAssignReviewSupersedesOnlyTheAssignedReviewer(t *testing.T) {
 	now := listFilterEpoch
 	c := listFilterReviewable(t)
 	c.Reviews = append(c.Reviews,
@@ -154,9 +143,9 @@ func TestAssignReviewSupersedesEveryPendingReviewOfTheCurrentRevision(t *testing
 		Review{ID: "legacy-3", RevisionID: "rev-1", Reviewer: "dave", Status: ReviewRejected, CreatedAt: now},
 	)
 	recorded := len(c.Audit)
-	listFilterMust(t, c.AssignReview("review-new", "rev-1", "erin", "author", "", now))
+	listFilterMust(t, c.AssignReview("review-new", "rev-1", "bob", "author", "", now))
 
-	for id, want := range map[ID]Status{"legacy-1": ReviewStale, "legacy-2": ReviewStale, "legacy-3": ReviewRejected, "review-new": ReviewPending} {
+	for id, want := range map[ID]Status{"legacy-1": ReviewStale, "legacy-2": ReviewPending, "legacy-3": ReviewRejected, "review-new": ReviewPending} {
 		if got := listFilterReviewByID(t, c, id).Status; got != want {
 			t.Errorf("review %s is %q, want %q", id, got, want)
 		}
@@ -165,7 +154,7 @@ func TestAssignReviewSupersedesEveryPendingReviewOfTheCurrentRevision(t *testing
 	for _, event := range c.Audit[recorded:] {
 		operations = append(operations, fmt.Sprintf("%s:%s:%s", event.Operation, event.TargetID, event.Outcome))
 	}
-	if want := []string{"review.superseded:legacy-1:stale", "review.superseded:legacy-2:stale", "review.assigned:review-new:succeeded"}; !slices.Equal(operations, want) {
+	if want := []string{"review.superseded:legacy-1:stale", "review.assigned:review-new:succeeded"}; !slices.Equal(operations, want) {
 		t.Fatalf("audit operations = %v, want %v", operations, want)
 	}
 }
@@ -203,8 +192,8 @@ func TestRejectedReviewStaysRejectedWhenAnotherIsAssigned(t *testing.T) {
 			t.Fatalf("a rejected review must not be superseded, got audit event %+v", event)
 		}
 	}
-	if got := c.Lifecycle(); got != LifecycleInReview {
-		t.Fatalf("Lifecycle() = %q, want in_review", got)
+	if got := c.Lifecycle(); got != LifecycleChangesRequested {
+		t.Fatalf("Lifecycle() = %q, want changes_requested", got)
 	}
 }
 
@@ -212,11 +201,11 @@ func TestApproveAfterSupersedeWorks(t *testing.T) {
 	now := listFilterEpoch
 	c := listFilterReviewable(t)
 	listFilterMust(t, c.AssignReview("review-1", "rev-1", "bob", "author", "", now))
-	listFilterMust(t, c.AssignReview("review-2", "rev-1", "carol", "author", "", now))
+	listFilterMust(t, c.AssignReview("review-2", "rev-1", "bob", "author", "", now))
 	if got := listFilterReviewByID(t, c, "review-1").Status; got != ReviewStale {
 		t.Fatalf("superseded review is %q, want stale", got)
 	}
-	listFilterMust(t, c.DecideReview("review-2", true, "carol", "approved", now))
+	listFilterMust(t, c.DecideReview("review-2", true, "bob", "approved", now))
 
 	if got := c.Lifecycle(); got != LifecycleReadyToMerge {
 		t.Fatalf("Lifecycle() = %q, want ready_to_merge", got)
@@ -234,7 +223,7 @@ func TestDecideOnASupersededReviewIsRefused(t *testing.T) {
 	now := listFilterEpoch
 	c := listFilterReviewable(t)
 	listFilterMust(t, c.AssignReview("review-1", "rev-1", "bob", "author", "", now))
-	listFilterMust(t, c.AssignReview("review-2", "rev-1", "carol", "author", "", now))
+	listFilterMust(t, c.AssignReview("review-2", "rev-1", "bob", "author", "", now))
 	before := listFilterSnapshot(t, c)
 
 	for _, approved := range []bool{true, false} {
@@ -432,10 +421,12 @@ func (r *listFilterReviewRun) assignReview() string {
 		want = ErrRevisionNotCurrent
 	case !slices.ContainsFunc(c.Evidence, func(e Evidence) bool { return e.RevisionID == target && e.Status == EvidenceActive }):
 		want = ErrEvidenceRequired
-	case slices.ContainsFunc(c.Reviews, func(v Review) bool { return v.RevisionID == target && v.Status == ReviewApproved }):
-		want = ErrReviewAlreadyApproved
 	case slices.ContainsFunc(c.Reviews, func(v Review) bool { return v.ID == id }):
 		want = ErrInvalidInput
+	case slices.ContainsFunc(c.Reviews, func(v Review) bool {
+		return v.RevisionID == target && v.Reviewer == reviewer && v.Status == ReviewApproved
+	}):
+		want = ErrReviewAlreadyApproved
 	}
 	reviews, audit := slices.Clone(c.Reviews), slices.Clone(c.Audit)
 	err := c.AssignReview(id, target, reviewer, actor, "", listFilterEpoch)
@@ -457,7 +448,7 @@ func (r *listFilterReviewRun) assignReview() string {
 		r.fail("%s\n  want success", description)
 	}
 
-	// Success: every pending review of the target revision is superseded, nothing else changes, and
+	// Success: every pending review of the reviewer on the target revision is superseded, nothing else changes, and
 	// the new pending review is appended.
 	if len(c.Reviews) != len(reviews)+1 {
 		r.fail("%s\n  %d reviews before, %d after", description, len(reviews), len(c.Reviews))
@@ -465,7 +456,7 @@ func (r *listFilterReviewRun) assignReview() string {
 	var wantAudit []AuditEvent
 	for i, old := range reviews {
 		expected := old
-		if old.RevisionID == target && old.Status == ReviewPending {
+		if old.RevisionID == target && old.Reviewer == reviewer && old.Status == ReviewPending {
 			expected.Status = ReviewStale
 			wantAudit = append(wantAudit, AuditEvent{Sequence: uint64(len(audit) + len(wantAudit) + 1), Actor: actor, Operation: "review.superseded", TargetID: old.ID, Outcome: "stale", At: listFilterEpoch})
 		}
@@ -484,7 +475,7 @@ func (r *listFilterReviewRun) assignReview() string {
 		r.stats.superseded++
 	}
 	for i := len(reviews) - 1; i >= 0; i-- {
-		if reviews[i].RevisionID == target {
+		if reviews[i].RevisionID == target && reviews[i].Reviewer == reviewer {
 			if reviews[i].Status == ReviewRejected {
 				r.stats.reassignedAfterReject++
 			}
@@ -495,7 +486,7 @@ func (r *listFilterReviewRun) assignReview() string {
 }
 
 // decideReview approves or rejects a review (usually the pending one, sometimes any other) and
-// checks the result against a model of the unchanged decision rules.
+// checks the result against a model of the decision rules.
 func (r *listFilterReviewRun) decideReview(approve bool) string {
 	c := r.c
 	current := c.currentRevisionID()
@@ -524,6 +515,18 @@ func (r *listFilterReviewRun) decideReview(approve bool) string {
 		want = ErrRevisionNotCurrent
 	case c.Reviews[found].Reviewer != acting:
 		want = ErrReviewForbidden
+	case approve:
+		var latest Status
+		for _, evaluation := range c.Evaluations {
+			if evaluation.RevisionID == current {
+				latest = evaluation.Status
+			}
+		}
+		if latest != EvaluationPassed {
+			want = ErrEvaluationRequired
+		} else if !slices.ContainsFunc(c.Evidence, func(e Evidence) bool { return e.RevisionID == current && e.Status == EvidenceActive }) {
+			want = ErrEvidenceRequired
+		}
 	}
 	reviews, audit := slices.Clone(c.Reviews), slices.Clone(c.Audit)
 	err := c.DecideReview(target, approve, acting, "", listFilterEpoch)
@@ -578,7 +581,7 @@ func (r *listFilterReviewRun) check() {
 	for i, review := range c.Reviews {
 		active := review.Status == ReviewPending || review.Status == ReviewApproved
 		for _, later := range c.Reviews[i+1:] {
-			if later.RevisionID != review.RevisionID {
+			if later.RevisionID != review.RevisionID || later.Reviewer != review.Reviewer {
 				continue
 			}
 			if review.Status == ReviewApproved {
@@ -590,7 +593,7 @@ func (r *listFilterReviewRun) check() {
 		}
 		// On the current revision a review only goes stale by being superseded by a later one.
 		if review.Status == ReviewStale && review.RevisionID == current {
-			later := slices.ContainsFunc(c.Reviews[i+1:], func(v Review) bool { return v.RevisionID == current })
+			later := slices.ContainsFunc(c.Reviews[i+1:], func(v Review) bool { return v.RevisionID == current && v.Reviewer == review.Reviewer })
 			recorded := slices.ContainsFunc(c.Audit, func(e AuditEvent) bool {
 				return e.Operation == "review.superseded" && e.TargetID == review.ID && e.Outcome == "stale"
 			})
@@ -638,5 +641,30 @@ func TestRandomizedReviewSequencesKeepTheStatusAndTheMergeGateInStep(t *testing.
 		if floor.got < floor.min {
 			t.Errorf("only %d %s, want at least %d", floor.got, floor.name, floor.min)
 		}
+	}
+}
+
+func TestMergeRequiresDistinctApprovalsAndResolvedRejections(t *testing.T) {
+	now := listFilterEpoch
+	c := listFilterReviewable(t)
+	c.RequiredApprovals = 2
+	listFilterMust(t, c.AssignReview("bob", "rev-1", "bob", "author", "", now))
+	listFilterMust(t, c.AssignReview("carol", "rev-1", "carol", "author", "", now))
+	listFilterMust(t, c.DecideReview("bob", true, "bob", "", now))
+	if err := c.ValidateMerge(); !errors.Is(err, ErrReviewRequired) {
+		t.Fatalf("one approval: %v", err)
+	}
+	listFilterMust(t, c.DecideReview("carol", false, "carol", "", now))
+	listFilterMust(t, c.AssignReview("dave", "rev-1", "dave", "author", "", now))
+	listFilterMust(t, c.DecideReview("dave", true, "dave", "", now))
+	listFilterMust(t, c.AssignReview("carol-retry", "rev-1", "carol", "author", "", now))
+	if err := c.ValidateMerge(); !errors.Is(err, ErrReviewRequired) || c.Lifecycle() != LifecycleChangesRequested {
+		t.Fatalf("two approvals and an unresolved rejection: %v, %s", err, c.Lifecycle())
+	}
+	listFilterMust(t, c.DecideReview("carol-retry", true, "carol", "", now))
+	listFilterMust(t, c.ValidateMerge())
+	listFilterMust(t, c.CompleteMerge("merge", "author", "main", listFilterSHA, now))
+	if err := c.CloseChangeset("author", now); !errors.Is(err, ErrInvalidTransition) {
+		t.Fatalf("close merged changeset: %v", err)
 	}
 }

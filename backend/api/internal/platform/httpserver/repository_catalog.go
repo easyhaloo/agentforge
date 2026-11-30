@@ -188,6 +188,7 @@ func (d DeliveryDependencies) updateRepositorySettings(w http.ResponseWriter, r 
 		Description               *string            `json:"description"`
 		WebCommitSignoffRequired  *bool              `json:"web_commit_signoff_required"`
 		SuggestBranchUpdate       *bool              `json:"suggest_branch_update"`
+		RequiredApprovals         *int               `json:"required_approvals"`
 		DeleteMergedBranches      *bool              `json:"delete_merged_branches"`
 		AutoCloseIssuesDisabled   *bool              `json:"auto_close_issues_disabled"`
 		IssuesDisabled            *bool              `json:"issues_disabled"`
@@ -202,7 +203,7 @@ func (d DeliveryDependencies) updateRepositorySettings(w http.ResponseWriter, r 
 	if !decodeJSON(w, r, &input) {
 		return
 	}
-	if input.MergeMethods.Specified() || input.MergeCommitMessageFormat != nil || input.SquashCommitMessageFormat != nil || input.Description != nil || input.IsTemplate != nil || input.PushRefLimit != nil || input.ProtectedRefs != nil || input.ActionsDisabled != nil || input.ActionsRetentionDays != nil || input.IssuesDisabled != nil || input.AutoCloseIssuesDisabled != nil || input.SuggestBranchUpdate != nil || input.DeleteMergedBranches != nil || input.WebCommitSignoffRequired != nil || input.RefRules != nil {
+	if input.MergeMethods.Specified() || input.MergeCommitMessageFormat != nil || input.SquashCommitMessageFormat != nil || input.Description != nil || input.IsTemplate != nil || input.PushRefLimit != nil || input.ProtectedRefs != nil || input.ActionsDisabled != nil || input.ActionsRetentionDays != nil || input.IssuesDisabled != nil || input.AutoCloseIssuesDisabled != nil || input.RequiredApprovals != nil || input.SuggestBranchUpdate != nil || input.DeleteMergedBranches != nil || input.WebCommitSignoffRequired != nil || input.RefRules != nil {
 		if input.DefaultBranch != "" || input.PreviousBranch != "" || input.UpdatedAt.IsZero() {
 			writeProblem(w, 422, "Invalid settings update", "Provide the current version and update general settings separately from the default branch")
 			return
@@ -293,6 +294,13 @@ func (d DeliveryDependencies) updateRepositorySettings(w http.ResponseWriter, r 
 				}
 			}
 			repository.RefRules = *input.RefRules
+		}
+		if input.RequiredApprovals != nil {
+			if *input.RequiredApprovals < 1 || *input.RequiredApprovals > 2147483647 {
+				writeProblem(w, 422, "Invalid required approvals", "Provide a positive 32-bit integer")
+				return
+			}
+			repository.RequiredApprovals = *input.RequiredApprovals
 		}
 		if input.SuggestBranchUpdate != nil {
 			if *input.SuggestBranchUpdate && d.repositoryHostingKind(r.Context(), repository) != "hosted" {

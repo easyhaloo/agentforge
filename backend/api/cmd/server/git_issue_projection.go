@@ -15,20 +15,20 @@ import (
 	"github.com/easyhaloo/agentforge/backend/api/internal/githttp"
 )
 
-// The projections depend on these two slices of the store, not on the concrete types, so tests
+// The projections depend on these interfaces, so tests
 // can drive the journal loop without a database.
 type issueLinker interface {
 	LinkCommitIssues(ctx context.Context, org, repository, sha, subject, message string) error
 }
 
-type tagEnqueuer interface {
+type pushProjector interface {
 	EnqueueTagRuns(ctx context.Context, org, repository, ref, sha string) error
+	ProjectBranchPush(context.Context, githttp.PushEvent, githttp.RefUpdate, *delivery.LocalGitProvider) error
 }
 
 // projectGitIssues is the single consumer of the push journal. Each event walks pushed commits
-// for issue links and then enqueues tag trigger runs for refs/tags updates, so one archive
-// rename covers both projections and no second cursor can race it for the same file.
-func projectGitIssues(ctx context.Context, git *delivery.LocalGitProvider, issues issueLinker, store tagEnqueuer, logger *slog.Logger) {
+// for issue links, projects branch revisions and enqueues tag triggers before archiving.
+func projectGitIssues(ctx context.Context, git *delivery.LocalGitProvider, issues issueLinker, store pushProjector, logger *slog.Logger) {
 	journal := filepath.Join(git.Root, ".agentforge-push-events")
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
@@ -59,7 +59,7 @@ func projectGitIssues(ctx context.Context, git *delivery.LocalGitProvider, issue
 	}
 }
 
-func projectPushEvent(ctx context.Context, journal, name string, git *delivery.LocalGitProvider, issues issueLinker, store tagEnqueuer) error {
+func projectPushEvent(ctx context.Context, journal, name string, git *delivery.LocalGitProvider, issues issueLinker, store pushProjector) error {
 	path := filepath.Join(journal, name)
 	payload, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
@@ -90,6 +90,9 @@ func projectPushEvent(ctx context.Context, journal, name string, git *delivery.L
 		case strings.HasPrefix(update.Ref, "refs/heads/"):
 			if strings.Trim(update.New, "0") == "" {
 				continue
+			}
+			if err := store.ProjectBranchPush(ctx, event, update, git); err != nil {
+				return err
 			}
 			base := update.Old
 			if strings.Trim(base, "0") == "" {

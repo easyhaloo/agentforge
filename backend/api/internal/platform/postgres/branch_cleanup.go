@@ -58,8 +58,8 @@ func (s *Store) cleanupMergedBranches(ctx context.Context, org, repo string, cha
 		var inUse bool
 		if err := tx.QueryRow(ctx, `SELECT EXISTS (
 			SELECT 1 FROM delivery_changesets WHERE organization_id=$1 AND repository=$2 AND id<>$3
-			AND state->>'merge' IS NULL AND state#>>'{pull_request,closed}'='false'
-			AND $4 IN (state#>>'{pull_request,source_branch}',state#>>'{pull_request,base_branch}')
+			AND merge_id IS NULL AND NOT closed
+			AND $4 IN (source_branch,pr_base_branch)
 		) OR EXISTS (
 			SELECT 1 FROM merge_queue_entries WHERE organization_id=$1 AND repository=$2
 			AND `+activeQueue+` AND $4 IN (source_ref,target)

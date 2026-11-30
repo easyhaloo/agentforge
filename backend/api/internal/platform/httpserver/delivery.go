@@ -170,10 +170,12 @@ type storedChangesetResponse struct {
 }
 
 type changesetListResponse struct {
-	Items  []storedChangesetResponse `json:"items"`
-	Total  int                       `json:"total"`
-	Limit  int                       `json:"limit"`
-	Offset int                       `json:"offset"`
+	Items       []storedChangesetResponse `json:"items"`
+	Total       int                       `json:"total"`
+	Limit       int                       `json:"limit"`
+	Offset      int                       `json:"offset"`
+	OpenCount   *int                      `json:"open_count,omitempty"`
+	ClosedCount *int                      `json:"closed_count,omitempty"`
 }
 
 type createChangesetRequest struct {
@@ -243,6 +245,7 @@ func newDeliveryHandler(deps DeliveryDependencies) http.Handler {
 	mux.HandleFunc("POST /api/v1/organizations/{organizationID}/changesets/{id}/merge", deps.mergeChangeset)
 	mux.HandleFunc("GET /api/v1/organizations/{organizationID}/changesets/{id}/pull-request/required-workflows", deps.getPullRequestRequiredWorkflows)
 	mux.HandleFunc("POST /api/v1/organizations/{organizationID}/changesets/{id}/pull-request/update-branch", deps.updatePullRequestBranch)
+	mux.HandleFunc("POST /api/v1/organizations/{organizationID}/changesets/{id}/state", deps.changeChangesetState)
 	mux.HandleFunc("POST /api/v1/organizations/{organizationID}/changesets/{id}/pull-request/state", deps.changePRState)
 	mux.HandleFunc("PATCH /api/v1/organizations/{organizationID}/changesets/{id}/pull-request/title", deps.changePRTitle)
 	mux.HandleFunc("POST /api/v1/organizations/{organizationID}/changesets/{id}/pull-request/comments", deps.addPRComment)
@@ -444,25 +447,43 @@ func (d DeliveryDependencies) listChangesets(w http.ResponseWriter, r *http.Requ
 		Repository: values.Get("repository"),
 		Status:     delivery.Lifecycle(values.Get("status")),
 		Reviewer:   values.Get("reviewer"),
+		Author:     values.Get("author"),
+		Sort:       delivery.ListSort(values.Get("sort")),
 		Query:      values.Get("q"),
 		State:      values.Get("state"),
+		Kind:       values.Get("kind"),
 	}
 	if filter.Status != "" && !filter.Status.Valid() {
-		writeProblem(w, http.StatusBadRequest, "Invalid status", "status must be one of draft, evaluation_pending, evaluation_failed, evidence_required, review_required, in_review, changes_requested, ready_to_merge, merged")
+		writeProblem(w, http.StatusBadRequest, "Invalid status", "status must be one of draft, evaluation_pending, evaluation_failed, evidence_required, review_required, in_review, changes_requested, ready_to_merge, merged, closed")
 		return
 	}
 	if filter.State != "" && filter.State != "open" && filter.State != "closed" {
 		writeProblem(w, http.StatusBadRequest, "Invalid state", "state must be open or closed")
 		return
 	}
+	if filter.Kind != "" && filter.Kind != "all" && filter.Kind != "pr" && filter.Kind != "changeset" {
+		writeProblem(w, http.StatusBadRequest, "Invalid kind", "kind must be all, pr, or changeset")
+		return
+	}
 	if utf8.RuneCountInString(filter.Query) > maxChangesetQueryLength {
 		writeProblem(w, http.StatusBadRequest, "Invalid query", fmt.Sprintf("q must be at most %d characters", maxChangesetQueryLength))
 		return
 	}
+	if !filter.Sort.Valid() {
+		writeProblem(w, http.StatusBadRequest, "Invalid sort", "sort must be updated-desc, created-desc, or created-asc")
+		return
+	}
+	if !utf8.ValidString(filter.Author) || strings.ContainsRune(filter.Author, 0) {
+		writeProblem(w, http.StatusBadRequest, "Invalid author", "author must be valid UTF-8 text")
+		return
+	}
+	if filter.Author == "me" {
+		filter.Author = principal.UserID
+	}
 	if filter.Reviewer == "me" {
 		filter.Reviewer = principal.UserID
 	}
-	items, total, err := d.Repository.List(r.Context(), principal.OrganizationID, filter, limit, offset)
+	items, counts, err := d.Repository.List(r.Context(), principal.OrganizationID, filter, limit, offset)
 	if errors.Is(err, delivery.ErrInvalidInput) {
 		writeProblem(w, http.StatusBadRequest, "Invalid pagination", err.Error())
 		return
@@ -471,7 +492,10 @@ func (d DeliveryDependencies) listChangesets(w http.ResponseWriter, r *http.Requ
 		writeProblem(w, http.StatusInternalServerError, "Unable to list changesets", "The changeset query failed")
 		return
 	}
-	response := changesetListResponse{Items: make([]storedChangesetResponse, 0, len(items)), Total: total, Limit: limit, Offset: offset}
+	response := changesetListResponse{Items: make([]storedChangesetResponse, 0, len(items)), Total: counts.Total, Limit: limit, Offset: offset}
+	if filter.Repository != "" {
+		response.OpenCount, response.ClosedCount = &counts.Open, &counts.Closed
+	}
 	for _, item := range items {
 		response.Items = append(response.Items, toChangesetResponse(item))
 	}
@@ -622,8 +646,13 @@ func (d DeliveryDependencies) createChangeset(w http.ResponseWriter, r *http.Req
 			writeProblem(w, http.StatusServiceUnavailable, "Git provider unavailable", "Configure the trusted Git provider before creating changesets with source branches")
 			return
 		}
-		sourceBranch := strings.TrimSpace(*input.SourceBranch)
-		revision, err := d.Git.ResolveRevision(r.Context(), principal.OrganizationID, changeset.Repository, sourceBranch)
+		sourceBranch := strings.TrimPrefix(strings.TrimSpace(*input.SourceBranch), "refs/heads/")
+		if !validPullBranch(sourceBranch) {
+			writeProblem(w, 400, "Invalid source branch", "source_branch must name a Git branch")
+			return
+		}
+		changeset.SourceBranch = sourceBranch
+		revision, err := d.Git.ResolveRevision(r.Context(), principal.OrganizationID, changeset.Repository, "refs/heads/"+sourceBranch)
 		if err != nil {
 			writeProblem(w, http.StatusUnprocessableEntity, "Source branch unavailable", "The source branch could not be resolved in the configured repository")
 			return
@@ -633,7 +662,7 @@ func (d DeliveryDependencies) createChangeset(w http.ResponseWriter, r *http.Req
 			writeProblem(w, http.StatusInternalServerError, "Unable to create revision", "An identifier could not be generated")
 			return
 		}
-		if err = changeset.AddGitRevision(delivery.ID(revisionID), revision.Ref, revision.CommitSHA, revision.ParentSHA, principal.UserID, time.Now().UTC()); err != nil {
+		if err = changeset.AddGitRevision(delivery.ID(revisionID), sourceBranch, revision.CommitSHA, revision.ParentSHA, principal.UserID, time.Now().UTC()); err != nil {
 			writeDeliveryError(w, err)
 			return
 		}
@@ -1421,6 +1450,14 @@ func (d DeliveryDependencies) lockPullRequestBranches(w http.ResponseWriter, r *
 }
 
 func (d DeliveryDependencies) changePRState(w http.ResponseWriter, r *http.Request) {
+	d.changeState(w, r, true)
+}
+
+func (d DeliveryDependencies) changeChangesetState(w http.ResponseWriter, r *http.Request) {
+	d.changeState(w, r, false)
+}
+
+func (d DeliveryDependencies) changeState(w http.ResponseWriter, r *http.Request, prOnly bool) {
 	principal, ok := d.principal(w, r, true)
 	if !ok {
 		return
@@ -1436,36 +1473,42 @@ func (d DeliveryDependencies) changePRState(w http.ResponseWriter, r *http.Reque
 	if !decodeJSON(w, r, &input) {
 		return
 	}
-	if input.Action != "ready" && input.Action != "draft" && input.Action != "close" && input.Action != "reopen" {
-		writeProblem(w, http.StatusBadRequest, "Invalid action", "action must be ready, draft, close, or reopen")
+	if input.Action != "close" && input.Action != "reopen" && !(prOnly && (input.Action == "ready" || input.Action == "draft")) {
+		detail := "action must be close or reopen"
+		if prOnly {
+			detail = "action must be ready, draft, close, or reopen"
+		}
+		writeProblem(w, http.StatusBadRequest, "Invalid action", detail)
 		return
 	}
 	stored, ok := d.load(w, r, principal.OrganizationID)
 	if !ok {
 		return
 	}
-	if stored.Changeset.PullRequest == nil {
+	if prOnly && stored.Changeset.PullRequest == nil {
 		writeProblem(w, http.StatusBadRequest, "Not a pull request", "Only pull requests support state transitions")
 		return
 	}
 	// Authorization: only author, owner or admin can transition
 	if principal.UserID != stored.Changeset.CreatedBy && principal.Role != "owner" && principal.Role != "admin" {
-		writeProblem(w, http.StatusForbidden, "Insufficient permissions", "Only the author, owner or admin can change pull request state")
+		writeProblem(w, http.StatusForbidden, "Insufficient permissions", "Only the author, owner or admin can change changeset state")
 		return
 	}
 
 	now := time.Now().UTC()
 	var err error
+	wasClosed := stored.Changeset.IsClosed()
+	auditCount := len(stored.Changeset.Audit)
 	switch input.Action {
 	case "draft":
 		err = stored.Changeset.SetDraftState(principal.UserID, now)
 	case "ready":
 		err = stored.Changeset.SetReadyState(principal.UserID, now)
 	case "close":
-		err = stored.Changeset.ClosePullRequest(principal.UserID, now)
+		err = stored.Changeset.CloseChangeset(principal.UserID, now)
 	case "reopen":
-		err = stored.Changeset.ReopenPullRequest(principal.UserID, now)
-		if _, local := d.Git.(*delivery.LocalGitProvider); err == nil && local {
+		err = stored.Changeset.ReopenChangeset(principal.UserID, now)
+		if _, local := d.Git.(*delivery.LocalGitProvider); err == nil && local && wasClosed && stored.Changeset.PullRequest != nil {
 			repo, pr := stored.Changeset.Repository, stored.Changeset.PullRequest
 			release, locked := d.lockPullRequestBranches(w, r, principal.OrganizationID, repo)
 			if !locked {
@@ -1485,6 +1528,10 @@ func (d DeliveryDependencies) changePRState(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
+	if len(stored.Changeset.Audit) == auditCount {
+		writeJSON(w, http.StatusOK, toChangesetResponse(stored))
+		return
+	}
 	updated, err := d.Repository.Update(r.Context(), principal.OrganizationID, stored.Changeset, stored.Version)
 	if err != nil {
 		writeRepositoryError(w, err)
@@ -2055,10 +2102,10 @@ func (d DeliveryDependencies) updateProfile(w http.ResponseWriter, r *http.Reque
 
 func writeDeliveryError(w http.ResponseWriter, err error) {
 	switch {
-	case errors.Is(err, delivery.ErrRevisionNotCurrent), errors.Is(err, delivery.ErrEvaluationRequired), errors.Is(err, delivery.ErrEvidenceRequired), errors.Is(err, delivery.ErrReviewRequired), errors.Is(err, delivery.ErrAlreadyMerged):
+	case errors.Is(err, delivery.ErrRevisionNotCurrent), errors.Is(err, delivery.ErrEvaluationRequired), errors.Is(err, delivery.ErrEvidenceRequired), errors.Is(err, delivery.ErrReviewRequired), errors.Is(err, delivery.ErrAlreadyMerged), errors.Is(err, delivery.ErrClosedChangeset), errors.Is(err, delivery.ErrInvalidTransition):
 		writeProblem(w, http.StatusConflict, "Delivery precondition failed", err.Error())
 	case errors.Is(err, delivery.ErrReviewAlreadyApproved):
-		writeProblem(w, http.StatusConflict, "Review already approved", "The current revision already has an approved review. Add a new revision to request another review.")
+		writeProblem(w, http.StatusConflict, "Review already approved", "This reviewer already approved the current revision.")
 	case errors.Is(err, delivery.ErrReviewForbidden):
 		writeProblem(w, http.StatusForbidden, "Review decision forbidden", err.Error())
 	case errors.Is(err, delivery.ErrInvalidInput):
