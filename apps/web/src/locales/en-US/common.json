@@ -1,4 +1,9 @@
 {
+  "displayDensity": {
+    "label": "Display density",
+    "default": "Default display density",
+    "compact": "Compact display density"
+  },
   "listSearch": {
     "me": "Me",
     "filters": "Filters",
@@ -61,6 +66,11 @@
     "saving": "Saving..."
   },
   "pagination": {
+    "label": "Pagination",
+    "pageLabel": "Page {{page}}",
+    "itemCount_one": "{{count}} item",
+    "itemCount_other": "{{count}} items",
+    "demoPage": "Page {{page}} of {{total}}",
     "page": "Page",
     "of": "of",
     "items": "items",
