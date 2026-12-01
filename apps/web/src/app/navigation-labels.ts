@@ -26,7 +26,6 @@ export const routeKeyByLabel: Record<string, string> = {
   "Trails": "navigation:routes.trails",
   "Review": "navigation:routes.review",
   "Eval": "navigation:routes.eval",
-  "Self-healing": "navigation:routes.selfHealing",
   "Memory": "navigation:routes.memory",
   "CI / CD": "navigation:routes.cicd",
   "WebIDE": "navigation:routes.webide",

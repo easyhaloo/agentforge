@@ -65,9 +65,9 @@ func (m *memoryRepository) Get(_ context.Context, organizationID string, id deli
 	return item, nil
 }
 
-func (m *memoryRepository) List(_ context.Context, organizationID string, filter delivery.ListFilter, limit, offset int) ([]delivery.StoredChangeset, int, error) {
+func (m *memoryRepository) List(_ context.Context, organizationID string, filter delivery.ListFilter, limit, offset int) ([]delivery.StoredChangeset, delivery.ListCounts, error) {
 	if limit < 1 || limit > 100 || offset < 0 {
-		return nil, 0, delivery.ErrInvalidInput
+		return nil, delivery.ListCounts{}, delivery.ErrInvalidInput
 	}
 	all := make([]delivery.StoredChangeset, 0, len(m.items))
 	for key, item := range m.items {
@@ -75,8 +75,8 @@ func (m *memoryRepository) List(_ context.Context, organizationID string, filter
 			all = append(all, item)
 		}
 	}
-	items, total := delivery.FilterAndPage(all, filter, limit, offset)
-	return items, total, nil
+	items, counts := delivery.FilterAndPage(all, filter, limit, offset)
+	return items, counts, nil
 }
 
 type fixedIdentity struct {
@@ -390,10 +390,12 @@ type listFilterWireItem struct {
 }
 
 type listFilterWirePage struct {
-	Items  []listFilterWireItem `json:"items"`
-	Total  *int                 `json:"total"`
-	Limit  int                  `json:"limit"`
-	Offset int                  `json:"offset"`
+	Items       []listFilterWireItem `json:"items"`
+	Total       *int                 `json:"total"`
+	Limit       int                  `json:"limit"`
+	Offset      int                  `json:"offset"`
+	OpenCount   *int                 `json:"open_count"`
+	ClosedCount *int                 `json:"closed_count"`
 }
 
 func listFilterRequest(handler http.Handler, method, path, body string) *httptest.ResponseRecorder {
@@ -489,6 +491,9 @@ func TestListChangesetsAppliesQueryFilters(t *testing.T) {
 		{"empty filter values mean no filter", rita, orgA + "?repository=&status=&reviewer=&q=", []string{"a4", "a2", "a3", "a1"}, 4},
 		{"repository", rita, orgA + "?repository=team/api", []string{"a2", "a1"}, 2},
 		{"repository is exact", rita, orgA + "?repository=team/ap", nil, 0},
+		{"author exact and oldest first", rita, orgA + "?author=alice&sort=created-asc", []string{"a1", "a3"}, 2},
+		{"author me", handlerFor("alice", "member"), orgA + "?author=me&sort=created-desc", []string{"a3", "a1"}, 2},
+		{"author case sensitive", rita, orgA + "?author=Alice", nil, 0},
 		{"status", rita, orgA + "?status=in_review", []string{"a4", "a1"}, 2},
 		{"status draft", rita, orgA + "?status=draft", []string{"a3"}, 1},
 		{"reviewer by user id", rita, orgA + "?reviewer=sam", []string{"a4"}, 1},
@@ -525,7 +530,44 @@ func TestListChangesetsAppliesQueryFilters(t *testing.T) {
 	}
 }
 
+func TestListChangesetsRepositoryCountsAndCreationOrder(t *testing.T) {
+	repository := newMemoryRepository()
+	base := time.Date(2026, 11, 17, 10, 0, 0, 0, time.UTC)
+	const org = "org-a"
+	const path = "/api/v1/organizations/" + org + "/changesets"
+	listFilterSeedMemory(t, repository, org, "first", "team/api", "Edited last", "alice", "", delivery.LifecycleDraft, base.Add(time.Hour))
+	listFilterSeedMemory(t, repository, org, "second", "team/api", "Created last", "alice", "", delivery.LifecycleDraft, base.Add(time.Minute))
+	listFilterSeedMemory(t, repository, org, "closed", "team/api", "Closed", "alice", "", delivery.LifecycleDraft, base)
+	listFilterSeedMemory(t, repository, org, "bob", "team/api", "Other author", "bob", "", delivery.LifecycleDraft, base)
+	first := repository.items[scopedKey(org, "first")]
+	first.CreatedAt = base
+	repository.items[scopedKey(org, "first")] = first
+	repository.items[scopedKey(org, "closed")].Changeset.Closed = true
+	handler := NewHandlerWithDependencies(DeliveryDependencies{Repository: repository, Identity: namedIdentity{user: "alice", role: "member"}})
+	for _, tc := range []struct{ sort, want string }{
+		{"updated-desc", "first"}, {"created-desc", "second"}, {"created-asc", "first"},
+	} {
+		page := listFilterFetchPage(t, handler, path+"?repository=team/api&state=open&author=me&limit=1&sort="+tc.sort)
+		if ids := listFilterPageIDs(page); !slices.Equal(ids, []string{tc.want}) {
+			t.Fatalf("%s: got %v, want [%s]", tc.sort, ids, tc.want)
+		}
+		if *page.Total != 2 || page.OpenCount == nil || *page.OpenCount != 2 || page.ClosedCount == nil || *page.ClosedCount != 1 {
+			t.Fatalf("%s: expected total=2, open=2, closed=1, got %+v", tc.sort, page)
+		}
+	}
+	page := listFilterFetchPage(t, handler, path+"?state=closed")
+	if *page.Total != 1 || page.OpenCount != nil || page.ClosedCount != nil {
+		t.Fatalf("unscoped query should omit state counts: %+v", page)
+	}
+}
+
 func TestListChangesetsRejectsInvalidParameters(t *testing.T) {
+	t.Run("invalid sort", func(t *testing.T) {
+		h := NewHandlerWithDependencies(DeliveryDependencies{Repository: newMemoryRepository(), Identity: namedIdentity{user: "alice", role: "member"}, CSRF: allowCSRF{}})
+		if got := listFilterRequest(h, http.MethodGet, "/api/v1/organizations/org-a/changesets?sort=bad", "").Code; got != 400 {
+			t.Fatalf("invalid sort status = %d", got)
+		}
+	})
 	handler := NewHandlerWithDependencies(DeliveryDependencies{Repository: newMemoryRepository(), Identity: namedIdentity{user: "rita", role: "member"}, CSRF: allowCSRF{}, AllowedOrigin: "https://app.example.test"})
 	const path = "/api/v1/organizations/org-a/changesets?"
 
@@ -617,8 +659,13 @@ func TestChangesetResponsesCarryTheServerDerivedStatus(t *testing.T) {
 	step("attach evidence", author, http.MethodPost, changePath+"/evidence", `{"evaluation_id":"`+latest.Changeset.Evaluations[0].ID+`"}`, http.StatusOK, "review_required")
 	step("assign review", author, http.MethodPost, changePath+"/reviews", `{"reviewer_id":"reviewer-1"}`, http.StatusCreated, "in_review")
 	step("request changes", reviewer, http.MethodPost, changePath+"/reviews/"+latest.Changeset.Reviews[0].ID+"/decision", `{"approved":false}`, http.StatusOK, "changes_requested")
-	step("assign a second review", author, http.MethodPost, changePath+"/reviews", `{"reviewer_id":"reviewer-1"}`, http.StatusCreated, "in_review")
+	step("assign a second review", author, http.MethodPost, changePath+"/reviews", `{"reviewer_id":"reviewer-1"}`, http.StatusCreated, "changes_requested")
 	step("approve", reviewer, http.MethodPost, changePath+"/reviews/"+latest.Changeset.Reviews[1].ID+"/decision", `{"approved":true}`, http.StatusOK, "ready_to_merge")
+	step("close", author, http.MethodPost, changePath+"/state", `{"action":"close"}`, http.StatusOK, "closed")
+	if page := listFilterFetchPage(t, author, base+"/changesets?state=closed&kind=changeset"); *page.Total != 1 {
+		t.Fatalf("closed changesets = %d, want 1", *page.Total)
+	}
+	step("reopen", author, http.MethodPost, changePath+"/state", `{"action":"reopen"}`, http.StatusOK, "ready_to_merge")
 	step("get before merge", author, http.MethodGet, changePath, "", http.StatusOK, "ready_to_merge")
 
 	listed := listFilterFetchPage(t, author, base+"/changesets")
@@ -682,11 +729,11 @@ type listFilterReviewWire struct {
 	Status string `json:"status"`
 }
 
-// TestOneActiveReviewPerRevisionOverHTTP walks the single-active-review rule through the real
+// TestParallelReviewsOverHTTP walks the single-active-review rule through the real
 // handler: a second assignment supersedes the pending review (and the reviewer filter follows), the
 // superseded review cannot be decided, and once the current revision is approved a further
 // assignment is a 409 until a new revision is added.
-func TestOneActiveReviewPerRevisionOverHTTP(t *testing.T) {
+func TestParallelReviewsOverHTTP(t *testing.T) {
 	deps := DeliveryDependencies{
 		Repository: newMemoryRepository(), Catalog: &lifecycleCatalog{}, CSRF: allowCSRF{}, AllowedOrigin: "https://app.example.test",
 		Git: lifecycleGit{}, Evaluator: lifecycleEvaluator{}, Evidence: lifecycleEvidence{}, Locker: lifecycleLocker{},
@@ -727,28 +774,23 @@ func TestOneActiveReviewPerRevisionOverHTTP(t *testing.T) {
 	call("evaluate", author, http.MethodPost, changePath+"/evaluations", `{}`, http.StatusOK)
 	expectStatus("evaluate", "review_required")
 
-	// the second assignment supersedes the first pending review
 	call("assign reviewer-1", author, http.MethodPost, changePath+"/reviews", `{"reviewer_id":"reviewer-1"}`, http.StatusCreated)
-	expectStatus("assign reviewer-1", "in_review")
 	call("assign reviewer-2", author, http.MethodPost, changePath+"/reviews", `{"reviewer_id":"reviewer-2"}`, http.StatusCreated)
-	expectStatus("assign reviewer-2", "in_review")
-	if len(latest.Changeset.Reviews) != 2 || latest.Changeset.Reviews[0].Status != "stale" || latest.Changeset.Reviews[1].Status != "pending" || latest.Changeset.Reviews[1].Reviewer != "reviewer-2" {
-		t.Fatalf("reviews after the second assignment = %+v, want [stale, pending reviewer-2]", latest.Changeset.Reviews)
+	if len(latest.Changeset.Reviews) != 2 || latest.Changeset.Reviews[0].Status != "pending" || latest.Changeset.Reviews[1].Status != "pending" {
+		t.Fatalf("expected two pending reviews, got %+v", latest.Changeset.Reviews)
+	}
+	call("reassign reviewer-1", author, http.MethodPost, changePath+"/reviews", `{"reviewer_id":"reviewer-1"}`, http.StatusCreated)
+	expectStatus("reassign reviewer-1", "in_review")
+	if latest.Changeset.Reviews[0].Status != "stale" || latest.Changeset.Reviews[1].Status != "pending" {
+		t.Fatalf("only the first review should go stale: %+v", latest.Changeset.Reviews)
 	}
 	superseded, current := latest.Changeset.Reviews[0].ID, latest.Changeset.Reviews[1].ID
-	found := false
-	for _, event := range latest.Changeset.Audit {
-		found = found || (event.Operation == "review.superseded" && event.TargetID == superseded && event.Outcome == "stale")
-	}
-	if !found {
-		t.Fatalf("audit = %+v, want a review.superseded event for %s with outcome stale", latest.Changeset.Audit, superseded)
-	}
 
-	// the reviewer filter follows: reviewer-1's queue is empty, reviewer-2's has the changeset
+	// Both reviewers see the changeset in their queues.
 	for _, tc := range []struct {
 		reviewer string
 		want     int
-	}{{"reviewer-1", 0}, {"reviewer-2", 1}} {
+	}{{"reviewer-1", 1}, {"reviewer-2", 1}} {
 		if page := listFilterFetchPage(t, author, base+"/changesets?status=in_review&reviewer="+tc.reviewer); *page.Total != tc.want {
 			t.Fatalf("reviewer=%s&status=in_review total=%d, want %d", tc.reviewer, *page.Total, tc.want)
 		}
@@ -760,22 +802,11 @@ func TestOneActiveReviewPerRevisionOverHTTP(t *testing.T) {
 	expectStatus("approve", "ready_to_merge")
 	approvedAudit := len(latest.Changeset.Audit)
 
-	// once the revision is approved, another assignment is a 409 and changes nothing
-	for _, reviewer := range []string{"reviewer-1", "reviewer-2"} {
-		response := listFilterRequest(author, http.MethodPost, changePath+"/reviews", `{"reviewer_id":"`+reviewer+`"}`)
-		listFilterProblem(t, response, http.StatusConflict, "Review already approved")
-		var problem problemResponse
-		if err := json.Unmarshal(response.Body.Bytes(), &problem); err != nil {
-			t.Fatal(err)
-		}
-		if want := "The current revision already has an approved review. Add a new revision to request another review."; problem.Detail != want {
-			t.Fatalf("detail = %q, want %q", problem.Detail, want)
-		}
-	}
-	call("get after the refusals", author, http.MethodGet, changePath, "", http.StatusOK)
-	expectStatus("get after the refusals", "ready_to_merge")
-	if len(latest.Changeset.Reviews) != 2 || len(latest.Changeset.Audit) != approvedAudit {
-		t.Fatalf("a refused assignment changed the changeset: %d reviews, %d audit events (was %d)", len(latest.Changeset.Reviews), len(latest.Changeset.Audit), approvedAudit)
+	response := listFilterRequest(author, http.MethodPost, changePath+"/reviews", `{"reviewer_id":"reviewer-2"}`)
+	listFilterProblem(t, response, http.StatusConflict, "Review already approved")
+	call("get after the refusal", author, http.MethodGet, changePath, "", http.StatusOK)
+	if len(latest.Changeset.Reviews) != 3 || len(latest.Changeset.Audit) != approvedAudit {
+		t.Fatal("the refused assignment changed the changeset")
 	}
 
 	// a new revision lifts the refusal

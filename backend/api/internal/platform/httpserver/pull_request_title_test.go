@@ -66,7 +66,7 @@ func TestPullRequestTitlePostgres(t *testing.T) {
 		{"missing CSRF header", "member", "author", "open", valid, "Original", 403},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			changeset, err := delivery.NewChangeset(delivery.ID(strings.ReplaceAll(tc.name, " ", "-")), "owner/repo", "Original", "author", time.Now().UTC())
+			changeset, err := delivery.NewChangeset(delivery.ID(strings.ReplaceAll(tc.name, " ", "-")), "owner/repo", "Original", "author", time.Now().UTC().Truncate(time.Microsecond))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -107,6 +107,7 @@ func TestPullRequestTitlePostgres(t *testing.T) {
 			}
 
 			want := *changeset
+			want.Closed = changeset.IsClosed()
 			want.Title = tc.wantTitle
 			wantVersion := created.Version
 			if want.Title != changeset.Title {
@@ -123,7 +124,7 @@ func TestPullRequestTitlePostgres(t *testing.T) {
 				}
 				if response.Version != stored.Version || response.Status != string(stored.Changeset.Lifecycle()) ||
 					!response.CreatedAt.Equal(stored.CreatedAt) || !response.UpdatedAt.Equal(stored.UpdatedAt) ||
-					!reflect.DeepEqual(response.Changeset, stored.Changeset) {
+					!sameChangesetJSON(t, response.Changeset, stored.Changeset) {
 					t.Fatalf("response differs from persisted Changeset: %s", res.Body.String())
 				}
 			}
@@ -152,4 +153,17 @@ func TestPullRequestTitlePostgres(t *testing.T) {
 			}
 		})
 	}
+}
+
+func sameChangesetJSON(t *testing.T, a, b *delivery.Changeset) bool {
+	t.Helper()
+	left, err := json.Marshal(a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	right, err := json.Marshal(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(left) == string(right)
 }

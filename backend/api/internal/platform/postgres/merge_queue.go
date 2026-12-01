@@ -137,22 +137,26 @@ func lockCandidatePullRequest(ctx context.Context, tx pgx.Tx, org, repo, target 
 	if source.SHA == "" {
 		return delivery.Changeset{}, delivery.Revision{}, execution.ErrInputs
 	}
-	rows, err := tx.Query(ctx, `SELECT state FROM delivery_changesets
-		WHERE organization_id=$1 AND repository=$2
-		  AND state->'pull_request'->>'base_branch'=$3 AND state->'pull_request'->>'source_branch'=$4
-		  AND state->'pull_request'->>'closed'='false' AND state->>'merge' IS NULL
-		  AND state->'revisions'->-1->>'commit_sha'=$5
-		LIMIT 2 FOR SHARE`, org, repo, target, source.Ref, source.SHA)
+	rows, err := tx.Query(ctx, `SELECT c.id FROM delivery_changesets c
+        JOIN delivery_changeset_revisions r ON (r.organization_id,r.changeset_id,r.id)=(c.organization_id,c.id,c.current_revision_id)
+        WHERE c.organization_id=$1 AND c.repository=$2 AND c.is_pull_request
+          AND c.pr_base_branch=$3 AND c.pr_source_branch=$4 AND NOT c.closed AND c.merge_id IS NULL
+          AND r.commit_sha=$5 LIMIT 2 FOR SHARE OF c`, org, repo, target, source.Ref, source.SHA)
 	if err != nil {
 		return delivery.Changeset{}, delivery.Revision{}, fmt.Errorf("find pull request for candidate: %w", err)
 	}
-	pull, err := pgx.CollectExactlyOneRow(rows, pgx.RowTo[delivery.Changeset])
+	id, err := pgx.CollectExactlyOneRow(rows, pgx.RowTo[delivery.ID])
 	if errors.Is(err, pgx.ErrNoRows) || errors.Is(err, pgx.ErrTooManyRows) {
 		return delivery.Changeset{}, delivery.Revision{}, noPull
 	}
 	if err != nil {
-		return delivery.Changeset{}, delivery.Revision{}, fmt.Errorf("read pull request for candidate: %w", err)
+		return delivery.Changeset{}, delivery.Revision{}, err
 	}
+	stored, err := getChangeset(ctx, tx, org, id)
+	if err != nil {
+		return delivery.Changeset{}, delivery.Revision{}, err
+	}
+	pull := *stored.Changeset
 	revision, ok := pull.CurrentRevision()
 	if !ok || revision.ID == "" || revision.Ref != source.Ref || revision.CommitSHA != source.SHA {
 		return delivery.Changeset{}, delivery.Revision{}, noPull

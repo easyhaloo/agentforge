@@ -137,7 +137,16 @@ func (d DeliveryDependencies) mergeNativePull(w http.ResponseWriter, r *http.Req
 		writeProblem(w, 500, "Unable to record merge", "An identifier could not be generated")
 		return
 	}
-	intent := delivery.PullMergeIntent{ID: delivery.ID(id), RevisionID: revision.ID, Actor: actor, CreatedAt: time.Now().UTC(), Candidate: candidate}
+	intent := delivery.PullMergeIntent{ID: delivery.ID(id), RevisionID: revision.ID, Actor: actor, CreatedAt: time.Now().UTC(), Candidate: candidate, Strategy: strategy}
+	if message != nil && strategy != "rebase" {
+		resolved, err := git.DefaultPullMergeMessage(ctx, org, c.Repository, strategy, baseSHA, revision.CommitSHA, message)
+		if err != nil {
+			writeProblem(w, 409, "Git merge rejected", "The merge commit message could not be resolved")
+			return
+		}
+		intent.MergeMessageTitle, intent.MergeMessageBody = resolved.Title, resolved.Body
+	}
+
 	// Compare-and-set fences the policy-checked Changeset version. Comment mutations
 	// cannot commit while the intent is present, including during receipt recovery.
 	if err := store.WritePullMergeIntent(ctx, org, c.ID, stored.Version, &intent); err != nil {

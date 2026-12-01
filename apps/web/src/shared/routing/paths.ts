@@ -12,7 +12,6 @@ export const flatPaths = {
   overview: "/",
   projects: "/projects", // Compatibility entry for links without organization context.
   workspaces: "/workspaces",
-  selfHealing: "/self-healing",
   memory: "/memory",
   security: "/security",
   governance: "/governance",
@@ -82,7 +81,7 @@ export function repositoryChangesetsPath(handle: string, repository: string, opt
 }
 
 /** The parts of a changeset. Each one is a route, so every step of the lifecycle is linkable. */
-export const changesetTabs = ["overview", "revisions", "evaluation", "review", "merge"] as const;
+export const changesetTabs = ["overview", "revisions", "evaluation", "review", "files", "merge"] as const;
 export type ChangesetTab = typeof changesetTabs[number];
 
 /** The changeset detail page; the overview is the page itself, the other parts are a suffix. */

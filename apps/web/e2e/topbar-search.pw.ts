@@ -55,7 +55,7 @@ test("searches scoped issues and keeps closed results after opening the result l
   await panel.getByRole("option", { name: "View all matching issues" }).click();
   await expect(page).toHaveURL("/orgs/demo/issues?q=documentation&state=all");
   await page.reload();
-  await expect(page.getByPlaceholder("Search issues...")).toHaveValue("documentation");
+  await expect(page.getByPlaceholder("Search issues...")).toHaveValue("documentation state:all");
   await expect(page.getByRole("link", { name: issueTitle })).toBeVisible();
 
   await page.getByRole("button", { name: searchLabel }).click();

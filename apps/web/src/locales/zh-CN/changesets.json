@@ -16,6 +16,9 @@
     "descriptionLabel": "描述",
     "descriptionPlaceholder": "此变更应该完成什么？",
     "repositoryLabel": "代码仓库",
+    "branchLabel": "初始分支（可选）",
+    "noBranch": "不指定初始分支",
+    "branchesUnavailable": "无法加载分支。仍可创建不指定初始分支的变更集。",
     "createButton": "新建",
     "okButton": "新建资源",
     "newResourceEyebrow": "新资源",
@@ -36,7 +39,13 @@
     "emptyDefault": "暂无变更集。",
     "dataSource": "来自组织 API 的数据",
     "footer_one": "{{count}} / {{total}} 个变更集",
-    "footer_other": "{{count}} / {{total}} 个变更集"
+    "footer_other": "{{count}} / {{total}} 个变更集",
+    "typeFilter": "类型",
+    "statusFilter": "状态",
+    "repositoryFilter": "仓库",
+    "reviewerFilter": "评审人",
+    "filterByKind": "筛选类型",
+    "branches": "{{source}} → {{base}}"
   },
   "columns": {
     "changeset": "变更集",
@@ -51,12 +60,13 @@
     "revisions": "修订版本",
     "evaluation": "评估",
     "review": "审查",
-    "merge": "合并"
+    "merge": "合并",
+    "files": "文件"
   },
   "reviewStatus": {
     "pending": "待处理",
     "approved": "已批准",
-    "rejected": "已拒绝",
+    "rejected": "已请求修改",
     "stale": "已失效"
   },
   "detail": {
@@ -70,8 +80,8 @@
     "noReviewAssigned": "尚未指派审查。",
     "auditTitle": "生命周期审计",
     "auditEntry": "{{actor}} · {{at}}",
-    "resolveRefLabel": "解析 Git ref",
-    "refPlaceholder": "分支、标签或提交 SHA",
+    "resolveRefLabel": "分支或标签",
+    "refPlaceholder": "选择分支或标签",
     "addRevisionButton": "添加修订版本",
     "revisionsTitle": "修订版本",
     "currentRevisionBadge": "当前修订版本",
@@ -82,8 +92,8 @@
     "evidencePending": "评估通过后会自动生成证据。",
     "evidenceVerified": "已验证的产物",
     "evidenceAwaiting": "等待评估通过",
-    "assignReviewLabel": "指派审查（活跃成员 ID）",
-    "reviewerPlaceholder": "审查人用户 ID",
+    "assignReviewLabel": "组织成员",
+    "reviewerPlaceholder": "选择评审人",
     "reviewCommentPlaceholder": "审查说明（可选）",
     "assignReviewButton": "指派审查",
     "reviewDecisionTitle": "审查结论",
@@ -94,7 +104,15 @@
     "mergeTargetLabel": "合并目标",
     "mergeButton": "合并变更集",
     "mergedAs": "已合并为 {{commit}}，合并到 {{ref}}",
-    "viewFilesInWebIDE": "在 WebIDE 中查看文件"
+    "viewFilesInWebIDE": "在 WebIDE 中查看文件",
+    "refKind": {
+      "branch": "分支 · {{name}}",
+      "tag": "标签 · {{name}}"
+    },
+    "noRefs": "没有可用的分支或标签。",
+    "noEligibleReviewers": "没有符合条件的评审人。",
+    "diffBase": "与 {{base}}（{{sha}}）比较 · 只读",
+    "noDiffBase": "没有可用的对比基线。"
   },
   "notify": {
     "revisionResolved": "Git 修订版本已解析并持久化。",
@@ -112,7 +130,9 @@
     "loadFailed": "无法加载交付数据",
     "listFailed": "无法加载变更集",
     "detailLoadFailed": "无法加载该变更集",
-    "operationFailed": "交付操作失败"
+    "operationFailed": "交付操作失败",
+    "refsFailed": "无法读取仓库分支和标签",
+    "membersFailed": "无法读取组织成员"
   },
   "status": {
     "draft": "草稿",
@@ -123,7 +143,8 @@
     "in_review": "审查中",
     "changes_requested": "需要修改",
     "ready_to_merge": "准备合并",
-    "merged": "已合并"
+    "merged": "已合并",
+    "closed": "已关闭"
   },
   "lifecycle": {
     "repository": "代码仓库",
@@ -152,7 +173,9 @@
       "pull_request_ready": "标记为待评审",
       "pull_request_closed": "关闭拉取请求",
       "pull_request_reopened": "重新打开拉取请求",
-      "pull_request_title_changed": "修改了拉取请求标题"
+      "pull_request_title_changed": "修改了拉取请求标题",
+      "changeset_closed": "已关闭变更集",
+      "changeset_reopened": "已重新打开变更集"
     },
     "outcomes": {
       "succeeded": "成功",
@@ -161,5 +184,34 @@
       "rejected": "要求修改",
       "stale": "已失效"
     }
+  },
+  "kind": {
+    "all": "全部类型",
+    "pr": "PR",
+    "changeset": "变更集"
+  },
+  "gate": {
+    "title": "门禁检查清单",
+    "passed": "通过",
+    "blocked": "受阻",
+    "noRevision": "请先添加版本。",
+    "noEvaluation": "当前版本尚无通过的评估。",
+    "evaluationFailed": "当前版本的评估未通过。",
+    "evaluationPassed": "当前版本的评估已通过。",
+    "evidenceActive": "当前评估具有有效证据。",
+    "noEvidence": "当前评估缺少有效证据。",
+    "reviewRejected": "评审人已请求修改。",
+    "reviewNeedsEvidence": "评审批准需要当前版本的有效证据。",
+    "approvalsMet": "已获 {{approvals}} / {{required}} 个批准。",
+    "approvalsMissing": "已获 {{approvals}} / {{required}} 个批准，仍需评审。",
+    "closed": "变更集已关闭。重新打开后才能继续交付。"
+  },
+  "state": {
+    "close": "关闭变更集",
+    "reopen": "重新打开变更集",
+    "closeConfirm": "关闭后将暂停交付。可以稍后重新打开此变更集。",
+    "reopenConfirm": "重新打开后可继续交付。",
+    "closeDone": "变更集已关闭。",
+    "reopenDone": "变更集已重新打开。"
   }
 }

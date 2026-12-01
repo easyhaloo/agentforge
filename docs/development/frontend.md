@@ -90,7 +90,6 @@ Mock and fixture pages stay flat (browsable without session):
 /projects
 /workspaces
 /stacks
-/self-healing
 /memory
 /pipelines
 /security
@@ -98,6 +97,8 @@ Mock and fixture pages stay flat (browsable without session):
 /usage
 /dev/ui
 ```
+
+The browser-local self-healing delivery demo is in `/dev/ui` under **Full delivery demo**.
 
 The overview (`/`) and personal settings (`/settings`) also require a session. Protected routes redirect to `/login` on a session check returning `401`, preserving the requested path, query, and fragment.
 

@@ -127,6 +127,9 @@ func TestProjectTagAndBranchPushes(t *testing.T) {
 	if !slices.Equal(issues.linked, []string{second, second}) {
 		t.Fatalf("branch pushes linked %v, want [%s %s]", issues.linked, second, second)
 	}
+	if len(store.projected) != 2 || store.projected[0].Ref != "refs/heads/main" || store.projected[1].Ref != "refs/heads/feat/new" {
+		t.Fatalf("branch revisions projected %+v, want main and feat/new", store.projected)
+	}
 	if _, err := os.Stat(filepath.Join(journal, "projected", "evt1.json")); err != nil {
 		t.Fatalf("event was not archived: %v", err)
 	}
@@ -143,6 +146,7 @@ type branchEnqueueCall struct {
 type triggerEnqueueRecorder struct {
 	enqueueTag func(org, repository, ref, sha string) error
 	branches   []branchEnqueueCall
+	projected  []githttp.RefUpdate
 	branchErr  error
 }
 
@@ -155,5 +159,13 @@ func (r *triggerEnqueueRecorder) EnqueuePushRuns(ctx context.Context, org, repos
 		return r.branchErr
 	}
 	r.branches = append(r.branches, branchEnqueueCall{org, repository, pushID, githttp.RefUpdate{Ref: ref, Old: old, New: sha}})
+	return nil
+}
+
+func (r *triggerEnqueueRecorder) ProjectBranchPush(_ context.Context, _ githttp.PushEvent, update githttp.RefUpdate, _ *delivery.LocalGitProvider) error {
+	if r.branchErr != nil {
+		return r.branchErr
+	}
+	r.projected = append(r.projected, update)
 	return nil
 }

@@ -1,4 +1,24 @@
 {
+  "listSearch": {
+    "me": "Me",
+    "filters": "Filters",
+    "searchOptions": "Search options",
+    "noOptions": "No matching options",
+    "open": "Open",
+    "closed": "Closed",
+    "author": "Author",
+    "sort": "Sort",
+    "clear": "Clear filter",
+    "recentlyUpdated": "Recently updated",
+    "newest": "Newest",
+    "oldest": "Oldest",
+    "demoTitle": "List search and filters (demo)",
+    "demoQuery": "Submitted query: {{query}}",
+    "demoApply": "Apply",
+    "reviews": "Reviews",
+    "allOpen": "Open items",
+    "allClosed": "Closed items"
+  },
   "resourceDemoNotice": "This page shows sample data. Changes are stored in this browser only.",
   "resourceActions": {
     "project": "New project",
@@ -257,6 +277,7 @@
       "seedEvidence_other": "{{id}} passed {{count}} checks"
     },
     "healing": {
+      "demoTitle": "Self-healing delivery demo",
       "localNotice": "Local demo. Uses sample data stored in this browser.",
       "revision": "Revision {{number}}",
       "pending": "Awaiting evaluation",

@@ -658,30 +658,10 @@
 }
 
 .issues-main { display: grid; gap: 16px; min-width: 0; }
-.issues-header,
-.issues-toolbar,
-.issues-states,
-.issues-filters,
 .issues-footer,
 .issues-pagination { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.issues-header, .issues-toolbar, .issues-footer { justify-content: space-between; }
-.issues-header h2 { margin: 0; font-size: 24px; line-height: 1.25; }
-.issues-footer { color: var(--af-color-text-secondary); font-size: 12px; }
-.issues-results { border: 1px solid var(--af-color-border); border-radius: var(--af-radius-md); }
-.issues-toolbar {
-  padding: 8px;
-  border-bottom: 1px solid var(--af-color-border);
-  border-radius: var(--af-radius-md) var(--af-radius-md) 0 0;
-  background: var(--af-color-surface-raised);
-}
-.issues-toolbar .issues-state,
-.issues-filters .af-select-trigger { background: transparent; border-color: transparent; }
-.issues-toolbar .issues-state[aria-pressed="true"] {
-  background: var(--af-color-primary-subtle);
-  color: var(--af-color-primary);
-}
-.issues-filters > .af-field { max-width: 100%; }
-.issue-count { font-size: 12px; color: var(--af-color-text-secondary); }
+.issues-heading { margin: 0; font-size: 24px; line-height: 1.25; }
+.issues-footer { justify-content: space-between; color: var(--af-color-text-secondary); font-size: 12px; }
 .issues-message { margin: 0; padding: 32px 16px; text-align: center; }
 .issues-list { list-style: none; margin: 0; padding: 0; }
 .issue-list-item {

@@ -1,4 +1,4 @@
-import { Activity, Bell, ArrowDownUp, Boxes, BrainCircuit, CheckCircle2, Code2, CircleDot, GitBranch, GitCommitHorizontal, GitPullRequest, LayoutDashboard, LockKeyhole, PanelsTopLeft, Settings, ShieldCheck, Terminal, Workflow, Zap, Users, type LucideIcon } from "lucide-react";
+import { Bell, ArrowDownUp, Boxes, BrainCircuit, CheckCircle2, Code2, CircleDot, GitBranch, GitCommitHorizontal, GitPullRequest, LayoutDashboard, LockKeyhole, PanelsTopLeft, Settings, ShieldCheck, Terminal, Workflow, Zap, Users, type LucideIcon } from "lucide-react";
 import { flatPaths, orgPath, repositorySections, type OrgSection } from "../shared/routing";
 
 /**
@@ -25,7 +25,6 @@ export const navigationItems: readonly NavigationItem[] = [
   { group: "COORDINATION", label: "Trails", icon: Workflow, orgPath: inOrganization("trails") },
   { group: "COORDINATION", label: "Review", icon: GitPullRequest, orgPath: inOrganization("review") },
   { group: "COORDINATION", label: "Eval", icon: CheckCircle2, orgPath: inOrganization("eval") },
-  { group: "COORDINATION", label: "Self-healing", icon: Activity, path: flatPaths.selfHealing },
   { group: "INTELLIGENCE", label: "Memory", icon: BrainCircuit, path: flatPaths.memory },
   { group: "INTELLIGENCE", label: "CI / CD", icon: Zap, orgPath: inOrganization("pipelines") },
   { group: "DEVELOPER", label: "WebIDE", icon: Code2, orgPath: inOrganization("webide") },

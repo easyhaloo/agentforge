@@ -24,17 +24,17 @@ describe("changeset list filters", () => {
   });
 
   it("reads the status filter from the URL", () => {
-    expect(renderPage("/orgs/demo/changesets?status=in_review")).toContain('af-select-trigger__label">In review</span>');
+    expect(renderPage("/orgs/demo/changesets?status=in_review")).toContain('value="status:in_review"');
   });
 
   it("shows no status filter as selected when the URL carries none", () => {
-    expect(renderPage("/orgs/demo/changesets")).toContain('af-select-trigger__label">All statuses</span>');
+    expect(renderPage("/orgs/demo/changesets")).not.toMatch(/is-selected[^>]*aria-label="Filter by status"/);
   });
 
   it("renders the list in the language the reader chose", async () => {
     await i18n.changeLanguage("zh-CN");
     try {
-      expect(renderPage("/orgs/demo/changesets")).toContain('af-select-trigger__label">全部状态</span>');
+      expect(renderPage("/orgs/demo/changesets")).toContain('>状态<svg');
     } finally {
       await i18n.changeLanguage("en-US");
     }

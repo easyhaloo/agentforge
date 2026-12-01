@@ -1,6 +1,7 @@
 package delivery
 
 import (
+	"errors"
 	"testing"
 	"time"
 )
@@ -59,6 +60,40 @@ func TestChangesetLifecycleStatus(t *testing.T) {
 	newRevisionEvidence := concat(newRevisionEvaluated, []step{evidence("ev-2", "rev-2", "eval-2")})
 	newRevisionInReview := concat(newRevisionEvidence, []step{review("review-2", "rev-2", "reviewer")})
 
+	t.Run("approval rechecks the current evaluation and evidence", func(t *testing.T) {
+		c := build(t, concat(inReview, []step{evaluation("eval-fail", "rev-1", EvaluationFailed)}))
+		approve := decision("review-1", true, "reviewer")
+		auditLen := len(c.Audit)
+		if err := approve(c); !errors.Is(err, ErrEvaluationRequired) {
+			t.Fatalf("approve after failed evaluation = %v, want %v", err, ErrEvaluationRequired)
+		}
+		if c.Reviews[0].Status != ReviewPending || len(c.Audit) != auditLen {
+			t.Fatal("blocked approval changed the pending review or audit trail")
+		}
+		if err := decision("review-1", false, "reviewer")(c); err != nil {
+			t.Fatalf("request changes after failed evaluation: %v", err)
+		}
+
+		c = build(t, concat(inReview, []step{
+			evaluation("eval-fail", "rev-1", EvaluationFailed),
+			evaluation("eval-retry", "rev-1", EvaluationPassed),
+		}))
+		if got := c.Lifecycle(); got != LifecycleInReview {
+			t.Fatalf("re-evaluation with active evidence = %s, want %s", got, LifecycleInReview)
+		}
+		c.Evidence[0].Status = EvidenceStale
+		if err := approve(c); !errors.Is(err, ErrEvidenceRequired) {
+			t.Fatalf("approve with stale evidence = %v, want %v", err, ErrEvidenceRequired)
+		}
+		c.Evidence[0].Status = EvidenceActive
+		if err := approve(c); err != nil {
+			t.Fatalf("approve after passed re-evaluation with active evidence: %v", err)
+		}
+		if got := c.Lifecycle(); got != LifecycleReadyToMerge {
+			t.Fatalf("lifecycle after approval = %s, want %s", got, LifecycleReadyToMerge)
+		}
+	})
+
 	t.Run("states", func(t *testing.T) {
 		cases := []struct {
 			name  string
@@ -81,10 +116,10 @@ func TestChangesetLifecycleStatus(t *testing.T) {
 			{"stale review does not satisfy the new revision", newRevisionEvidence, LifecycleReviewRequired},
 			{"new revision pending review", newRevisionInReview, LifecycleInReview},
 			{"new revision approved", concat(newRevisionInReview, []step{decision("review-2", true, "reviewer")}), LifecycleReadyToMerge},
-			{"rejected then reassigned and pending", concat(inReview, []step{decision("review-1", false, "reviewer"), review("review-2", "rev-1", "reviewer-2")}), LifecycleInReview},
-			{"rejected then reassigned and approved", concat(inReview, []step{decision("review-1", false, "reviewer"), review("review-2", "rev-1", "reviewer-2"), decision("review-2", true, "reviewer-2")}), LifecycleReadyToMerge},
-			{"assigning while a review is pending supersedes it", concat(inReview, []step{review("review-2", "rev-1", "reviewer-2")}), LifecycleInReview},
-			{"approved after the first review was superseded", concat(inReview, []step{review("review-2", "rev-1", "reviewer-2"), decision("review-2", true, "reviewer-2")}), LifecycleReadyToMerge},
+			{"rejected then reassigned and pending", concat(inReview, []step{decision("review-1", false, "reviewer"), review("review-2", "rev-1", "reviewer")}), LifecycleChangesRequested},
+			{"rejected then reassigned and approved", concat(inReview, []step{decision("review-1", false, "reviewer"), review("review-2", "rev-1", "reviewer"), decision("review-2", true, "reviewer")}), LifecycleReadyToMerge},
+			{"assigning while a review is pending supersedes it", concat(inReview, []step{review("review-2", "rev-1", "reviewer")}), LifecycleInReview},
+			{"approved after the first review was superseded", concat(inReview, []step{review("review-2", "rev-1", "reviewer"), decision("review-2", true, "reviewer")}), LifecycleReadyToMerge},
 		}
 		for _, tc := range cases {
 			t.Run(tc.name, func(t *testing.T) {
@@ -140,18 +175,22 @@ func TestChangesetLifecycleAgreesWithTheMergeGateOnALegacySecondReview(t *testin
 			// The state the released API could persist: a second review assigned after the approval.
 			c.Reviews = append(c.Reviews, Review{ID: "review-2", RevisionID: "rev-1", Reviewer: "carol", Status: tc.later, CreatedAt: now})
 
-			if err := c.ValidateMerge(); err != nil {
-				t.Fatalf("ValidateMerge() = %v, want nil: the current revision has an approved review", err)
+			want := LifecycleReadyToMerge
+			if tc.later == ReviewRejected {
+				want = LifecycleChangesRequested
 			}
-			if got := c.Lifecycle(); got != LifecycleReadyToMerge {
-				t.Fatalf("Lifecycle() = %q, want ready_to_merge: the merge gate accepts this changeset", got)
+			if err := c.ValidateMerge(); (err == nil) != (want == LifecycleReadyToMerge) {
+				t.Fatalf("ValidateMerge() = %v, want lifecycle %s", err, want)
+			}
+			if got := c.Lifecycle(); got != want {
+				t.Fatalf("Lifecycle() = %q, want %q", got, want)
 			}
 		})
 	}
 }
 
 func TestChangesetLifecycleValid(t *testing.T) {
-	for _, value := range []string{"draft", "evaluation_pending", "evaluation_failed", "evidence_required", "review_required", "in_review", "changes_requested", "ready_to_merge", "merged"} {
+	for _, value := range []string{"draft", "evaluation_pending", "evaluation_failed", "evidence_required", "review_required", "in_review", "changes_requested", "ready_to_merge", "closed", "merged"} {
 		if !Lifecycle(value).Valid() {
 			t.Errorf("Lifecycle(%q).Valid() = false, want true", value)
 		}

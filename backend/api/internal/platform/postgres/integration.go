@@ -164,17 +164,16 @@ func (s *Store) promoteIntegration(ctx context.Context, org, id, actor, sha stri
 			}
 		}
 	}
-	rows, err := tx.Query(ctx, `SELECT state FROM delivery_changesets WHERE organization_id=$1 AND repository=$2 AND EXISTS (SELECT FROM jsonb_array_elements(COALESCE(NULLIF(state->'revisions','null'::jsonb),'[]'::jsonb)) r WHERE r->>'commit_sha'=ANY($3::text[]))`, org, candidate.Repository, commits)
-	if err != nil {
-		return err
-	}
-	changesets, err := pgx.CollectRows(rows, pgx.RowTo[delivery.Changeset])
+	changesets, err := queryChangesets(ctx, tx, org, `organization_id=$1 AND repository=$2 AND EXISTS (
+        SELECT 1 FROM delivery_changeset_revisions r WHERE (r.organization_id,r.changeset_id)=(delivery_changesets.organization_id,delivery_changesets.id)
+        AND r.commit_sha=ANY($3::text[])) ORDER BY id`, candidate.Repository, commits)
 	if err != nil {
 		return err
 	}
 	if rewritten {
 		source := candidate.Sources[0]
-		changesets = slices.DeleteFunc(changesets, func(c delivery.Changeset) bool {
+		changesets = slices.DeleteFunc(changesets, func(stored delivery.StoredChangeset) bool {
+			c := stored.Changeset
 			pull := c.PullRequest
 			return pull == nil || pull.Closed || pull.BaseBranch != candidate.Target.Ref || pull.SourceBranch != source.Ref
 		})
@@ -188,7 +187,8 @@ func (s *Store) promoteIntegration(ctx context.Context, org, id, actor, sha stri
 			return pullRequestRule
 		}
 		for _, source := range candidate.Sources {
-			qualified := slices.ContainsFunc(changesets, func(c delivery.Changeset) bool {
+			qualified := slices.ContainsFunc(changesets, func(stored delivery.StoredChangeset) bool {
+				c := stored.Changeset
 				pull := c.PullRequest
 				if pull == nil || pull.BaseBranch != candidate.Target.Ref || pull.SourceBranch != source.Ref {
 					return false
@@ -206,8 +206,8 @@ func (s *Store) promoteIntegration(ctx context.Context, org, id, actor, sha stri
 		}
 	}
 	checks := githttp.BranchRequiredWorkflows(rules, candidate.Target.Ref, candidate.Target.Ref)
-	for i := range changesets {
-		c := &changesets[i]
+	for _, stored := range changesets {
+		c := stored.Changeset
 		revision, ok := c.CurrentRevision()
 		if !ok || !slices.Contains(commits, revision.CommitSHA) {
 			return pipeline.ErrConflict
@@ -227,12 +227,11 @@ func (s *Store) promoteIntegration(ctx context.Context, org, id, actor, sha stri
 		if err = c.CompleteMerge(delivery.ID(id), actor, candidate.Target.Ref, sha, time.Now().UTC()); err != nil {
 			return pipeline.ErrConflict
 		}
-		result, err := tx.Exec(ctx, `UPDATE delivery_changesets SET state=$3,version=version+1,updated_at=now() WHERE organization_id=$1 AND id=$2 AND pull_merge_intent IS NULL`, org, string(c.ID), c)
-		if err != nil {
+		if _, err := updateChangeset(ctx, tx, org, c, stored.Version); err != nil {
+			if errors.Is(err, delivery.ErrVersionConflict) {
+				return pipeline.ErrConflict
+			}
 			return err
-		}
-		if result.RowsAffected() != 1 {
-			return pipeline.ErrConflict
 		}
 		if err := closeMergedPullIssues(ctx, tx, org, c, candidate.Target.Ref, actor); err != nil {
 			return err
@@ -267,7 +266,11 @@ func (s *Store) promoteIntegration(ctx context.Context, org, id, actor, sha stri
 		return err
 	}
 	if localGit {
-		s.CleanupMergedPullRequestBranches(ctx, org, candidate.Repository, changesets, local)
+		merged := make([]delivery.Changeset, 0, len(changesets))
+		for _, stored := range changesets {
+			merged = append(merged, *stored.Changeset)
+		}
+		s.CleanupMergedPullRequestBranches(ctx, org, candidate.Repository, merged, local)
 	}
 	return nil
 }

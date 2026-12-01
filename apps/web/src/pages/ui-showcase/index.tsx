@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { DeliveryFlowDemo } from "@/features/delivery";
 import {
   ActionList,
   ActionListGroup,
@@ -36,6 +37,11 @@ import {
   Empty,
   FileStatusBadge,
   FilterBar,
+  FilterMenu,
+  ListFilterHeader,
+  QualifierSearchBar,
+  parseSearchQuery,
+  setSearchQualifier,
   Form,
   FormItem,
   Input,
@@ -115,6 +121,9 @@ function UIShowcaseContent() {
   const [cloneMode, setCloneMode] = useState("https");
   const [filterQuery, setFilterQuery] = useState("is:changeset is:open");
   const [submittedFilter, setSubmittedFilter] = useState("is:changeset is:open");
+  const [listQuery, setListQuery] = useState("is:open");
+  const [submittedListQuery, setSubmittedListQuery] = useState(listQuery);
+  const listQualifiers = parseSearchQuery(listQuery).qualifiers;
   const [diffViewMode, setDiffViewMode] = useState<"unified" | "split">("unified");
 
   const [inputValue, setInputValue] = useState("agentforge-core");
@@ -178,6 +187,11 @@ function UIShowcaseContent() {
             </Button>
           ))}
         </div>
+      </section>
+
+      <section className="af-showcase-section" aria-label={t("common:delivery.healing.demoTitle")}>
+        <Subhead heading={t("common:delivery.healing.demoTitle")} />
+        <DeliveryFlowDemo onNotify={message => notify({ status: "success", message, duration: 2600 })} />
       </section>
 
       <section className="af-showcase-section">
@@ -313,6 +327,26 @@ function UIShowcaseContent() {
             </BorderBox>
           </div>
         </div>
+      </section>
+
+      <section className="af-showcase-section" aria-label={t("common:listSearch.demoTitle")}>
+        <Subhead heading={t("common:listSearch.demoTitle")} />
+        <QualifierSearchBar value={listQuery} onChange={setListQuery} onSearch={setSubmittedListQuery}
+          allowedQualifiers={["is", "author"]}
+          presets={[
+            { label: t("common:listSearch.allOpen"), query: "is:open" },
+            { label: t("common:listSearch.allClosed"), query: "is:closed" },
+          ]}
+          trailingAction={<Button variant="primary" onClick={() => setSubmittedListQuery(listQuery)}>{t("common:listSearch.demoApply")}</Button>} />
+        <BorderBox>
+          <ListFilterHeader states={[
+            { key: "open", label: t("common:listSearch.open"), count: 4, active: listQualifiers.is?.[0] !== "closed", onClick: () => setListQuery(query => setSearchQualifier(query, "is", "open")) },
+            { key: "closed", label: t("common:listSearch.closed"), count: 2, active: listQualifiers.is?.[0] === "closed", onClick: () => setListQuery(query => setSearchQualifier(query, "is", "closed")) },
+          ]} filters={<FilterMenu label={t("common:listSearch.author")} searchable clearLabel={t("common:listSearch.clear")}
+            value={listQualifiers.author?.[0] ?? ""} options={[{ value: "octocat", label: "octocat", count: 4 }, { value: "hubot", label: "hubot", count: 2 }]}
+            onChange={author => setListQuery(query => setSearchQualifier(query, "author", author || null))} />} />
+          <BorderBoxRow><output>{t("common:listSearch.demoQuery", { query: submittedListQuery })}</output></BorderBoxRow>
+        </BorderBox>
       </section>
 
       <section className="af-showcase-section">

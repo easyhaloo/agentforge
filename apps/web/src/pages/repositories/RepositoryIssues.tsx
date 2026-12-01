@@ -1,16 +1,30 @@
-import { useState, useEffect, useRef } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { AlertCircle, CheckCircle2, List, User, MessageSquare } from "lucide-react";
-import { Button, SearchInput, Select } from "../../shared/ui";
+import { BorderBox, Button, FilterMenu, ListFilterHeader, QualifierSearchBar, parseSearchQuery } from "../../shared/ui";
 import type { OrganizationSummary } from "../../shared/api/identity";
 import { issuesAPI, type IssueListParams, type IssuePage } from "../../shared/api/issues";
 import { translateError } from "../../shared/api/errors";
 import { useDateFormatting } from "../../shared/i18n/format";
 import { issueTemplatePath, issueDetailPath } from "../../shared/routing";
+import { useListSearch } from "../../shared/routing/list-search";
 import "./repositories.css";
 
 type IssueFilterType = "open" | "closed" | "all" | "assigned" | "created";
+
+const issueAliases = { state: "state", author: "author", label: "label", milestone: "milestone", assignee: "assignee", sort: "sort" };
+const issueQualifiers = Object.keys(issueAliases);
+const issueSorts = {
+  "updated-desc": { sort: "updated", direction: "desc", label: "recentlyUpdated" },
+  "created-desc": { sort: "created", direction: "desc", label: "newest" },
+  "created-asc": { sort: "created", direction: "asc", label: "oldest" },
+  "comments-desc": { sort: "comments", direction: "desc", label: "mostCommented" },
+} as const;
+
+function issueFilter(state: string | undefined): IssueFilterType {
+  return state === "closed" || state === "all" || state === "assigned" || state === "created" ? state : "open";
+}
 
 interface RepositoryIssuesProps {
   organization: OrganizationSummary;
@@ -22,30 +36,30 @@ interface RepositoryIssuesProps {
 export function RepositoryIssues({ organization, repository, organizationHandle, currentUser }: RepositoryIssuesProps) {
   const { t } = useTranslation("repositories");
   const { formatDateTime, formatRelativeTime } = useDateFormatting();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const state = searchParams.get("state");
-  const activeFilter: IssueFilterType = state === "closed" || state === "all" || state === "assigned" || state === "created" ? state : "open";
-  const searchQuery = searchParams.get("q") ?? "";
+  const search = useListSearch(issueAliases);
+  const { text, qualifiers } = parseSearchQuery(search.query, issueQualifiers);
+  const draft = parseSearchQuery(search.draft, issueQualifiers).qualifiers;
+  const activeFilter = issueFilter(qualifiers.state?.at(-1));
+  const draftFilter = issueFilter(draft.state?.at(-1));
+  const author = qualifiers.author?.at(-1);
+  const label = qualifiers.label?.at(-1);
+  const milestone = qualifiers.milestone?.at(-1);
+  const assignee = qualifiers.assignee?.at(-1);
+  const sortValue = qualifiers.sort?.at(-1);
+  const ordering = Object.entries(issueSorts).find(([key]) => key === sortValue)?.[1] ?? issueSorts["updated-desc"];
 
   const [result, setResult] = useState<IssuePage>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [requestVersion, setRequestVersion] = useState(0);
-  const [searchDraft, setSearchDraft] = useState(searchQuery);
-  const composing = useRef(false);
-  const [authorFilter, setAuthorFilter] = useState("");
-  const [labelFilter, setLabelFilter] = useState("");
-  const [milestoneFilter, setMilestoneFilter] = useState("");
-  const [assigneeFilter, setAssigneeFilter] = useState("");
-  const [sort, setSort] = useState("updated-desc");
-  const [page, setPage] = useState(1);
   const perPage = 30;
+  const requestedOffset = Number(search.params.get("offset"));
+  const page = Number.isSafeInteger(requestedOffset) && requestedOffset > 0 ? Math.floor(requestedOffset / perPage) + 1 : 1;
 
-  const [previousParams, setPreviousParams] = useState(searchParams);
-  if (searchParams !== previousParams) {
-    setPreviousParams(searchParams);
-    setSearchDraft(searchQuery);
-    setPage(1);
+  function setPage(nextPage: number) {
+    const params = new URLSearchParams(search.params);
+    params.set("offset", String((nextPage - 1) * perPage));
+    search.setParams(params);
   }
 
   useEffect(() => {
@@ -53,18 +67,17 @@ export function RepositoryIssues({ organization, repository, organizationHandle,
     setLoading(true);
     setError("");
 
-    const [sortBy, direction] = sort.split("-") as [IssueListParams["sort"], IssueListParams["direction"]];
     const params: IssueListParams = {
       repository,
       include_filter_options: Boolean(repository),
       state: activeFilter === "open" || activeFilter === "closed" ? activeFilter : undefined,
-      created_by: activeFilter === "created" ? currentUser : authorFilter,
-      assignee: activeFilter === "assigned" ? currentUser : assigneeFilter,
-      labels: labelFilter,
-      milestone: milestoneFilter,
-      q: searchQuery.trim(),
-      sort: sortBy,
-      direction,
+      created_by: activeFilter === "created" || author === "me" ? currentUser : author,
+      assignee: activeFilter === "assigned" || assignee === "me" ? currentUser : assignee,
+      labels: label,
+      milestone,
+      q: text,
+      sort: ordering.sort,
+      direction: ordering.direction,
       limit: perPage,
       offset: (page - 1) * perPage,
     };
@@ -80,42 +93,19 @@ export function RepositoryIssues({ organization, repository, organizationHandle,
     });
 
     return () => { active = false; };
-  }, [organization.id, repository, activeFilter, searchQuery, authorFilter, labelFilter, milestoneFilter, assigneeFilter, sort, page, currentUser, requestVersion, t]);
+  }, [organization.id, repository, activeFilter, text, author, label, milestone, assignee, ordering, page, currentUser, requestVersion, t]);
 
   const issues = result?.items ?? [];
   const totalIssues = result?.total ?? 0;
   const openCount = result?.open_total ?? 0;
   const closedCount = result?.closed_total ?? 0;
 
-  function options(placeholder: string, values: string[], selected: string) {
-    const unique = [...new Set([...values, selected].filter(Boolean))].sort();
-    return [{ label: placeholder, value: "" }, ...unique.map((value) => ({ label: value, value }))];
-  }
-
-  function changeFilter(update: (value: string) => void, value: string) {
-    setPage(1);
-    update(value);
-  }
-
-  function paramsWithQuery(value: string) {
-    const params = new URLSearchParams(searchParams);
-    if (value) params.set("q", value);
-    else params.delete("q");
-    return params;
-  }
-
-  function changeQuery(value: string) {
-    if (value === searchQuery) return;
-    // Apply the URL before a new input event can update the draft.
-    setSearchParams(paramsWithQuery(value), { replace: true, preventScrollReset: true, flushSync: true });
+  function options(values: string[], selected?: string) {
+    return [...new Set(selected ? [...values, selected] : values)].sort().map(value => ({ label: value, value }));
   }
 
   function changeState(next: IssueFilterType) {
-    setPage(1);
-    const params = paramsWithQuery(searchDraft);
-    if (next === "open") params.delete("state");
-    else params.set("state", next);
-    setSearchParams(params, { flushSync: true });
+    search.select("state", next === "open" ? null : next);
   }
 
   return (
@@ -157,96 +147,31 @@ export function RepositoryIssues({ organization, repository, organizationHandle,
           </nav>
         </aside>
         <div className="issues-main">
-          <div className="issues-header">
-            {repository && <h2>{t("sections.issues")}</h2>}
-            {repository && organization.role !== "viewer" && <Link to={issueTemplatePath(organizationHandle, repository)} className="af-button af-button--primary af-button--middle">
+          {repository && <h2 className="issues-heading">{t("sections.issues")}</h2>}
+          <QualifierSearchBar value={search.draft} onChange={search.setDraft} onSearch={search.submit}
+            placeholder={t("issues.searchPlaceholder")} allowedQualifiers={issueQualifiers}
+            trailingAction={repository && organization.role !== "viewer" && <Link to={issueTemplatePath(organizationHandle, repository)} className="af-button af-button--primary af-button--middle">
               {t("issues.newIssue")}
-            </Link>}
-          </div>
-          <div
-            onCompositionStart={() => { composing.current = true; }}
-            onCompositionEnd={(event) => {
-              composing.current = false;
-              if (event.target instanceof HTMLInputElement) changeQuery(event.target.value);
-            }}
-          >
-            <SearchInput
-              value={searchDraft}
-              onChange={(value) => {
-                setSearchDraft(value);
-                if (!value && !composing.current) changeQuery(value);
-              }}
-              onSearch={(value) => {
-                // SearchInput trims submissions. Keep the original text in the URL.
-                if (!composing.current && value === searchDraft.trim()) changeQuery(searchDraft);
-              }}
-              placeholder={t("issues.searchPlaceholder")}
-              qualifiers={{ enabled: true }}
-              clearButtonStyle="filled"
-              submitButton
-            />
-          </div>
-          <section className="issues-results" aria-label={t("issues.results")} aria-busy={loading}>
-            <div className="issues-toolbar">
-              <div className="issues-states">
-                <Button className="issues-state" size="small" aria-pressed={activeFilter === "all"} onClick={() => changeState("all")}>
-                  {t("issues.allStates")} <span className="issue-count">{openCount + closedCount}</span>
-                </Button>
-                <Button className="issues-state" size="small" aria-pressed={activeFilter === "open"} onClick={() => changeState("open")}>
-                  <AlertCircle size={16} aria-hidden="true" />
-                  {t("issues.openIssues")} <span className="issue-count">{openCount}</span>
-                </Button>
-                <Button className="issues-state" size="small" aria-pressed={activeFilter === "closed"} onClick={() => changeState("closed")}>
-                  <CheckCircle2 size={16} aria-hidden="true" />
-                  {t("issues.closedIssues")} <span className="issue-count">{closedCount}</span>
-                </Button>
-              </div>
-              <div className="issues-filters">
-                {repository && <>
-                  <Select
-                    aria-label={t("issues.filterByAuthor")}
-                    placeholder={t("issues.author")}
-                    value={activeFilter === "created" ? currentUser : authorFilter}
-                    disabled={activeFilter === "created"}
-                    onChange={(event) => changeFilter(setAuthorFilter, event.target.value)}
-                    options={options(t("issues.author"), result?.filter_options?.authors ?? [], activeFilter === "created" ? currentUser : authorFilter)}
-                  />
-                  <Select
-                    aria-label={t("issues.filterByLabel")}
-                    placeholder={t("issues.label")}
-                    value={labelFilter}
-                    onChange={(event) => changeFilter(setLabelFilter, event.target.value)}
-                    options={options(t("issues.label"), result?.filter_options?.labels ?? [], labelFilter)}
-                  />
-                  <Select
-                    aria-label={t("issues.filterByMilestone")}
-                    placeholder={t("issues.milestone")}
-                    value={milestoneFilter}
-                    onChange={(event) => changeFilter(setMilestoneFilter, event.target.value)}
-                    options={options(t("issues.milestone"), result?.filter_options?.milestones ?? [], milestoneFilter)}
-                  />
-                  <Select
-                    aria-label={t("issues.filterByAssignee")}
-                    placeholder={t("issues.assignee")}
-                    value={activeFilter === "assigned" ? currentUser : assigneeFilter}
-                    disabled={activeFilter === "assigned"}
-                    onChange={(event) => changeFilter(setAssigneeFilter, event.target.value)}
-                    options={options(t("issues.assignee"), result?.filter_options?.assignees ?? [], activeFilter === "assigned" ? currentUser : assigneeFilter)}
-                  />
-                </>}
-                <Select
-                  aria-label={t("issues.sortBy")}
-                  value={sort}
-                  onChange={(event) => changeFilter(setSort, event.target.value)}
-                  options={[
-                    { label: t("issues.recentlyUpdated"), value: "updated-desc" },
-                    { label: t("issues.newest"), value: "created-desc" },
-                    { label: t("issues.oldest"), value: "created-asc" },
-                    { label: t("issues.mostCommented"), value: "comments-desc" },
-                  ]}
-                />
-              </div>
-            </div>
+            </Link>} />
+          <BorderBox className="issues-results" role="region" aria-label={t("issues.results")} aria-busy={loading}>
+            <ListFilterHeader states={[
+              { key: "all", label: t("issues.allStates"), count: openCount + closedCount, active: draftFilter === "all", onClick: () => changeState("all") },
+              { key: "open", label: t("issues.openIssues"), count: openCount, icon: <AlertCircle size={16} aria-hidden="true" />, active: draftFilter === "open", onClick: () => changeState("open") },
+              { key: "closed", label: t("issues.closedIssues"), count: closedCount, icon: <CheckCircle2 size={16} aria-hidden="true" />, active: draftFilter === "closed", onClick: () => changeState("closed") },
+            ]} filters={repository && ([
+              { key: "author", label: t("issues.author"), title: t("issues.filterByAuthor"), values: result?.filter_options?.authors, disabled: draftFilter === "created" },
+              { key: "label", label: t("issues.label"), title: t("issues.filterByLabel"), values: result?.filter_options?.labels },
+              { key: "milestone", label: t("issues.milestone"), title: t("issues.filterByMilestone"), values: result?.filter_options?.milestones },
+              { key: "assignee", label: t("issues.assignee"), title: t("issues.filterByAssignee"), values: result?.filter_options?.assignees, disabled: draftFilter === "assigned" },
+            ].map(({ key, label, title, values, disabled }) => {
+              const selected = draft[key]?.at(-1);
+              return <FilterMenu key={key} label={label} title={title} searchable disabled={disabled}
+                options={options(values ?? [], selected)} value={selected ?? ""} clearLabel={t("common:listSearch.clear")}
+                onChange={value => search.select(key, value || null)} />;
+            }))} sort={<FilterMenu label={t("common:listSearch.sort")} title={t("issues.sortBy")}
+              value={draft.sort?.at(-1) ?? "updated-desc"}
+              options={Object.entries(issueSorts).map(([value, option]) => ({ value, label: t(`issues.${option.label}`) }))}
+              onChange={value => search.select("sort", value === "updated-desc" ? null : value)} />} />
             {loading ? (
               <p role="status" className="issues-message">{t("common:components.loading")}</p>
             ) : error ? (
@@ -294,7 +219,7 @@ export function RepositoryIssues({ organization, repository, organizationHandle,
                 ))}
               </ul>
             )}
-          </section>
+          </BorderBox>
           {!loading && !error && <div className="issues-footer">
             <span>
               {t("issues.showingCount", { count: issues.length, total: totalIssues })}
