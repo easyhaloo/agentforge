@@ -24,6 +24,14 @@ const pagesMatching = (pathname: string) => pagePatterns.filter((pattern) => mat
 const leafOf = (pathname: string) => matchRoutes(routes, pathname)?.at(-1);
 
 describe("route table", () => {
+  it.each(["/login", "/register", "/forgot-password"])("routes %s outside the workspace shell and navigation", (path) => {
+    const matches = matchRoutes(routes, path);
+    expect(matches).toHaveLength(1);
+    expect(matches?.[0]?.route.path).toBe(path);
+    expect(matches?.[0]?.route.errorElement).toBeTruthy();
+    expect(navigationItems.map((item) => itemHref(item, "demo"))).not.toContain(path);
+  });
+
   it("routes every navigation item to exactly one real page labelled like the item", () => {
     for (const item of navigationItems) {
       const pathname = itemHref(item, "demo");

@@ -132,6 +132,17 @@ export function authReturnPath(value: unknown): string | undefined {
   return value;
 }
 
+export const authPagePaths = {
+  login: "/login",
+  register: "/register",
+  forgotPassword: "/forgot-password",
+} as const;
+
+export function authPagePath(page: keyof typeof authPagePaths, returnTo?: unknown): string {
+  const returnPath = authReturnPath(returnTo);
+  return returnPath ? `${authPagePaths[page]}?return=${encodeURIComponent(returnPath)}` : authPagePaths[page];
+}
+
 export const repositoryActionFilters = ["workflow", "status", "event", "q", "offset", "branch", "actor"] as const;
 
 export function repositoryActionsContext(repository: string, filters?: URLSearchParams): string {

@@ -168,8 +168,8 @@ export async function installApiMocks(page: Page, { organizations = [demoOrganiz
     ? { user_id: "user-owner", display_name: "Taylor Owner", email: "owner@example.test", organizations }
     : null;
 
-  // Mock /auth/* endpoints
-  await page.route("**/auth/**", async (route) => {
+  // Resolve against the Playwright base URL so Vite modules under /src/features/auth/ pass through.
+  await page.route("/auth/**", async (route) => {
     const request = route.request();
     const url = new URL(request.url());
     const path = url.pathname;
@@ -240,7 +240,7 @@ export async function installApiMocks(page: Page, { organizations = [demoOrganiz
   });
 
   // Mock /api/v1/* endpoints
-  await page.route("**/api/v1/**", async (route) => {
+  await page.route("/api/v1/**", async (route) => {
     const request = route.request();
     const url = new URL(request.url());
     const path = url.pathname;

@@ -2,7 +2,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  margin: 18px 0;
+  margin: 16px 0;
   color: var(--af-color-text-secondary);
   font-size: 12px;
 }
@@ -15,8 +15,9 @@
 }
 
 .sso-providers {
-  display: grid;
-  gap: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .sso-providers a {
@@ -27,4 +28,27 @@
 
 .sso-discovery-status {
   margin-top: 16px;
+}
+
+.sso-providers :is(img, svg) { flex: none; }
+.sso-providers span { min-width: 0; overflow-wrap: anywhere; }
+
+.sso-disclosure { margin-top: 8px; }
+.sso-disclosure > button { width: 100%; }
+.sso-providers:empty + .sso-disclosure { margin-top: 0; }
+
+.sso-drawer {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+}
+
+.sso-drawer[data-expanded="true"] { grid-template-rows: 1fr; visibility: visible; }
+.sso-drawer > div { min-height: 0; overflow: clip; }
+.sso-drawer .sso-providers { padding: 8px 3px 3px; }
+.sso-disclosure button[aria-expanded="true"] svg { transform: rotate(180deg); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .sso-drawer { transition: grid-template-rows 200ms ease, visibility 200ms; }
+  .sso-disclosure svg { transition: transform 200ms ease; }
 }

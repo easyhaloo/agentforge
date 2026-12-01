@@ -13,13 +13,13 @@ import {
   AgentSettingsPage,
   MyOrganizationsSettingsPage,
 } from "../pages/settings";
-import { repositorySections, repositorySettingsSections, pullRequestTabs, type ChangesetTab, type PullRequestTab } from "../shared/routing";
+import { authPagePaths, repositorySections, repositorySettingsSections, pullRequestTabs, type ChangesetTab, type PullRequestTab } from "../shared/routing";
 import App from "./App";
 import type { RouteHandle } from "./navigation";
 import { OrganizationGate } from "./OrganizationGate";
 import { FocusedLayout } from "./layouts/FocusedLayout";
 import { AdminIdentityPage } from "../pages/organization/settings/AdminIdentityPage";
-import { ChangesetDetailRoute, ChangesetsRoute, LoginRoute, RegisterRoute, NotFound, NotificationsRoute, OrganizationIssuesRoute, OrganizationRoute, OrganizationGeneralSettingsRoute, OrganizationAuditSettingsRoute, OverviewRoute, PageError, PipelineEditorRoute, PipelineRunRoute, PipelinesRoute, PullRequestCompareRoute, PullRequestDetailRoute, PullRequestListRoute, ProjectsRedirect, ProjectsRoute, RepositoriesRoute, RepositoryCreateRoute, RepositoryDetailRoute, IssueDetailRoute, IssueCreateRoute, WebIDERoute, WorkspaceEditorRoute, ResourceRoute, RootError, SettingsRoute, ReviewRoute, EvalRoute, TrailsRoute } from "./RouteElements";
+import { ChangesetDetailRoute, ChangesetsRoute, ForgotPasswordRoute, LoginRoute, RegisterRoute, NotFound, NotificationsRoute, OrganizationIssuesRoute, OrganizationRoute, OrganizationGeneralSettingsRoute, OrganizationAuditSettingsRoute, OverviewRoute, PageError, PipelineEditorRoute, PipelineRunRoute, PipelinesRoute, PullRequestCompareRoute, PullRequestDetailRoute, PullRequestListRoute, ProjectsRedirect, ProjectsRoute, RepositoriesRoute, RepositoryCreateRoute, RepositoryDetailRoute, IssueDetailRoute, IssueCreateRoute, WebIDERoute, WorkspaceEditorRoute, ResourceRoute, RootError, SettingsRoute, ReviewRoute, EvalRoute, TrailsRoute } from "./RouteElements";
 
 /**
  * The only place that knows the whole URL tree (see ADR-008). Every leaf declares its label in `handle`;
@@ -47,15 +47,20 @@ const pullRequestDetail = (tab: PullRequestTab): RouteObject => ({
 });
 
 export const routes: RouteObject[] = [
-  // Login and register routes - NO shell (siblings to App, not children)
+  // Standalone authentication routes, outside App and workspace navigation.
   {
-    path: "/login",
+    path: authPagePaths.login,
     element: <LoginRoute />,
     errorElement: <RootError />,
   },
   {
-    path: "/register",
+    path: authPagePaths.register,
     element: <RegisterRoute />,
+    errorElement: <RootError />,
+  },
+  {
+    path: authPagePaths.forgotPassword,
+    element: <ForgotPasswordRoute />,
     errorElement: <RootError />,
   },
 
