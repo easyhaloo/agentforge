@@ -30,8 +30,9 @@ func (d DeliveryDependencies) getPullRequestRequiredWorkflows(w http.ResponseWri
 	result := struct {
 		RevisionID   delivery.ID                      `json:"revision_id"`
 		Checks       []githttp.RequiredWorkflowStatus `json:"checks"`
+		Runs         []delivery.CommitCheckRun        `json:"runs"`
 		BranchUpdate *pullBranchUpdate                `json:"branch_update,omitempty"`
-	}{RevisionID: revision.ID, Checks: []githttp.RequiredWorkflowStatus{}}
+	}{RevisionID: revision.ID, Checks: []githttp.RequiredWorkflowStatus{}, Runs: []delivery.CommitCheckRun{}}
 	w.Header().Set("Cache-Control", "private, no-store")
 	if !hasRevision {
 		writeJSON(w, 200, result)
@@ -72,6 +73,19 @@ func (d DeliveryDependencies) getPullRequestRequiredWorkflows(w http.ResponseWri
 		}
 	}
 	checks := githttp.BranchRequiredWorkflows(repo.RefRules, pull.BaseBranch, repo.DefaultBranch)
+	if store, ok := d.Runs.(interface {
+		RevisionCheckRuns(context.Context, string, *delivery.Changeset, delivery.Revision) ([]delivery.CommitCheckRun, error)
+	}); ok {
+		runs, err := store.RevisionCheckRuns(ctx, org, c, revision)
+		if err != nil {
+			unavailable()
+			return
+		}
+		for i := range runs {
+			_, runs[i].Required = checks[runs[i].PipelineID]
+		}
+		result.Runs = append(result.Runs, runs...)
+	}
 	if len(checks) == 0 {
 		writeJSON(w, 200, result)
 		return
@@ -83,29 +97,36 @@ func (d DeliveryDependencies) getPullRequestRequiredWorkflows(w http.ResponseWri
 		unavailable()
 		return
 	}
-	source, err := d.Git.ResolveRevision(ctx, org, c.Repository, "refs/heads/"+pull.SourceBranch)
-	if err != nil {
-		unavailable()
-		return
+	sourceSHA, baseSHA := revision.CommitSHA, revision.BaseSHA
+	if !pull.Closed && c.Merge == nil {
+		source, err := d.Git.ResolveRevision(ctx, org, c.Repository, "refs/heads/"+pull.SourceBranch)
+		if err != nil {
+			unavailable()
+			return
+		}
+		base, err := d.Git.ResolveRevision(ctx, org, c.Repository, "refs/heads/"+pull.BaseBranch)
+		if err != nil {
+			unavailable()
+			return
+		}
+		sourceSHA, baseSHA = source.CommitSHA, base.CommitSHA
 	}
-	base, err := d.Git.ResolveRevision(ctx, org, c.Repository, "refs/heads/"+pull.BaseBranch)
-	if err != nil {
-		unavailable()
-		return
+	behind := false
+	if local != nil && baseSHA != "" {
+		ancestryErr := local.CheckRequiredWorkflowBase(ctx, org, c.Repository, baseSHA, revision.CommitSHA, checks)
+		behind = errors.Is(ancestryErr, githttp.ErrStrictWorkflowBase)
+		if ancestryErr != nil && !behind {
+			unavailable()
+			return
+		}
 	}
-	ancestryErr := local.CheckRequiredWorkflowBase(ctx, org, c.Repository, base.CommitSHA, revision.CommitSHA, checks)
-	behind := errors.Is(ancestryErr, githttp.ErrStrictWorkflowBase)
-	if ancestryErr != nil && !behind {
-		unavailable()
-		return
-	}
-	result.Checks, err = store.RequiredWorkflowStatuses(ctx, org, c, revision, base.CommitSHA, checks)
+	result.Checks, err = store.RequiredWorkflowStatuses(ctx, org, c, revision, baseSHA, checks)
 	if err != nil {
 		unavailable()
 		return
 	}
 	for i, check := range result.Checks {
-		if source.CommitSHA != revision.CommitSHA {
+		if sourceSHA != revision.CommitSHA {
 			result.Checks[i].Status = "source_moved"
 		} else if behind && checks[check.PipelineID] {
 			result.Checks[i].Status = "behind"

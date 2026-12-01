@@ -192,12 +192,13 @@ func validRepositoryPath(value string) bool {
 }
 
 type RepositoryCommit struct {
-	SHA        string   `json:"sha"`
-	Parents    []string `json:"parents"`
-	Author     string   `json:"author"`
-	AuthoredAt string   `json:"authored_at"`
-	Subject    string   `json:"subject"`
-	Body       string   `json:"body,omitempty"`
+	SHA        string               `json:"sha"`
+	Parents    []string             `json:"parents"`
+	Author     string               `json:"author"`
+	AuthoredAt string               `json:"authored_at"`
+	Subject    string               `json:"subject"`
+	Body       string               `json:"body,omitempty"`
+	Checks     *CommitChecksSummary `json:"checks,omitempty"`
 }
 
 type RepositoryHistoryReader interface {

@@ -16,7 +16,9 @@ import {
   ButtonGroup,
   Checkbox,
   ChangesetHovercard,
+  ChecksBadge,
   CommitAuthorByline,
+  CommitCard,
   CommitDetailHeader,
   CommitMessageCard,
   CommitMetaHovercard,
@@ -521,11 +523,27 @@ function UIShowcaseContent() {
             historyTo="#example-history" commitCount={693} commit={{
               author: "Alex Rivera", subject: t("commitBar.exampleSubject"), body: t("commitBar.exampleBody"),
               authoredAt: "2026-11-25T14:00:00Z", pullRequest: { number: 184, to: "#example-pull" },
-              diffStat: { additions: 28, deletions: 6 }, checks: [
-                { id: "build", name: "CI / build", status: "passed", detailsTo: "#example-build" },
-                { id: "e2e", name: "CI / e2e", status: "passed", detailsTo: "#example-e2e" },
-              ],
+              diffStat: { additions: 28, deletions: 6 }, checks: {
+                summary: { status: "passed", passed: 2, failed: 0, pending: 0, total: 2, runs: [
+                  { run_id: "build", pipeline_id: "build", name: "CI / build", status: "succeeded", event: "push",
+                    created_at: "2026-11-25T14:00:00Z", completed_at: "2026-11-25T14:01:08Z" },
+                  { run_id: "e2e", pipeline_id: "e2e", name: "CI / e2e", status: "succeeded", event: "push",
+                    created_at: "2026-11-25T14:00:00Z", completed_at: "2026-11-25T14:02:10Z" },
+                ] },
+                runHref: run => `#example-${run.run_id}`,
+              },
             }}/>
+          <div className="af-showcase-row">
+            <ChecksBadge summary={{ status: "passed", passed: 2, total: 2 }} />
+            <ChecksBadge summary={{ status: "failed", passed: 1, total: 2 }} />
+            <ChecksBadge summary={{ status: "pending", passed: 0, total: 2 }} />
+          </div>
+          <CommitCard sha="e491d28de69ea120659134b6aba78e4a003cb638" subject={t("commitBar.exampleSubject")}
+            authors={[{ name: "Alex Rivera" }]} authoredLabel="2026-11-25" authoredAt="2026-11-25T14:00:00Z"
+            checksSummary={{ status: "failed", passed: 0, failed: 1, pending: 0, total: 1, runs: [
+              { run_id: "build", pipeline_id: "build", name: "CI / build", status: "timed_out", event: "push",
+                created_at: "2026-11-25T14:00:00Z", completed_at: "2026-11-25T14:10:00Z" },
+            ] }} checksRunHref={run => `#example-${run.run_id}`} />
         </div>
       </section>
 

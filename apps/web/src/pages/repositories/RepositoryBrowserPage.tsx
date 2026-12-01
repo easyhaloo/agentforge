@@ -6,8 +6,8 @@ import { repositoryPreviewAPI, type OrganizationSummary, type RepositoryBlameLin
 import { notificationsAPI } from "../../shared/api/notifications";
 import { translateError } from "../../shared/api/errors";
 import { useDateFormatting } from "../../shared/i18n/format";
-import { issueDetailPath, organizationHandle, orgPath, pullRequestPath, repositorySettingsPath, webIDEPath } from "../../shared/routing";
-import { ActionList, ActionListItem, ActionMenu, BorderBox, Button, CommitDetailHeader, CommitMessageCard, CopyField, LatestCommitBar, Octicon, Popover, SearchInput, SegmentedControl, Select, Tabs } from "../../shared/ui";
+import { issueDetailPath, organizationHandle, orgPath, pipelineRunPath, pullRequestPath, repositoryActionsContext, repositorySettingsPath, webIDEPath } from "../../shared/routing";
+import { ActionList, ActionListItem, ActionMenu, BorderBox, Button, CommitChecksPopover, CommitDetailHeader, CommitMessageCard, CopyField, LatestCommitBar, Octicon, Popover, SearchInput, SegmentedControl, Select, Tabs } from "../../shared/ui";
 import { CommitHistory, commitAuthors } from "./CommitHistory";
 import { RepositoryCloneDialog, repositoryCloneURL } from "./RepositoryCloneDialog";
 import { parseRepositoryDiff } from "./repositoryDiff";
@@ -150,7 +150,7 @@ export function RepositoryBrowserPage({ organization, repository, onNotify }: Pr
     {change ? <CommitDetails key={`${change}:${compareBase}`} {...browse} handle={handle} change={change} base={compareBase}
       branch={currentRef?.kind === "branch" ? currentRef.name : undefined} copyText={copy} onCopy={anchor => void copyPermalink(change, anchor)}
       onCopySHA={sha => void copy(sha, t("repositories:browser.shaCopied"))} author={author} day={day}/>
-      : isHistory ? <CommitHistory key={refName} {...browse} referencePicker={referencePicker} author={author} day={day}
+      : isHistory ? <CommitHistory key={refName} {...browse} handle={handle} referencePicker={referencePicker} author={author} day={day}
         onFilter={(nextAuthor, nextDay) => setSearch(makeQuery({ view: "commits", author: nextAuthor, day: nextDay }).slice(1))}
         onCopy={copyPermalink} onCopySHA={sha => void copy(sha, t("repositories:browser.shaCopied"))}/>
       : <div className={file ? "repo-file-layout" : undefined}>
@@ -240,15 +240,13 @@ function CommitDetails({ organizationID, repository, makeQuery, handle, change, 
     return () => controller.abort();
   }, [organizationID, repository, sha, t]);
   useEffect(() => {
-    let active = true;
-    void repositoryPreviewAPI.history(organizationID, repository, change, 1)
-      .then(result => {
-        const item = result.items[0];
-        if (!item || item.sha !== result.commit_sha) throw new Error(t("repositories:browser.commitMissing"));
-        if (active) setCommit(item);
-      })
-      .catch(cause => { if (active) setError(translateError(cause, t, "repositories:feedback.historyFailed")); });
-    return () => { active = false; };
+    const controller = new AbortController();
+    void repositoryPreviewAPI.commit(organizationID, repository, change, controller.signal)
+      .then(item => { if (!controller.signal.aborted) setCommit(item); })
+      .catch(cause => {
+        if (!controller.signal.aborted) setError(translateError(cause, t, "repositories:feedback.historyFailed"));
+      });
+    return () => controller.abort();
   }, [organizationID, repository, change, t]);
 
   useEffect(() => {
@@ -266,7 +264,9 @@ function CommitDetails({ organizationID, repository, makeQuery, handle, change, 
         browseTo={makeQuery({ commit: commit.sha })} onCopyPermalink={() => onCopy()}
         author={{ authors: commitAuthors(commit, t), authoredAt: commit.authored_at, authoredTitle: formatDateTime(commit.authored_at),
           authoredLabel: t("repositories:diff.authored", { date: formatRelativeTime(commit.authored_at, true) }) }}
-        checks={commit.checks} verified={commit.verification?.verified ?? commit.verified}/>
+        checks={commit.checks}
+        checksRunHref={run => pipelineRunPath(handle, run.run_id) + repositoryActionsContext(repository)}
+        verified={commit.verification?.verified ?? commit.verified}/>
       <CommitMessageCard sha={commit.sha} subject={commit.subject} body={commit.body} branch={branch} base={base}
         onCopySHA={onCopySHA} referenceError={issueError}
         subjectIssueTo={number => issueDetailPath(handle, repository, number)} references={[
@@ -385,6 +385,8 @@ function CodeBrowser({ organizationID, repository, refName, makeQuery, directory
           subject: latestCommit.subject || t("repositories:history.noSubject"),
           authoredAt: latestCommit.authored_at,
           body: latestCommit.body,
+          checks: latestCommit.checks && { summary: latestCommit.checks,
+            runHref: run => pipelineRunPath(handle, run.run_id) + repositoryActionsContext(repository) },
         } : undefined}/>
       <ul className="repo-rows">
         {directory && <li className="repo-row"><Link className="repo-link" to={makeQuery({ dir: segments.slice(0, -1).join("/") })}>{t("repositories:preview.parent")}</Link></li>}

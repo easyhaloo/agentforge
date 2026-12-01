@@ -302,9 +302,6 @@ a.af-button{text-decoration:none}
 }
 .af-commit-card__author:hover { color: var(--af-color-primary); text-decoration: underline; }
 .af-commit-card__avatars button { display: block; border-radius: 50%; }
-.af-commit-card__checks svg { flex: none; color: var(--af-color-success); }
-.af-commit-card__checks[data-status="failed"] svg { color: var(--af-color-danger); }
-.af-commit-card__checks[data-status="pending"] svg { color: var(--af-color-warning); }
 .af-commit-card__actions {
   display: flex;
   flex-wrap: wrap;

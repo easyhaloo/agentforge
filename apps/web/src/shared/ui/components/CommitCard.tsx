@@ -1,8 +1,10 @@
 import { useId, useState, type ComponentPropsWithoutRef } from "react";
-import { Check, Clock, Ellipsis, X } from "lucide-react";
+import { Ellipsis, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, useInRouterContext } from "react-router-dom";
 import { CommitAuthorByline, type CommitAuthor } from "./CommitAuthorByline";
+import { CheckRunStatusIcon, CommitChecksPopover, type CommitCheckStatus, type CommitChecksPopoverProps } from "./CommitChecksPopover";
+import type { CommitChecksSummary } from "../../api/identity";
 import { Popover } from "./index";
 import { Octicon } from "./Octicon";
 
@@ -18,7 +20,8 @@ export type CommitCardProps = {
   authoredLabel: string;
   authoredAt: string;
   authoredTitle?: string;
-  checksSummary?: { label: string; status?: "passed" | "failed" | "pending"; title?: string };
+  checksSummary?: CommitChecksSummary | { label: string; status?: CommitCheckStatus; title?: string };
+  checksRunHref?: CommitChecksPopoverProps["runHref"];
   verified?: boolean | { label?: string; summary?: string; keyId?: string; verifiedAt?: string; learnMoreHref?: string; learnMoreLabel?: string };
   compareHref?: string;
   compareLabel?: string;
@@ -39,7 +42,7 @@ function CardLink({ href, ...props }: ComponentPropsWithoutRef<"a"> & { href: st
 
 export function CommitCard({
   sha, subject, subjectHref, noSubjectLabel, description, showDescriptionLabel, hideDescriptionLabel,
-  authors, authoredLabel, authoredAt, authoredTitle, checksSummary, verified, compareHref, compareLabel,
+  authors, authoredLabel, authoredAt, authoredTitle, checksSummary, checksRunHref, verified, compareHref, compareLabel,
   detailsHref, detailsTooltip, onCopySha, copyAriaLabel, copyTitle, browseHref, browseAriaLabel, browseTitle,
 }: CommitCardProps) {
   const { t, i18n } = useTranslation(["repositories", "common"]);
@@ -51,7 +54,7 @@ export function CommitCard({
   const descriptionLabel = expanded
     ? hideDescriptionLabel ?? t("repositories:browser.hideDescription", { sha: shortSha })
     : showDescriptionLabel ?? t("repositories:browser.showDescription", { sha: shortSha });
-  const CheckIcon = checksSummary?.status === "failed" ? X : checksSummary?.status === "pending" ? Clock : Check;
+
   const signature = typeof verified === "object" ? verified : undefined;
   const verifiedLabel = signature?.label ?? t("repositories:browser.verified");
   const verifiedDate = signature?.verifiedAt ? new Date(signature.verifiedAt) : undefined;
@@ -75,9 +78,11 @@ export function CommitCard({
         {description && <pre className="af-commit-card__description" id={descriptionId} hidden={!expanded}>{description}</pre>}
         <div className="af-commit-card__meta">
           <CommitAuthorByline authors={authors} authoredLabel={authoredLabel} authoredAt={authoredAt} authoredTitle={authoredTitle}/>
-          {checksSummary && <span className="af-commit-card__checks" data-status={checksSummary.status ?? "passed"} title={checksSummary.title}>
-            <span aria-hidden="true">·</span><CheckIcon size={14} aria-hidden="true" />{checksSummary.label}
-          </span>}
+          {checksSummary && ("label" in checksSummary
+            ? <span className="af-commit-card__checks" title={checksSummary.title}>
+              <span aria-hidden="true">·</span><CheckRunStatusIcon status={checksSummary.status ?? "passed"} />{checksSummary.label}
+            </span>
+            : <CommitChecksPopover summary={checksSummary} runHref={checksRunHref} />)}
         </div>
       </div>
       <div className="af-commit-card__actions">

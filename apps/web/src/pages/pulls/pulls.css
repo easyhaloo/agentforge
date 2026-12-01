@@ -64,15 +64,23 @@
 .pull-line-comment, .pull-inline-composer { padding: 12px; background: var(--af-color-surface-raised); border-top: 1px solid var(--af-color-border); }
 .pull-file-patches .pull-inline-composer, .pull-file-patches .pull-line-comment { font: 13px/1.5 system-ui, sans-serif; }
 .pull-checks-tab { overflow-wrap: anywhere; }
-.pull-checks-tab .checks-status, .pull-checks-tab .evidence-item,
-.pull-commits-tab .commit-item { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 0; }
-.pull-commits-tab .commit-item + .commit-item + .commit-item { border-top: 1px solid var(--af-color-border); }
+.pull-checks-tab .checks-status, .pull-checks-tab .evidence-item { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 0; }
 .pull-workflow-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; color: var(--af-color-text-secondary); }
-.pull-merge-gate .pull-workflow-summary { flex-basis: 100%; }
+.pull-merge-gate .pull-workflow-summary { flex-basis: 100%; min-width: 0; }
+.pull-workflow-disclosure { width: 100%; min-width: 0; }
+.pull-workflow-disclosure summary { cursor: pointer; width: fit-content; max-width: 100%; }
 .pull-required-workflows { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--af-color-border); }
 .pull-required-workflows h4 { margin: 0 0 8px; }
+.pull-all-checks h4 { margin: 12px 0 0; }
 .pull-workflow-list { margin: 8px 0 0; padding: 0; list-style: none; }
 .pull-workflow-list li + li { border-top: 1px solid var(--af-color-border); }
+.pull-workflow-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 0; }
+.pull-workflow-row > svg { flex: none; }
+.pull-workflow-description { flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; color: var(--af-color-text); }
+.pull-workflow-meta, .pull-workflow-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.pull-workflow-meta { color: var(--af-color-text-secondary); font-size: 12px; }
+.pull-workflow-required { display: inline-block; margin-inline-start: 6px; padding: 0 6px; border: 1px solid var(--af-color-border); border-radius: var(--af-radius-sm); font-size: 12px; }
+.pull-workflow-row > :is(.org-error, .pull-rerun-result) { width: 100%; }
 
 @media (max-width: 760px) {
   .pull-conversation-layout { grid-template-columns: minmax(0, 1fr); }
@@ -239,11 +247,9 @@
 .pull-merge-gate-main { display: flex; align-items: center; gap: 10px; }
 .pull-merge-gate-main > svg { flex: none; color: var(--af-color-primary); }
 .pull-merge-gate p { margin: 4px 0 0; color: var(--af-color-text-secondary); }
-.pull-commits-tab .pull-commits-header { display: flex; gap: 10px; justify-content: space-between; align-items: baseline; }
+.pull-commits-tab .pull-commits-header { display: flex; flex-wrap: wrap; gap: 0 10px; justify-content: space-between; align-items: baseline; }
 .pull-commits-tab .pull-commits-header :is(h3, p) { margin: 0 0 10px; }
-.pull-commits-tab .commit-content { flex: 1; min-width: min(250px, 100%); overflow-wrap: anywhere; }
-.pull-commits-tab .commit-meta, .pull-commits-tab .commit-icon { color: var(--af-color-text-secondary); }
-.pull-commits-tab .commit-sha { padding: 3px 7px; border: 1px solid var(--af-color-border); border-radius: 5px; }
+.pull-commit-list { display: grid; gap: 8px; }
 .pull-files-tab { grid-template-columns: minmax(0, 1fr); gap: 12px 0; }
 .pull-files-tab:has(> .pull-file-index:not([hidden])) {
   grid-template-columns: var(--pull-sidebar-width, 280px) 16px minmax(0, 1fr);

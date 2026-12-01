@@ -1,27 +1,110 @@
 import { CheckCircle2, XCircle, Clock, AlertTriangle } from "lucide-react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button } from "../../shared/ui";
-import type { PullRequestRequiredWorkflows, StoredChangeset } from "../../shared/api/identity";
+import { Link } from "react-router-dom";
+import { Button, CheckRunStatusIcon, CheckRunTime } from "../../shared/ui";
+import type { CommitCheckRun, PullRequestRequiredWorkflows, StoredChangeset } from "../../shared/api/identity";
+import { translateError } from "../../shared/api/errors";
+import { pipelines } from "../../shared/api/pipelines";
 
-type Props = {
+type WorkflowRowsProps = {
+  requiredWorkflows: PullRequestRequiredWorkflows["checks"];
+  runs: readonly CommitCheckRun[];
+  runHref: (runID: string) => string;
+  rerunOrganization?: string;
+};
+
+type Props = WorkflowRowsProps & {
   onEvaluate: () => void;
   canEvaluate: boolean;
   activeRevision?: StoredChangeset["changeset"]["revisions"][number];
   activeEvaluation?: StoredChangeset["changeset"]["evaluations"][number];
   activeEvidence: StoredChangeset["changeset"]["evidence"];
-  requiredWorkflows: PullRequestRequiredWorkflows["checks"];
   workflowStatus?: string;
   onRetryWorkflows?: () => void;
 };
 
-const workflowStyles = {
-  passed: { Icon: CheckCircle2, className: "checks-passed", label: "pulls:requiredWorkflows.status.passed" },
-  waiting: { Icon: Clock, className: "checks-pending", label: "pulls:requiredWorkflows.status.waiting" },
-  behind: { Icon: AlertTriangle, className: "checks-required", label: "pulls:requiredWorkflows.status.behind" },
-  source_moved: { Icon: AlertTriangle, className: "checks-required", label: "pulls:requiredWorkflows.status.source_moved" },
-} as const;
+function WorkflowRow({ name, status, state, required, run, runHref, onRerun, busy, error, newRunID }: {
+  name: string;
+  status: string;
+  state: string;
+  required?: boolean;
+  run?: { id: string; status?: string; createdAt?: string; completedAt?: string };
+  runHref: WorkflowRowsProps["runHref"];
+  onRerun?: (runID: string) => void;
+  busy: boolean;
+  error?: string;
+  newRunID?: string;
+}) {
+  const { t } = useTranslation(["common", "pulls"]);
 
-export function PullRequestChecksTab({ activeRevision, activeEvaluation, activeEvidence, onEvaluate, canEvaluate, requiredWorkflows, workflowStatus, onRetryWorkflows }: Props) {
+  return <li className="pull-workflow-row">
+    {state === "behind" || state === "source_moved" ? <AlertTriangle size={16} className="checks-required" aria-hidden="true"/>
+      : <CheckRunStatusIcon status={state}/>}
+    <div className="pull-workflow-description">
+      <div><strong>{name}</strong>{required && <span className="pull-workflow-required">{t("pulls:requiredWorkflows.required")}</span>}</div>
+      <div className="pull-workflow-meta"><span>{status}</span><CheckRunTime createdAt={run?.createdAt} completedAt={run?.completedAt}/></div>
+    </div>
+    {run && <div className="pull-workflow-actions">
+      <Link to={runHref(run.id)} aria-label={t("common:commitBar.detailsFor", { name })}>{t("common:commitBar.details")}</Link>
+      {onRerun && run.status && run.status !== "queued" && run.status !== "running" &&
+        <Button aria-disabled={busy} onClick={() => onRerun(run.id)}>{t("pulls:requiredWorkflows.rerun")}</Button>}
+    </div>}
+    {error && <p role="alert" className="org-error">{error}</p>}
+    {newRunID && <div role="status" className="pull-rerun-result">
+      <Link to={runHref(newRunID)}>{t("pulls:requiredWorkflows.viewNewRun")}</Link>
+    </div>}
+  </li>;
+}
+
+export function PullRequestWorkflowRows({ requiredWorkflows, runs, runHref, rerunOrganization }: WorkflowRowsProps) {
+  const { t } = useTranslation(["pulls", "pipelines"]);
+  const [activeRunID, setActiveRunID] = useState<string>();
+  const [rerunResult, setRerunResult] = useState<{ runID: string; error?: string; newRunID?: string }>();
+  async function rerun(runID: string) {
+    if (activeRunID || !rerunOrganization) return;
+    setActiveRunID(runID);
+    setRerunResult(undefined);
+    try {
+      const next = await pipelines.rerun(rerunOrganization, runID);
+      setRerunResult({ runID, newRunID: next.id });
+    } catch (cause) {
+      setRerunResult({ runID, error: translateError(cause, t, "pulls:requiredWorkflows.rerunFailed") });
+    } finally {
+      setActiveRunID(undefined);
+    }
+  }
+
+  function rerunProps(runID?: string) {
+    return {
+      onRerun: rerunOrganization ? rerun : undefined,
+      busy: !!activeRunID,
+      ...(rerunResult && rerunResult.runID === runID ? rerunResult : undefined),
+    };
+  }
+
+  return <>
+    {requiredWorkflows.length > 0 && <ul className="pull-workflow-list">
+      {requiredWorkflows.map(check => <WorkflowRow key={`${check.pipeline_id}/${check.run_id ?? ""}`}
+        name={check.name} status={t(`pulls:requiredWorkflows.status.${check.status}`)} required
+        state={check.status}
+        run={check.run_id ? { id: check.run_id, status: check.run_status, createdAt: check.created_at, completedAt: check.completed_at } : undefined}
+        runHref={runHref} {...rerunProps(check.run_id)}/>)}
+    </ul>}
+    {runs.length > 0 && <section className="pull-all-checks">
+      <h4>{t("pulls:requiredWorkflows.allRuns")}</h4>
+      <ul className="pull-workflow-list">
+        {runs.map(run => <WorkflowRow key={run.run_id} name={run.name} required={run.required}
+          status={t(`pipelines:${run.status}`)} state={run.status}
+          run={{ id: run.run_id, status: run.status, createdAt: run.created_at, completedAt: run.completed_at }}
+          runHref={runHref} {...rerunProps(run.run_id)}/>)}
+      </ul>
+    </section>}
+  </>;
+}
+
+export function PullRequestChecksTab({ activeRevision, activeEvaluation, activeEvidence, onEvaluate, canEvaluate,
+  requiredWorkflows, runs, runHref, rerunOrganization, workflowStatus, onRetryWorkflows }: Props) {
   const { t } = useTranslation(["pulls", "changesets"]);
 
   const hasChecks = !!activeEvaluation;
@@ -56,7 +139,7 @@ export function PullRequestChecksTab({ activeRevision, activeEvaluation, activeE
     {!hasChecks ? (
       <div className="checks-empty">
         <AlertTriangle size={22}/>
-        <p>{t(requiredWorkflows.length ? "pulls:checks.noEvaluation" : "pulls:checks.noChecks")}</p>
+        <p>{t(requiredWorkflows.length || runs.length ? "pulls:checks.noEvaluation" : "pulls:checks.noChecks")}</p>
       </div>
     ) : (
       <>
@@ -96,22 +179,13 @@ export function PullRequestChecksTab({ activeRevision, activeEvaluation, activeE
       </>
     )}
 
-    {workflowStatus && <section className="pull-required-workflows">
-      <h4>{t("pulls:requiredWorkflows.title")}</h4>
-      <div className="pull-workflow-summary">
+    {(workflowStatus || runs.length > 0) && <div className="pull-required-workflows">
+      {workflowStatus && <h4>{t("pulls:requiredWorkflows.title")}</h4>}
+      {workflowStatus && <div className="pull-workflow-summary">
         <span role="status">{workflowStatus}</span>
         {onRetryWorkflows && <Button onClick={onRetryWorkflows}>{t("pulls:actions.retry")}</Button>}
-      </div>
-      {requiredWorkflows.length > 0 && <ul className="pull-workflow-list">
-        {requiredWorkflows.map(({ pipeline_id, name, status }) => {
-          const { Icon, className, label } = workflowStyles[status];
-          return <li key={pipeline_id} className="checks-status">
-            <Icon size={16} className={className} aria-hidden="true"/>
-            <strong>{name}</strong>
-            <span>{t(label)}</span>
-          </li>;
-        })}
-      </ul>}
-    </section>}
+      </div>}
+      <PullRequestWorkflowRows requiredWorkflows={requiredWorkflows} runs={runs} runHref={runHref} rerunOrganization={rerunOrganization}/>
+    </div>}
   </div>;
 }

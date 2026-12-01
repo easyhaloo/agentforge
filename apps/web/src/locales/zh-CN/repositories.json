@@ -205,6 +205,8 @@
       "minutes": "间隔（分钟）",
       "interval": "每 {{count}} 分钟",
       "bindVersion": "使用已发布的版本 {{version}}。",
+      "branchPattern": "分支匹配模式",
+      "branchPatternHint": "输入分支名或通配模式，例如 feat/*。使用 * 匹配所有分支。",
       "tagPattern": "标签匹配模式",
       "tagPatternHint": "标签名的通配符匹配，例如 v*。"
     },
@@ -230,6 +232,7 @@
     "draftHint": "发布此工作流后即可发起运行。",
     "emptyHint": "此处显示当前仓库的运行记录。",
     "version": "版本 {{version}}",
+    "pullRequest": "PR #{{number}}",
     "by": "由 {{actor}} 发起",
     "duration": "{{minutes}} 分 {{seconds}} 秒",
     "seconds": "{{seconds}} 秒",
@@ -242,6 +245,7 @@
       "schedule": "定时",
       "merge_queue": "合并队列",
       "integration": "集成",
+      "push": "分支推送",
       "tag": "标签推送"
     }
   },

@@ -149,25 +149,24 @@ func (s *Store) RepositoryActivities(ctx context.Context, org string) ([]deliver
 func (s *Store) ListRepositoryActions(ctx context.Context, org, slug string, filter delivery.RepositoryActionFilter, limit, offset int) ([]delivery.RepositoryAction, error) {
 	rows, err := s.pool.Query(ctx, `SELECT r.id, coalesce(v.definition->>'name', p.name), r.status, r.version, r.created_at, r.pipeline_id,
 		details.event, details.branch, details.sha, u.display_name, r.actor_id,
-		(SELECT e.created_at FROM pipeline_run_events e
-		 WHERE r.status NOT IN ('queued','running') AND e.run_id=r.id AND e.step_id IS NULL AND e.kind=r.status ORDER BY e.seq DESC LIMIT 1)
+		`+runCompletedAt+`, coalesce(c.id,''), c.pull_number, coalesce(c.title,'')
 	FROM pipeline_runs r
 	JOIN pipelines p ON p.organization_id=r.organization_id AND p.id=r.pipeline_id
 	JOIN users u ON u.id=r.actor_id
 	JOIN pipeline_versions v ON v.organization_id=r.organization_id AND v.pipeline_id=r.pipeline_id AND v.number=r.version
-	CROSS JOIN LATERAL (SELECT
-		CASE WHEN r.integration ? 'queueEntry' THEN 'merge_queue'
-		     WHEN r.integration IS NOT NULL THEN 'integration'
-		     WHEN r.webhook IS NOT NULL THEN 'webhook'
-		     ELSE coalesce(r.trigger_source->>'kind', 'manual') END AS event,
-		regexp_replace(coalesce(r.integration#>>'{target,ref}', r.webhook->>'ref', ''), '^refs/heads/', '') AS branch,
-		coalesce(r.integration->>'candidateSHA', r.trigger_source->>'sha', r.webhook->>'sha', '') AS sha
+	LEFT JOIN delivery_changesets c ON c.organization_id=r.organization_id
+		AND c.repository=$2 AND c.id=r.trigger_source->>'changesetId'
+		AND r.trigger_source->>'kind' IN ('changeset_revision','rerun') AND c.pull_number IS NOT NULL
+	CROSS JOIN LATERAL (SELECT `+runEventSQL+` AS event,
+		coalesce(r.trigger_source->>'branch', nullif(c.pr_source_branch, ''),
+			regexp_replace(coalesce(r.integration#>>'{target,ref}', r.webhook->>'ref', ''), '^refs/heads/', '')) AS branch,
+		coalesce(`+runSHA+`, '') AS sha
 	) details
 	WHERE r.organization_id=$1 AND COALESCE(r.integration->>'repository', r.trigger_source->>'repository', r.repository)=$2
 		AND ($3='' OR r.pipeline_id=$3) AND ($4='' OR r.status=$4) AND ($5='' OR details.event=$5)
 		AND ($7='' OR lower(details.branch)=lower($7))
 		AND ($8='' OR r.actor_id=$8 OR lower(u.display_name)=lower($8))
-		AND ($6='' OR strpos(lower(concat_ws(' ', p.name, v.definition->>'name', r.id::text, details.branch, details.sha, u.display_name)), lower($6))>0)
+		AND ($6='' OR strpos(lower(concat_ws(' ', p.name, v.definition->>'name', r.id::text, details.branch, details.sha, u.display_name, c.title)), lower($6))>0)
 	ORDER BY r.created_at DESC, r.id DESC LIMIT $9 OFFSET $10`, org, slug, filter.Workflow, filter.Status, filter.Event, filter.Query, filter.Branch, filter.Actor, limit, offset)
 	if err != nil {
 		return nil, fmt.Errorf("list repository actions: %w", err)

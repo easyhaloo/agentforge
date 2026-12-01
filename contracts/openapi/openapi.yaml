@@ -1487,6 +1487,26 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "413": { $ref: "#/components/responses/Problem" }
         "503": { $ref: "#/components/responses/Problem" }
+  /api/v1/organizations/{organizationID}/repositories/{owner}/{repo}/commit/{sha}:
+    get:
+      operationId: getRepositoryCommit
+      summary: Read a commit and its latest workflow results
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { in: path, name: organizationID, required: true, schema: { type: string } }
+        - { in: path, name: owner, required: true, schema: { type: string } }
+        - { in: path, name: repo, required: true, schema: { type: string } }
+        - { in: path, name: sha, required: true, schema: { type: string, pattern: '^([a-f0-9]{40}|[a-f0-9]{64})$' } }
+      responses:
+        "200":
+          description: Commit metadata and checks when present
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RepositoryCommit" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
   /api/v1/organizations/{organizationID}/repositories/{owner}/{repo}/compare:
     parameters:
       - in: path
@@ -1517,6 +1537,9 @@ paths:
         required: false
         description: Compare from the common ancestor of base and head, as in a pull request. Requires a nonempty base.
         schema: { type: string, enum: [merge-base] }
+      - in: query
+        name: include_commits
+        schema: { type: boolean, default: false }
     get:
       operationId: compareRepositoryCommits
       summary: Compare two immutable repository commits
@@ -1535,6 +1558,8 @@ paths:
                   base_sha: { type: string, pattern: "^([0-9a-f]{40}|[0-9a-f]{64})?$", description: Empty when comparing against the empty tree. }
                   head_sha: { type: string, pattern: "^[0-9a-f]{40,64}$" }
                   patch: { type: string }
+                  commits: { type: array, items: { $ref: "#/components/schemas/RepositoryCommit" } }
+                  commits_truncated: { type: boolean }
         "400": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
@@ -2150,7 +2175,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [revision_id, checks]
+                required: [revision_id, checks, runs]
                 properties:
                   revision_id: { type: string }
                   branch_update:
@@ -2163,6 +2188,7 @@ paths:
                         minItems: 1
                         items: { type: string, enum: [merge, rebase] }
                       signoff_required: { type: boolean }
+                  runs: { type: array, items: { $ref: "#/components/schemas/CommitCheckRun" } }
                   checks:
                     type: array
                     items:
@@ -2171,7 +2197,11 @@ paths:
                       properties:
                         pipeline_id: { type: string }
                         name: { type: string }
-                        status: { type: string, enum: [passed, waiting, behind, source_moved] }
+                        status: { type: string, enum: [passed, failed, running, queued, waiting, behind, source_moved] }
+                        run_id: { type: string }
+                        run_status: { $ref: "pipelines.yaml#/components/schemas/RunStatus" }
+                        created_at: { type: string, format: date-time }
+                        completed_at: { type: string, format: date-time }
         "401": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
         "503": { $ref: "#/components/responses/Problem" }
@@ -3155,10 +3185,33 @@ components:
         expires_at: { type: string, format: date-time }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+    CommitCheckRun:
+      type: object
+      required: [run_id, pipeline_id, name, status, event, created_at]
+      properties:
+        run_id: { type: string }
+        pipeline_id: { type: string }
+        name: { type: string }
+        status: { $ref: "pipelines.yaml#/components/schemas/RunStatus" }
+        event: { $ref: "pipelines.yaml#/components/schemas/RepositoryActionEvent" }
+        created_at: { type: string, format: date-time }
+        completed_at: { type: string, format: date-time }
+        required: { type: boolean }
+    CommitChecksSummary:
+      type: object
+      required: [passed, failed, pending, total, status]
+      properties:
+        passed: { type: integer, minimum: 0 }
+        failed: { type: integer, minimum: 0 }
+        pending: { type: integer, minimum: 0 }
+        total: { type: integer, minimum: 1 }
+        status: { type: string, enum: [passed, failed, pending] }
+        runs: { type: array, items: { $ref: "#/components/schemas/CommitCheckRun" } }
     RepositoryCommit:
       type: object
       required: [sha, parents, author, authored_at, subject]
       properties:
+        checks: { $ref: "#/components/schemas/CommitChecksSummary" }
         sha: { type: string, pattern: "^[0-9a-f]{40,64}$" }
         parents:
           type: array
@@ -3276,6 +3329,8 @@ components:
       type: object
       required: [changeset, status, version, created_at, updated_at]
       properties:
+        checks: { $ref: "#/components/schemas/CommitChecksSummary" }
+        pull_number: { type: integer, minimum: 1 }
         changeset:
           type: object
           required: [id, created_by, repository, title, revisions, evaluations, evidence, reviews, audit]

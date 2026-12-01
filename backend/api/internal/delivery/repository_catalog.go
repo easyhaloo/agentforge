@@ -43,18 +43,21 @@ type RepositoryActivity struct {
 }
 
 type RepositoryAction struct {
-	ID          string     `json:"id"`
-	Pipeline    string     `json:"pipeline"`
-	Status      string     `json:"status"`
-	Version     int        `json:"version"`
-	CreatedAt   time.Time  `json:"created_at"`
-	PipelineID  string     `json:"pipeline_id"`
-	Event       string     `json:"event"`
-	Branch      string     `json:"branch,omitempty"`
-	SHA         string     `json:"sha,omitempty"`
-	Actor       string     `json:"actor"`
-	ActorID     string     `json:"actor_id"`
-	CompletedAt *time.Time `json:"completed_at,omitempty"`
+	ID            string     `json:"id"`
+	Pipeline      string     `json:"pipeline"`
+	Status        string     `json:"status"`
+	Version       int        `json:"version"`
+	CreatedAt     time.Time  `json:"created_at"`
+	PipelineID    string     `json:"pipeline_id"`
+	Event         string     `json:"event"`
+	Branch        string     `json:"branch,omitempty"`
+	SHA           string     `json:"sha,omitempty"`
+	Actor         string     `json:"actor"`
+	ActorID       string     `json:"actor_id"`
+	CompletedAt   *time.Time `json:"completed_at,omitempty"`
+	ChangesetID   string     `json:"changeset_id,omitempty"`
+	PullNumber    *int64     `json:"pull_number,omitempty"`
+	CommitSubject string     `json:"commit_subject,omitempty"`
 }
 
 type RepositoryActionFilter struct {

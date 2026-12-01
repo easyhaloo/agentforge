@@ -6,7 +6,7 @@ import { changesetAPI, type ChangesetPage, type OrganizationSummary, type Stored
 import { translateError } from "../../shared/api/errors";
 import { pullRequestPath, pullRequestComparePath } from "../../shared/routing";
 import { useListSearch } from "../../shared/routing/list-search";
-import { BorderBox, Button, CounterLabel, FilterMenu, ListFilterHeader, QualifierSearchBar, parseSearchQuery } from "../../shared/ui";
+import { BorderBox, Button, ChecksBadge, CounterLabel, FilterMenu, ListFilterHeader, QualifierSearchBar, parseSearchQuery } from "../../shared/ui";
 import { readChangesetSort, useChangesetPeople, useChangesetSortOptions } from "../../features/changesets/list-filters";
 import { currentChangesetGates } from "../../features/changesets/current-gates";
 import "./list-compare.css";
@@ -119,9 +119,13 @@ export function PullRequestListPage({ organization, repository, handle }: Props)
                     #{pr.changeset.id} · {authors.find(person => person.value === pr.changeset.created_by)?.label ?? pr.changeset.created_by} · {prData.source_branch} → {prData.base_branch} · {checks}
                   </p>
                 </div>
-                <span className="af-pr-list__comments" aria-label={t("pulls:list.comments", { count: commentCount })}>
-                  <MessageSquare size={14} aria-hidden="true" /><CounterLabel aria-hidden="true">{commentCount}</CounterLabel>
-                </span>
+                <div className="af-pr-list__statuses">
+                  {pr.checks && <ChecksBadge summary={pr.checks}/>}
+                  <span className={`af-pr-list__state af-pr-list__tone--${status}`}>{t(`pulls:state.${status}`)}</span>
+                  <span className="af-pr-list__comments" aria-label={t("pulls:list.comments", { count: commentCount })}>
+                    <MessageSquare size={14} aria-hidden="true" /><CounterLabel aria-hidden="true">{commentCount}</CounterLabel>
+                  </span>
+                </div>
               </Link>
             </li>;
           })}

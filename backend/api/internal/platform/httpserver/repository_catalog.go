@@ -99,7 +99,7 @@ func (d DeliveryDependencies) listRepositoryActions(w http.ResponseWriter, r *ht
 	if len(filter.Workflow) > 128 || len(filter.Query) > 512 || len(filter.Branch) > 255 || len(filter.Actor) > 255 ||
 		strings.ContainsRune(filter.Workflow+filter.Query+filter.Branch+filter.Actor, 0) ||
 		!slices.Contains([]string{"", "queued", "running", "succeeded", "failed", "cancelled", "timed_out"}, filter.Status) ||
-		!slices.Contains([]string{"", "manual", "webhook", "changeset_revision", "schedule", "merge_queue", "integration", "rerun"}, filter.Event) {
+		!slices.Contains([]string{"", "manual", "webhook", "changeset_revision", "schedule", "merge_queue", "integration", "rerun", "tag", "push"}, filter.Event) {
 		writeProblem(w, 400, "Invalid run filters", "Provide supported status and event values and a valid search term")
 		return
 	}
@@ -108,8 +108,25 @@ func (d DeliveryDependencies) listRepositoryActions(w http.ResponseWriter, r *ht
 		writeProblem(w, 500, "Unable to list repository runs", "The run query failed")
 		return
 	}
+	visible := items[:min(pageSize, len(items))]
+	if reader, ok := d.Preview.(delivery.RepositoryHistoryReader); ok {
+		subjects := make(map[string]string)
+		for i := range visible {
+			item := &visible[i]
+			if item.CommitSubject != "" || item.SHA == "" {
+				continue
+			}
+			if _, cached := subjects[item.SHA]; !cached {
+				subjects[item.SHA] = ""
+				if commits, err := reader.ListHistory(r.Context(), principal.OrganizationID, repository.Slug, item.SHA, 1); err == nil && len(commits) > 0 {
+					subjects[item.SHA] = commits[0].Subject
+				}
+			}
+			item.CommitSubject = subjects[item.SHA]
+		}
+	}
 	w.Header().Set("Cache-Control", "private, no-store")
-	writeJSON(w, 200, map[string]any{"items": items[:min(pageSize, len(items))], "has_more": len(items) > pageSize})
+	writeJSON(w, 200, map[string]any{"items": visible, "has_more": len(items) > pageSize})
 }
 
 func (d DeliveryDependencies) listRepositoryWorkflows(w http.ResponseWriter, r *http.Request) {

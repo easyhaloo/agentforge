@@ -1040,9 +1040,10 @@ test("commit detail browses, filters and expands changes on desktop and at 320px
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.clock.setFixedTime(new Date("2026-11-29T12:00:00Z"));
   await page.emulateMedia({ colorScheme: "light" });
-  await page.route(`**/repositories/${repository}/history?**`, route => route.fulfill({ json: {
-    repository, commit_sha: sha, items: [{ sha, parents: [parent], subject: "Merge pull request #12 from demo/docs",
-      body: "Document the CLI.\n\nCo-Authored-By: Jamie Chen", author: "Alex Morgan", co_authors: ["Jamie Chen", "Jo Chen"], checks: { passed: 5, total: 6 }, verified: true, authored_at: "2026-11-20T12:00:00Z" }],
+  // Commit details load the single commit from the dedicated /commit/{sha} endpoint.
+  await page.route(`**/repositories/${repository}/commit/${sha}`, route => route.fulfill({ json: {
+    repository, sha, parents: [parent], subject: "Merge pull request #12 from demo/docs",
+    body: "Document the CLI.\n\nCo-Authored-By: Jamie Chen", author: "Alex Morgan", co_authors: ["Jamie Chen", "Jo Chen"], checks: { passed: 5, total: 6 }, verified: true, authored_at: "2026-11-20T12:00:00Z",
   } }));
   await page.route(`**/repositories/${repository}/commit-issues?**`, route => route.fulfill({ json: { items: [7] } }));
   const patch = [

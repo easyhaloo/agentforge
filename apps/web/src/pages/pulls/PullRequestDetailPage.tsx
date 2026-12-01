@@ -4,14 +4,14 @@ import { Link, useNavigate } from "react-router-dom";
 import { Trans, useTranslation } from "react-i18next";
 import { changesetAPI, repositoryAPI, type RepositorySettings, type PullRequestMergeMethod, type PullRequestMergeInput, type OrganizationSummary, type StoredChangeset, type PullRequestComparison, type PullRequestRequiredWorkflows, type PullBranchMethod, listActiveOrganizationMembers, type OrganizationMember } from "../../shared/api/identity";
 import { APIError, translateError } from "../../shared/api/errors";
-import { changesetPath, orgPath, pullRequestPath, type PullRequestTab } from "../../shared/routing";
+import { changesetPath, orgPath, pipelineRunPath, pullRequestPath, repositoryPath, type PullRequestTab } from "../../shared/routing";
 import { Button, Checkbox, Input, Popover, Select, Tabs, type TabsItem, ConfirmDialog } from "../../shared/ui";
 import { currentChangesetGates } from "../../features/changesets/current-gates";
 import { RepositoryCommitDiff } from "../repositories/RepositoryCommitDiff";
 import { parseRepositoryDiff } from "../repositories/repositoryDiff";
 import { PullRequestConversationTab } from "./PullRequestConversationTab";
 import { PullRequestCommitsTab } from "./PullRequestCommitsTab";
-import { PullRequestChecksTab } from "./PullRequestChecksTab";
+import { PullRequestChecksTab, PullRequestWorkflowRows } from "./PullRequestChecksTab";
 import { PullRequestIssueLinks } from "./PullRequestIssueLinks";
 import { PullRequestProjects } from "./PullRequestProjects";
 import { PullRequestFilesTab } from "./PullRequestFilesTab";
@@ -127,6 +127,7 @@ export function PullRequestDetailPage({ organization, repository, handle, pullNu
       stageBadge.current?.focus();
     }
   }, [state, organization.id, pullNumber]);
+  const onChecksTab = tab === "checks";
   const workflowKey = `${revisionKey}/${baseBranch}/${state}/${workflowRetry}`;
   const workflow = workflowResult?.key === workflowKey ? workflowResult : undefined;
   useEffect(() => {
@@ -135,16 +136,18 @@ export function PullRequestDetailPage({ organization, repository, handle, pullNu
     let timer: ReturnType<typeof setTimeout> | undefined;
     const refresh = async () => {
       try {
-        const { revision_id, checks, branch_update } = await changesetAPI.getRequiredWorkflows(organization.id, pullNumber, controller.signal);
+        const { revision_id, ...result } = await changesetAPI.getRequiredWorkflows(organization.id, pullNumber, controller.signal);
         if (controller.signal.aborted) return;
         if (revision_id !== revisionID) {
           setMergeConfirmKey(undefined);
           setWorkflowResult({ key: workflowKey, status: "stale" });
           return;
         }
-        if (checks.some(check => check.status !== "passed")) setMergeConfirmKey(undefined);
-        setWorkflowResult({ key: workflowKey, status: "loaded", checks, branch_update });
-        if (activePull && (checks.length > 0 || branch_update)) timer = setTimeout(refresh, 5000);
+        if (result.checks.some(check => check.status !== "passed")) setMergeConfirmKey(undefined);
+        setWorkflowResult({ ...result, key: workflowKey, status: "loaded" });
+        if (activePull && (onChecksTab || result.checks.length || result.branch_update || result.runs.length)) {
+          timer = setTimeout(refresh, 5000);
+        }
       } catch {
         if (!controller.signal.aborted) {
           setMergeConfirmKey(undefined);
@@ -157,7 +160,7 @@ export function PullRequestDetailPage({ organization, repository, handle, pullNu
       controller.abort();
       clearTimeout(timer);
     };
-  }, [organization.id, pullNumber, revisionID, workflowKey, loading, activePull]);
+  }, [organization.id, pullNumber, revisionID, workflowKey, loading, activePull, onChecksTab]);
 
   const mergePolicyKey = `${revisionKey}/${baseBranch}/${mergePolicyRetry}`;
   const activeMergePolicy = mergePolicy?.key === mergePolicyKey ? mergePolicy : undefined;
@@ -257,6 +260,11 @@ export function PullRequestDetailPage({ organization, repository, handle, pullNu
   const method = mergeMethod && mergeMethods.includes(mergeMethod) ? mergeMethod : mergeMethods[0];
   const hasMethod = mergeSettings?.hosting_kind === "registered" || method !== undefined;
   const checks = workflow?.status === "loaded" ? workflow.checks : [];
+  const checkRuns = workflow?.status === "loaded" ? workflow.runs : [];
+  const checksPath = pullRequestPath(handle, repository, pullNumber, "checks");
+  const runHref = (runID: string) => `${pipelineRunPath(handle, runID)}?${new URLSearchParams({
+    from: pullRequestPath(handle, repository, pullNumber, tab),
+  })}`;
   const passedChecks = checks.filter(check => check.status === "passed").length;
   const workflowsAllowMerge = workflow?.status === "loaded" && passedChecks === checks.length;
   const workflowSummary = workflow?.status === "loaded"
@@ -310,10 +318,11 @@ export function PullRequestDetailPage({ organization, repository, handle, pullNu
       void load();
     }
   };
+  const checkedWorkflows = new Set([...checks, ...checkRuns].map(check => check.pipeline_id));
   const tabs: TabsItem[] = [
     { key: "conversation", icon: MessagesSquare, count: pr.comments.length },
     { key: "commits", icon: GitCommitHorizontal, count: commitCount },
-    { key: "checks", icon: ClipboardCheck, count: checks.length + (activeEvaluation ? 1 : 0) },
+    { key: "checks", icon: ClipboardCheck, count: checkedWorkflows.size + (activeEvaluation ? 1 : 0) },
     { key: "files", icon: FileDiff, count: files?.length },
   ].map(({ key, icon: Icon, count }) => ({ key, label: <>
     <Icon size={18} aria-hidden="true"/>
@@ -439,10 +448,16 @@ export function PullRequestDetailPage({ organization, repository, handle, pullNu
                   : <p>{state === "open" ? t("pulls:actions.mergeRequirements") : t(`pulls:state.${state}`)}</p>}
               </div>
             </div>}
-            {activePull && activeRevision && workflowSummary && <div className="pull-workflow-summary">
-              <span role="status">{workflowSummary}</span>
-              <Link to={pullRequestPath(handle, repository, pullNumber, "checks")}>{t("pulls:requiredWorkflows.viewChecks")}</Link>
+            {activePull && activeRevision && (workflowSummary || checkRuns.length > 0) && <div className="pull-workflow-summary">
+              <span role="status">{workflowSummary || t("pulls:requiredWorkflows.runSummary", {
+                passed: checkRuns.filter(run => run.status === "succeeded").length, total: checkRuns.length,
+              })}</span>
+              <Link to={checksPath}>{t("pulls:requiredWorkflows.viewChecks")}</Link>
               {workflowNeedsRetry && <Button onClick={retryWorkflows}>{t("pulls:actions.retry")}</Button>}
+              {(checks.length > 0 || checkRuns.length > 0) && <details className="pull-workflow-disclosure" key={revisionKey}>
+                <summary>{t("pulls:requiredWorkflows.expand")}</summary>
+                <PullRequestWorkflowRows requiredWorkflows={checks} runs={checkRuns.filter(run => !checks.some(check => check.run_id === run.run_id))} runHref={runHref}/>
+              </details>}
             </div>}
             {branchUpdate && branchMethod && <div className="pull-gate-row">
               <div className="pull-merge-gate-main">
@@ -561,14 +576,19 @@ export function PullRequestDetailPage({ organization, repository, handle, pullNu
         </aside>
       </div>}
       {tab === "commits" && currentComparison?.data && (
-        <PullRequestCommitsTab commits={currentComparison.data.commits} truncated={currentComparison.data.commits_truncated}/>
+        <PullRequestCommitsTab commits={currentComparison.data.commits} truncated={currentComparison.data.commits_truncated}
+          commitHref={sha => `${repositoryPath(handle, repository)}?${new URLSearchParams({ change: sha })}`} runHref={runHref}/>
       )}
       {tab === "checks" && <>
         <PullRequestChecksTab
+          key={revisionKey}
           activeRevision={activeRevision}
           activeEvaluation={activeEvaluation}
           activeEvidence={activeEvidence}
           requiredWorkflows={checks}
+          runs={checkRuns}
+          runHref={runHref}
+          rerunOrganization={canWrite ? organization.id : undefined}
           workflowStatus={activeRevision && workflowSummary ? workflowSummary : undefined}
           onRetryWorkflows={workflowNeedsRetry ? retryWorkflows : undefined}
           canEvaluate={canWrite && !actionBusy && state !== "merged" && state !== "closed" && !!activeRevision}

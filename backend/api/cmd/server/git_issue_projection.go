@@ -23,11 +23,12 @@ type issueLinker interface {
 
 type pushProjector interface {
 	EnqueueTagRuns(ctx context.Context, org, repository, ref, sha string) error
+	EnqueuePushRuns(ctx context.Context, org, repository, pushID, ref, beforeSHA, sha string) error
 	ProjectBranchPush(context.Context, githttp.PushEvent, githttp.RefUpdate, *delivery.LocalGitProvider) error
 }
 
 // projectGitIssues is the single consumer of the push journal. Each event walks pushed commits
-// for issue links, projects branch revisions and enqueues tag triggers before archiving.
+// for issue links, projects branch revisions and enqueues tag/push triggers before archiving.
 func projectGitIssues(ctx context.Context, git *delivery.LocalGitProvider, issues issueLinker, store pushProjector, logger *slog.Logger) {
 	journal := filepath.Join(git.Root, ".agentforge-push-events")
 	ticker := time.NewTicker(time.Second)
@@ -90,6 +91,9 @@ func projectPushEvent(ctx context.Context, journal, name string, git *delivery.L
 		case strings.HasPrefix(update.Ref, "refs/heads/"):
 			if strings.Trim(update.New, "0") == "" {
 				continue
+			}
+			if err := store.EnqueuePushRuns(ctx, event.Organization, event.Repository, event.ID, update.Ref, update.Old, update.New); err != nil {
+				return err
 			}
 			if err := store.ProjectBranchPush(ctx, event, update, git); err != nil {
 				return err

@@ -12,10 +12,12 @@ var (
 )
 
 type StoredChangeset struct {
-	Changeset *Changeset
-	Version   int64
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	Changeset  *Changeset
+	Checks     *CommitChecksSummary
+	PullNumber *int64
+	Version    int64
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
 }
 
 type Repository interface {

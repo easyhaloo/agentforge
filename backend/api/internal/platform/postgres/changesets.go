@@ -57,9 +57,13 @@ func createChangeset(ctx context.Context, tx pgx.Tx, org string, c *delivery.Cha
 		}
 	}
 	stored := delivery.StoredChangeset{Changeset: c}
-	err := tx.QueryRow(ctx, `INSERT INTO delivery_changesets (organization_id,id,`+changesetFields+`)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,NULLIF($17,''),$18,$19,$20,$21,$22,$23)
-		RETURNING version,created_at,updated_at`, changesetValues(org, c)...).Scan(&stored.Version, &stored.CreatedAt, &stored.UpdatedAt)
+	// Pull requests keep a stable display number; changesets leave it NULL. The sequence is
+	// created by the commit-checks/pull-number migration and the column survives normalization.
+	values := append(changesetValues(org, c), c.PullRequest != nil)
+	err := tx.QueryRow(ctx, `INSERT INTO delivery_changesets (organization_id,id,`+changesetFields+`,pull_number)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,NULLIF($17,''),$18,$19,$20,$21,$22,$23,
+			CASE WHEN $24 THEN nextval('delivery_pull_number_seq') END)
+		RETURNING version,created_at,updated_at,pull_number`, values...).Scan(&stored.Version, &stored.CreatedAt, &stored.UpdatedAt, &stored.PullNumber)
 	if err != nil {
 		var pgError *pgconn.PgError
 		if errors.As(err, &pgError) && pgError.Code == "23505" {
@@ -182,7 +186,15 @@ func (s *Store) Get(ctx context.Context, org string, id delivery.ID) (delivery.S
 		return delivery.StoredChangeset{}, err
 	}
 	defer tx.Rollback(ctx)
-	return getChangeset(ctx, tx, org, id)
+	stored, err := getChangeset(ctx, tx, org, id)
+	if err != nil {
+		return stored, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return delivery.StoredChangeset{}, err
+	}
+	items := []delivery.StoredChangeset{stored}
+	return stored, s.attachPullChecks(ctx, org, items)
 }
 
 func getChangeset(ctx context.Context, tx pgx.Tx, org string, id delivery.ID) (delivery.StoredChangeset, error) {
@@ -270,14 +282,20 @@ func (s *Store) List(ctx context.Context, org string, filter delivery.ListFilter
 	}
 	listWhere += fmt.Sprintf(` ORDER BY %s,id COLLATE "C" LIMIT $%d OFFSET $%d`, order, len(args)+2, len(args)+3)
 	items, err := queryChangesets(ctx, tx, org, listWhere, append(args, limit, offset)...)
-	return items, counts, err
+	if err != nil {
+		return nil, delivery.ListCounts{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, delivery.ListCounts{}, err
+	}
+	return items, counts, s.attachPullChecks(ctx, org, items)
 }
 
 // queryChangesets loads typed history for the selected IDs only, using one batch for the whole page.
 func queryChangesets(ctx context.Context, tx pgx.Tx, org, where string, args ...any) ([]delivery.StoredChangeset, error) {
 	rows, err := tx.Query(ctx, `SELECT id,repository,title,created_by,closed,closed_at,closed_by,source_branch,required_approvals,
 		is_pull_request,pr_base_branch,pr_source_branch,pr_description,pr_draft,merge_id,merge_revision_id,merge_actor,merge_target_ref,merge_commit_sha,merged_at,
-		version,created_at,updated_at FROM delivery_changesets WHERE `+where, append([]any{org}, args...)...)
+		version,created_at,updated_at,pull_number FROM delivery_changesets WHERE `+where, append([]any{org}, args...)...)
 	if err != nil {
 		return nil, err
 	}
@@ -290,7 +308,7 @@ func queryChangesets(ctx context.Context, tx pgx.Tx, org, where string, args ...
 		stored := delivery.StoredChangeset{Changeset: &c}
 		err := row.Scan(&c.ID, &c.Repository, &c.Title, &c.CreatedBy, &c.Closed, &c.ClosedAt, &c.ClosedBy, &c.SourceBranch, &c.RequiredApprovals,
 			&isPR, &pr.BaseBranch, &pr.SourceBranch, &pr.Description, &pr.Draft, &mid, &revision, &actor, &target, &sha, &mergedAt,
-			&stored.Version, &stored.CreatedAt, &stored.UpdatedAt)
+			&stored.Version, &stored.CreatedAt, &stored.UpdatedAt, &stored.PullNumber)
 		if err != nil {
 			return stored, err
 		}

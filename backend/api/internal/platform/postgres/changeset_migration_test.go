@@ -20,7 +20,7 @@ func TestChangesetRelationMigration(t *testing.T) {
 	conn, err := pgx.Connect(ctx, dsn)
 	lockMust(t, err)
 	defer conn.Close(ctx)
-	const migration = "064_changeset_relations.sql"
+	const migration = "066_changeset_relations.sql"
 	lockMust(t, slugApplyMigrationsBefore(ctx, conn, migration))
 	_, err = conn.Exec(ctx, `INSERT INTO organizations (id,name,slug) VALUES ('org','Org','org')`)
 	lockMust(t, err)

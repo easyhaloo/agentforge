@@ -4,11 +4,13 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import i18n from "../../locales";
-import { APIError, changesetAPI, organizationAPI, repositoryAPI, type OrganizationSummary, type PullRequestComment, type RepositorySettings, type StoredChangeset } from "../../shared/api/identity";
+import { APIError, changesetAPI, organizationAPI, repositoryAPI, type PullRequestRequiredWorkflows, type CommitCheckRun, type OrganizationSummary, type PullRequestComment, type RepositorySettings, type StoredChangeset } from "../../shared/api/identity";
 import { issuesAPI } from "../../shared/api/issues";
+import { pipelines } from "../../shared/api/pipelines";
 import { projectsAPI } from "../../shared/api/projects";
-import { pullRequestPath } from "../../shared/routing";
+import { pipelineRunPath, pullRequestPath, repositoryPath, type PullRequestTab } from "../../shared/routing";
 import { PullRequestDetailPage } from "./PullRequestDetailPage";
+import { PullRequestListPage } from "./PullRequestListPage";
 
 const org: OrganizationSummary = { id: "org-id", slug: "org", name: "Org", role: "owner" };
 const repo = "repository";
@@ -28,15 +30,25 @@ const settings: RepositorySettings = {
   pull_request_merge_methods: ["merge"], created_by: "author", created_at: timestamp, updated_at: timestamp,
 };
 
-function Detail() {
+function Detail({ role = org.role }: { role?: OrganizationSummary["role"] }) {
   const { pathname } = useLocation();
-  return <PullRequestDetailPage organization={org} repository={repo} handle={org.slug} pullNumber={pullNumber}
-    tab={pathname.endsWith("/files") ? "files" : pathname.endsWith("/checks") ? "checks" : "conversation"} userID="reviewer"/>;
+  const tail = pathname.split("/").at(-1);
+  const tab = tail === "files" || tail === "checks" || tail === "commits" ? tail : "conversation";
+  return <PullRequestDetailPage organization={{ ...org, role }} repository={repo} handle={org.slug} pullNumber={pullNumber}
+    tab={tab} userID="reviewer"/>;
 }
 
-function renderDetail(tab?: "files") {
-  return render(<MemoryRouter initialEntries={[pullRequestPath(org.slug, repo, pullNumber, tab)]}><Detail/></MemoryRouter>);
+function renderDetail(tab?: PullRequestTab, role?: OrganizationSummary["role"]) {
+  return render(<MemoryRouter initialEntries={[pullRequestPath(org.slug, repo, pullNumber, tab)]}><Detail role={role}/></MemoryRouter>);
 }
+
+const failedRun: CommitCheckRun = {
+  run_id: "lint-run", pipeline_id: "lint", event: "changeset_revision", name: "Lint", status: "failed",
+  created_at: timestamp, completed_at: "2026-11-01T00:00:08Z",
+};
+const runPath = (id: string, tab?: PullRequestTab) => `${pipelineRunPath(org.slug, id)}?${new URLSearchParams({
+  from: pullRequestPath(org.slug, repo, pullNumber, tab),
+})}`;
 
 const mergeButton = () => screen.getByRole("button", { name: "Merge pull request" });
 const sidebarWidthKey = "agentforge:pulls:filesSidebarWidth";
@@ -53,7 +65,7 @@ function mockFiles() {
   vi.mocked(changesetAPI.getComparison).mockResolvedValue({
     repository: repo, base_sha: "base", head_sha: revision.commit_sha, patch: filePatch, commits: [], commits_truncated: false,
   });
-  vi.spyOn(changesetAPI, "getRequiredWorkflows").mockResolvedValue({ revision_id: revision.id, checks: [] });
+  vi.spyOn(changesetAPI, "getRequiredWorkflows").mockResolvedValue({ revision_id: revision.id, checks: [], runs: [] });
 }
 
 describe("PullRequestDetailPage", () => {
@@ -223,24 +235,23 @@ describe("PullRequestDetailPage", () => {
 
   it("shows distinct workflow statuses and enables Merge after the required rule is removed", async () => {
     vi.useFakeTimers();
-    const request = vi.spyOn(changesetAPI, "getRequiredWorkflows")
-      .mockResolvedValueOnce({ revision_id: revision.id, checks: [
-        { pipeline_id: "p1", name: "CI / web", status: "waiting" },
-        { pipeline_id: "p2", name: "CI / API", status: "behind" },
-        { pipeline_id: "p3", name: "CI / contracts", status: "source_moved" },
-        { pipeline_id: "p4", name: "CI / release", status: "passed" },
-      ] })
-      .mockResolvedValue({ revision_id: revision.id, checks: [] });
+    const requiredResult: PullRequestRequiredWorkflows = { revision_id: revision.id, runs: [], checks: [
+      { pipeline_id: "p1", name: "CI / web", status: "waiting" },
+      { pipeline_id: "p2", name: "CI / API", status: "behind" },
+      { pipeline_id: "p3", name: "CI / contracts", status: "source_moved" },
+      { pipeline_id: "p4", name: "CI / release", status: "passed" },
+    ] };
+    const request = vi.spyOn(changesetAPI, "getRequiredWorkflows").mockResolvedValue(requiredResult);
     await act(async () => { renderDetail(); });
     expect(mergeButton()).toBeDisabled();
     expect(screen.getByText("Required workflows passed: 1 of 4")).toBeVisible();
-    fireEvent.click(screen.getByRole("link", { name: "View checks" }));
+    await act(async () => { fireEvent.click(screen.getByRole("link", { name: "View checks" })); });
     expect(screen.getByRole("heading", { name: "Required repository workflows" })).toBeVisible();
     for (const label of ["CI / web", "Waiting for a passing run", "Source branch is behind the target branch", "Source branch changed since this revision", "Passed"]) {
       expect(screen.getByText(label, { exact: true })).toBeVisible();
     }
+    request.mockResolvedValue({ revision_id: revision.id, checks: [], runs: [] });
     await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
-    expect(request).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole("heading", { name: "Required repository workflows" })).not.toBeInTheDocument();
     await act(async () => { fireEvent.click(screen.getByRole("tab", { name: /Conversation/ })); });
     expect(mergeButton()).toBeEnabled();
@@ -252,8 +263,8 @@ describe("PullRequestDetailPage", () => {
       .mockImplementationOnce(() => new Promise((_resolve, reject) => {
         finishInitialRequest = () => reject(new APIError("Unavailable", 503));
       }))
-      .mockResolvedValueOnce({ revision_id: "revision-2", checks: [] })
-      .mockResolvedValue({ revision_id: "revision-2", checks: [{ pipeline_id: "p1", name: "CI / web", status: "passed" }] });
+      .mockResolvedValueOnce({ revision_id: "revision-2", checks: [], runs: [failedRun] })
+      .mockResolvedValue({ revision_id: "revision-2", checks: [{ pipeline_id: "p1", name: "CI / web", status: "passed" }], runs: [] });
     vi.mocked(changesetAPI.get)
       .mockResolvedValueOnce(changeset)
       .mockResolvedValue({ ...changeset, changeset: { ...changeset.changeset, revisions: [revision, { ...revision, id: "revision-2" }] } });
@@ -265,15 +276,99 @@ describe("PullRequestDetailPage", () => {
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Retry" })); });
     expect(request.mock.calls[0][2].aborted).toBe(true);
     expect(screen.getByText(/The active revision changed/)).toBeVisible();
+    expect(screen.queryByText(failedRun.name)).not.toBeInTheDocument();
     expect(mergeButton()).toBeDisabled();
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Retry" })); });
     expect(changesetAPI.get).toHaveBeenCalledTimes(2);
     expect(mergeButton()).toBeEnabled();
   });
 
+  it("shows current workflow runs in Merge and Checks while only required statuses gate Merge", async () => {
+    const requiredRun = { ...failedRun, run_id: "required-run", pipeline_id: "required", name: "Build", status: "succeeded", required: true } as const;
+    const activeRun = { ...failedRun, run_id: "test-run", pipeline_id: "test", name: "Test", status: "running", completed_at: undefined } as const;
+    vi.spyOn(changesetAPI, "getRequiredWorkflows").mockResolvedValue({ revision_id: revision.id, checks: [{
+      pipeline_id: requiredRun.pipeline_id, name: requiredRun.name, status: "passed", run_id: requiredRun.run_id,
+      run_status: requiredRun.status, created_at: requiredRun.created_at, completed_at: requiredRun.completed_at,
+    }], runs: [requiredRun, failedRun, activeRun] });
+    const rerun = vi.spyOn(pipelines, "rerun").mockResolvedValue({
+      id: "new-run", pipelineId: failedRun.pipeline_id, actorId: "reviewer", status: "queued", inputs: {},
+      createdAt: timestamp, deadline: timestamp, version: 1,
+    });
+    await act(async () => { renderDetail(); });
+    expect(mergeButton()).toBeEnabled();
+    fireEvent.click(screen.getByText("Show check results"));
+    expect(screen.getByRole("link", { name: "Details for Build" })).toHaveAttribute("href", runPath(requiredRun.run_id));
+
+    fireEvent.click(screen.getByRole("link", { name: "View checks" }));
+    expect(screen.getByRole("heading", { name: "All checks for revision" })).toBeVisible();
+    expect(screen.getByRole("tab", { name: "Checks 3" })).toBeVisible();
+    expect(screen.getAllByText("Required")).toHaveLength(2);
+    const lint = screen.getByRole("link", { name: "Details for Lint" });
+    expect(lint).toHaveAttribute("href", runPath(failedRun.run_id, "checks"));
+    const row = within(lint.closest("li")!);
+    expect(row.getByText("Failed")).toBeVisible();
+    expect(row.getByText("8s")).toBeVisible();
+    const button = row.getByRole("button", { name: "Re-run" });
+    button.focus();
+    fireEvent.click(button);
+    expect(await row.findByRole("link", { name: "View new run" })).toHaveAttribute("href", runPath("new-run", "checks"));
+    expect(button).toHaveFocus();
+    expect(rerun).toHaveBeenCalledExactlyOnceWith(org.id, failedRun.run_id);
+    const test = within(screen.getByRole("link", { name: "Details for Test" }).closest("li")!);
+    expect(test.getByText("Running")).toBeVisible();
+    expect(test.queryByRole("button", { name: "Re-run" })).not.toBeInTheDocument();
+  });
+
+  it("finds delayed workflow runs while the Checks tab is open", async () => {
+    vi.useFakeTimers();
+    const request = vi.spyOn(changesetAPI, "getRequiredWorkflows")
+      .mockResolvedValueOnce({ revision_id: revision.id, checks: [], runs: [] })
+      .mockResolvedValue({ revision_id: revision.id, checks: [], runs: [failedRun] });
+    await act(async () => { renderDetail("checks"); });
+    expect(screen.queryByText(failedRun.name)).not.toBeInTheDocument();
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole("link", { name: "Details for Lint" })).toBeVisible();
+  });
+
+  it("gives viewers check details without a rerun action", async () => {
+    vi.spyOn(changesetAPI, "getRequiredWorkflows").mockResolvedValue({ revision_id: revision.id, checks: [], runs: [failedRun] });
+    await act(async () => { renderDetail("conversation", "viewer"); });
+    expect(screen.getByText("Checks passed: 0 of 1")).toBeVisible();
+    expect(screen.getByRole("tab", { name: "Checks 1" })).toBeVisible();
+    await act(async () => { fireEvent.click(screen.getByRole("link", { name: "View checks" })); });
+    expect(screen.getByRole("link", { name: "Details for Lint" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Re-run" })).not.toBeInTheDocument();
+  });
+
+  it("links a commit SHA and its check-run details from the Commits tab", async () => {
+    vi.spyOn(changesetAPI, "getRequiredWorkflows").mockResolvedValue({ revision_id: revision.id, checks: [], runs: [] });
+    vi.mocked(changesetAPI.getComparison).mockResolvedValue({
+      repository: repo, base_sha: "base", head_sha: revision.commit_sha, patch: "", commits_truncated: false,
+      commits: [{ sha: revision.commit_sha, parents: [], subject: "Apply change", author: "Dev", authored_at: timestamp,
+        checks: { passed: 0, failed: 1, total: 1, pending: 0, status: "failed", runs: [failedRun] } }],
+    });
+    await act(async () => { renderDetail("commits"); });
+    expect(screen.getByRole("link", { name: revision.commit_sha.slice(0, 7) })).toHaveAttribute("href", `${repositoryPath(org.slug, repo)}?change=${revision.commit_sha}`);
+    fireEvent.click(screen.getByRole("button", { name: "Checks · Failed" }));
+    expect(screen.getByRole("link", { name: "Details for Lint" })).toHaveAttribute("href", runPath(failedRun.run_id, "commits"));
+  });
+
+  it("renders a static status badge only for list rows with checks", async () => {
+    vi.spyOn(changesetAPI, "list").mockResolvedValue({ items: [
+      changeset,
+      { ...changeset, changeset: { ...changeset.changeset, id: "with-checks", title: "Pending checks" },
+        checks: { status: "pending", passed: 1, pending: 1, failed: 0, total: 2 } },
+    ], total: 2, limit: 20, offset: 0 });
+    render(<MemoryRouter><PullRequestListPage organization={org} repository={repo} handle={org.slug}/></MemoryRouter>);
+    expect(await screen.findByRole("img", { name: "Checks · Pending · 1 of 2 checks passed" })).toBeVisible();
+    // The redesigned list shows a state icon on every row; only rows with checks render a Checks badge.
+    expect(within(screen.getByRole("link", { name: /Update repository/ })).queryByRole("img", { name: /Checks/ })).not.toBeInTheDocument();
+  });
+
   it("allows a registered PR to merge with an empty policy response", async () => {
     vi.mocked(repositoryAPI.settings).mockResolvedValue({ ...settings, hosting_kind: "registered", pull_request_merge_methods: undefined });
-    vi.spyOn(changesetAPI, "getRequiredWorkflows").mockResolvedValue({ revision_id: revision.id, checks: [] });
+    vi.spyOn(changesetAPI, "getRequiredWorkflows").mockResolvedValue({ revision_id: revision.id, checks: [], runs: [] });
     await act(async () => { renderDetail(); });
     expect(mergeButton()).toBeEnabled();
     expect(screen.queryByRole("link", { name: "View checks" })).not.toBeInTheDocument();

@@ -1125,13 +1125,14 @@ export function ConfirmDialog({
 export function Popover({
   trigger, children, placement = "bottom", ariaLabel, triggerAriaLabel, className, triggerClassName, triggerTitle,
   triggerMode = "click", openDelayMs = 150, closeDelayMs = 180, role = triggerMode === "hover" ? "region" : "dialog",
-  dismissOnBlur = role === "menu", fitViewport = triggerMode === "hover", disabled = false, align = "start",
+  dismissOnBlur = role === "menu", fitViewport = triggerMode === "hover", topLayer = triggerMode === "hover",
+  disabled = false, align = "start",
 }: {
   trigger: ReactNode; children: ReactNode | ((dismiss: () => void) => ReactNode);
   placement?: "bottom" | "top"; ariaLabel?: string; triggerAriaLabel?: string;
   className?: string; triggerClassName?: string; triggerTitle?: string; role?: "dialog" | "menu" | "region";
   disabled?: boolean; align?: "start" | "end";
-  dismissOnBlur?: boolean; fitViewport?: boolean; triggerMode?: "click" | "hover"; openDelayMs?: number; closeDelayMs?: number;
+  dismissOnBlur?: boolean; fitViewport?: boolean; topLayer?: boolean; triggerMode?: "click" | "hover"; openDelayMs?: number; closeDelayMs?: number;
 }) {
   const { t } = useTranslation("common");
   const [open, setOpen] = useState(false);
@@ -1141,7 +1142,7 @@ export function Popover({
   const openAtEnd = useRef(false);
   const timer = useRef<number>(undefined);
   const hover = triggerMode === "hover";
-  const floating = fitViewport;
+  const floating = topLayer && fitViewport && typeof HTMLElement !== "undefined" && "showPopover" in HTMLElement.prototype;
   const Wrapper = hover ? "span" : "div";
   const close = useCallback(() => {
     window.clearTimeout(timer.current);

@@ -618,6 +618,7 @@ paths:
                 kind: {$ref: '#/components/schemas/WorkflowTriggerKind'}
                 version: {type: integer, minimum: 1}
                 everySeconds: {type: integer, minimum: 60, maximum: 31536000, description: Required for schedule triggers only.}
+                branch_pattern: {type: string, maxLength: 128, default: "*", description: Branch glob for push triggers only.}
                 tagPattern: {type: string, maxLength: 128, pattern: '^[^/\\\s\x00]+$', description: "Required for tag triggers only. A glob over the tag name, for example v*."}
       responses:
         '201':
@@ -783,7 +784,7 @@ components:
       enum: [queued, running, succeeded, failed, cancelled, timed_out]
     RepositoryActionEvent:
       type: string
-      enum: [manual, webhook, changeset_revision, schedule, merge_queue, integration, rerun]
+      enum: [manual, webhook, changeset_revision, schedule, merge_queue, integration, rerun, tag, push]
     RepositoryAction:
       type: object
       required: [id, pipeline, pipeline_id, status, version, created_at, event, actor, actor_id]
@@ -800,10 +801,13 @@ components:
         actor: {type: string}
         actor_id: {type: string}
         completed_at: {type: string, format: date-time}
+        changeset_id: {type: string}
+        pull_number: {type: integer, minimum: 1}
+        commit_subject: {type: string}
       additionalProperties: false
     WorkflowTriggerKind:
       type: string
-      enum: [schedule, changeset_revision, tag]
+      enum: [schedule, changeset_revision, tag, push]
     WorkflowTrigger:
       type: object
       required: [id, kind, version]
@@ -813,6 +817,7 @@ components:
         version: {type: integer, minimum: 1}
         everySeconds: {type: integer, minimum: 60}
         tagPattern: {type: string, maxLength: 128}
+        branch_pattern: {type: string, maxLength: 128}
     Run:
       type: object
       additionalProperties: false
@@ -860,10 +865,26 @@ components:
                 sha: {type: string, pattern: '^([a-f0-9]{40}|[a-f0-9]{64})$'}
             - type: object
               additionalProperties: false
+              required: [kind, bindingId, repository, ref, branch, sha, beforeSha]
+              properties:
+                kind: {type: string, enum: [push]}
+                bindingId: {type: string, format: uuid}
+                repository: {type: string}
+                ref: {type: string, pattern: '^refs/heads/'}
+                branch: {type: string}
+                sha: {type: string}
+                beforeSha: {type: string}
+            - type: object
+              additionalProperties: false
               required: [kind, runId]
               properties:
                 kind: {type: string, enum: [rerun]}
                 runId: {type: string}
+                repository: {type: string}
+                sha: {type: string}
+                changesetId: {type: string}
+                revisionId: {type: string}
+                branch: {type: string}
         webhook:
           type: object
           additionalProperties: false

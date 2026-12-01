@@ -6,7 +6,7 @@ import { repositoryAPI, type OrganizationSummary, type RepositoryAction } from "
 import { translateError } from "../../shared/api/errors";
 import { pipelines } from "../../shared/api/pipelines";
 import { useDateFormatting } from "../../shared/i18n/format";
-import { organizationHandle, pipelineEditPath, pipelineRunPath, repositoryActionFilters, repositoryActionsContext } from "../../shared/routing";
+import { organizationHandle, pipelineEditPath, pipelineRunPath, pullRequestPath, repositoryActionFilters, repositoryActionsContext, repositoryPath } from "../../shared/routing";
 import { Button, ConfirmDialog, Input, Select } from "../../shared/ui";
 import { PipelineStatus } from "../pipelines/PipelineStatus";
 import { CreatePipelineDialog } from "../pipelines/PipelinesPage";
@@ -14,7 +14,7 @@ import { RunDialog } from "../pipelines/RunPanel";
 import { WorkflowTriggers } from "./WorkflowTriggers";
 
 const statuses = ["queued", "running", "succeeded", "failed", "cancelled", "timed_out"] as const;
-const events = ["manual", "webhook", "changeset_revision", "schedule", "tag", "merge_queue", "integration", "rerun"] as const;
+const events = ["manual", "webhook", "changeset_revision", "schedule", "tag", "push", "merge_queue", "integration", "rerun"] as const;
 
 export function RepositoryActions({ organization, repository }: { organization: OrganizationSummary; repository: string }) {
   const { t } = useTranslation("repositories");
@@ -77,22 +77,30 @@ export function RepositoryActions({ organization, repository }: { organization: 
     return next.size ? `?${next}` : "?";
   }
   const context = repositoryActionsContext(repository, query);
+  const codePath = repositoryPath(handle, repository);
   const retryButton = <Button onClick={() => setRetry(n => n + 1)}>{t("common:actions.retry")}</Button>;
 
   function renderRun(run: RepositoryAction) {
     const seconds = Math.round((Date.parse(run.completed_at ?? "") - Date.parse(run.created_at)) / 1000);
+    const ref = run.branch?.startsWith("refs/") ? run.branch : `refs/heads/${run.branch}`;
     return <li key={run.id} className="repo-actions-run">
       <span className="repo-actions-state"><PipelineStatus state={run.status} /></span>
       <div className="repo-actions-run-main">
-        <Link className="repo-link" to={pipelineRunPath(handle, run.id) + context}>{run.pipeline}</Link>
+        <Link className="repo-link" to={pipelineRunPath(handle, run.id) + context}>{run.commit_subject || run.pipeline}</Link>
         <div className="repo-actions-meta">
-          <span>{t("actions.version", { version: run.version })}</span>
+          <span title={t("actions.version", { version: run.version })}>{run.pipeline}</span>
+          <span title={run.id}>#{run.id.slice(0, 7)}</span>
           <span>{t(`actions.events.${run.event}`)}</span>
+          {run.changeset_id && run.pull_number !== undefined && <Link className="repo-link"
+            to={pullRequestPath(handle, repository, run.changeset_id)}>{t("actions.pullRequest", { number: run.pull_number })}</Link>}
           {run.actor && <span>{t("actions.by", { actor: run.actor })}</span>}
-          {run.sha && <code title={run.sha}><GitCommitHorizontal size={13} aria-hidden="true" />{run.sha.slice(0, 7)}</code>}
+          {run.sha && <Link className="repo-link" to={`${codePath}?${new URLSearchParams({ change: run.sha })}`}>
+            <code title={run.sha}><GitCommitHorizontal size={13} aria-hidden="true" />{run.sha.slice(0, 7)}</code>
+          </Link>}
         </div>
       </div>
-      {run.branch && <span className="repo-actions-branch"><GitBranch size={13} aria-hidden="true" />{run.branch}</span>}
+      {run.branch && <Link className="repo-actions-branch" to={`${codePath}?${new URLSearchParams({ ref })}`}>
+        <GitBranch size={13} aria-hidden="true" />{run.branch}</Link>}
       <div className="repo-actions-timing">
         <time dateTime={run.created_at} title={formatDateTime(run.created_at)}>{formatRelativeTime(run.created_at)}</time>
         {seconds >= 0 && <span><Clock3 size={13} aria-hidden="true" />{seconds >= 60 ? t("actions.duration", { minutes: Math.floor(seconds / 60), seconds: seconds % 60 }) : t("actions.seconds", { seconds })}</span>}

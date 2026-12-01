@@ -4,6 +4,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"time"
 	"unicode"
 )
 
@@ -21,9 +22,13 @@ type RequiredWorkflows struct {
 }
 
 type RequiredWorkflowStatus struct {
-	PipelineID string `json:"pipeline_id"`
-	Name       string `json:"name"`
-	Status     string `json:"status"`
+	PipelineID  string     `json:"pipeline_id"`
+	Name        string     `json:"name"`
+	Status      string     `json:"status"`
+	RunID       string     `json:"run_id,omitempty"`
+	RunStatus   string     `json:"run_status,omitempty"`
+	CreatedAt   *time.Time `json:"created_at,omitempty"`
+	CompletedAt *time.Time `json:"completed_at,omitempty"`
 }
 
 func (checks RequiredWorkflows) valid() bool {

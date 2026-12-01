@@ -3,9 +3,11 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -45,10 +47,10 @@ func gitCmd(t *testing.T, dir string, args ...string) string {
 	return strings.TrimSpace(string(out))
 }
 
-// TestProjectTagPushes covers the journal loop end to end without a database: lightweight and
+// TestProjectTagAndBranchPushes covers the journal loop end to end without a database: lightweight and
 // annotated tags resolve to their commit, deletions enqueue nothing, and a replay of the same
 // journal event is idempotent because the first pass archived the file.
-func TestProjectTagPushes(t *testing.T) {
+func TestProjectTagAndBranchPushes(t *testing.T) {
 	ctx := context.Background()
 	root := t.TempDir()
 	org, repo := "org1", "team/repo"
@@ -75,11 +77,12 @@ func TestProjectTagPushes(t *testing.T) {
 		t.Fatal(err)
 	}
 	enqueued := map[string][]string{}
-	// The real EnqueueTagRuns needs PostgreSQL; record what the projection would send instead.
-	store := &tagEnqueueRecorder{enqueue: func(org, repository, ref, sha string) error {
+	// Record trigger calls at the journal boundary.
+	store := &triggerEnqueueRecorder{enqueueTag: func(org, repository, ref, sha string) error {
 		enqueued[ref] = append(enqueued[ref], sha)
 		return nil
 	}}
+	zero := strings.Repeat("0", len(first))
 	issues := &fakeIssueRepository{}
 
 	writeJournalEvent(t, journal, githttp.PushEvent{
@@ -89,10 +92,28 @@ func TestProjectTagPushes(t *testing.T) {
 			{Ref: "refs/tags/v2.0.0", Old: "0000000000000000000000000000000000000000", New: second},
 			{Ref: "refs/tags/gone", Old: first, New: "0000000000000000000000000000000000000000"}, // deletion
 			{Ref: "refs/heads/main", Old: first, New: second},
+			{Ref: "refs/heads/feat/new", Old: zero, New: second},
+			{Ref: "refs/heads/deleted", Old: first, New: zero},
 		},
 	})
+	store.branchErr = errors.New("trigger storage unavailable")
+	if err := projectPushEvent(ctx, journal, "evt1.json", git, issues, store); !errors.Is(err, store.branchErr) {
+		t.Fatalf("enqueue failure was not returned: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(journal, "evt1.json")); err != nil {
+		t.Fatalf("event unavailable for retry: %v", err)
+	}
+	clear(enqueued)
+	store.branchErr = nil
 	if err := projectPushEvent(ctx, journal, "evt1.json", git, issues, store); err != nil {
 		t.Fatal(err)
+	}
+	want := []branchEnqueueCall{
+		{org, repo, "evt1", githttp.RefUpdate{Ref: "refs/heads/main", Old: first, New: second}},
+		{org, repo, "evt1", githttp.RefUpdate{Ref: "refs/heads/feat/new", Old: zero, New: second}},
+	}
+	if !slices.Equal(store.branches, want) {
+		t.Fatalf("branch enqueues = %+v, want %+v", store.branches, want)
 	}
 	if sha := enqueued["refs/tags/v1.0.0"]; len(sha) != 1 || sha[0] != first {
 		t.Fatalf("lightweight tag enqueued %v, want [%s]", sha, first)
@@ -103,34 +124,48 @@ func TestProjectTagPushes(t *testing.T) {
 	if _, ok := enqueued["refs/tags/gone"]; ok {
 		t.Fatal("tag deletion enqueued an event")
 	}
-	if len(store.branches) != 1 || store.branches[0].Ref != "refs/heads/main" || store.branches[0].New != second {
-		t.Fatalf("branch projection got %+v", store.branches)
+	if !slices.Equal(issues.linked, []string{second, second}) {
+		t.Fatalf("branch pushes linked %v, want [%s %s]", issues.linked, second, second)
 	}
-	if len(issues.linked) != 1 || issues.linked[0] != second {
-		t.Fatalf("branch push linked %v, want [%s]", issues.linked, second)
+	if len(store.projected) != 2 || store.projected[0].Ref != "refs/heads/main" || store.projected[1].Ref != "refs/heads/feat/new" {
+		t.Fatalf("branch revisions projected %+v, want main and feat/new", store.projected)
 	}
 	if _, err := os.Stat(filepath.Join(journal, "projected", "evt1.json")); err != nil {
 		t.Fatalf("event was not archived: %v", err)
 	}
-	// A journal replay (event restored after a crash) must not enqueue again: the projection
-	// reads only files in the journal root, and the archived copy is out of reach.
-	if err := os.WriteFile(filepath.Join(journal, "evt1.json"), []byte("restored"), 0600); err == nil {
-		if err := projectPushEvent(ctx, journal, "evt1.json", git, issues, store); err == nil {
-			t.Fatal("a corrupt restored event projected cleanly; expected the archive to shield replays or the parse to fail")
-		}
+	if err := projectPushEvent(ctx, journal, "evt1.json", git, issues, store); err != nil || !slices.Equal(store.branches, want) {
+		t.Fatalf("archived event was not ignored: %v, %v", err, store.branches)
 	}
 }
 
-type tagEnqueueRecorder struct {
-	branches []githttp.RefUpdate
-	enqueue  func(org, repository, ref, sha string) error
+type branchEnqueueCall struct {
+	org, repository, pushID string
+	update                  githttp.RefUpdate
 }
 
-func (t *tagEnqueueRecorder) EnqueueTagRuns(ctx context.Context, org, repository, ref, sha string) error {
-	return t.enqueue(org, repository, ref, sha)
+type triggerEnqueueRecorder struct {
+	enqueueTag func(org, repository, ref, sha string) error
+	branches   []branchEnqueueCall
+	projected  []githttp.RefUpdate
+	branchErr  error
 }
 
-func (t *tagEnqueueRecorder) ProjectBranchPush(_ context.Context, _ githttp.PushEvent, update githttp.RefUpdate, _ *delivery.LocalGitProvider) error {
-	t.branches = append(t.branches, update)
+func (r *triggerEnqueueRecorder) EnqueueTagRuns(ctx context.Context, org, repository, ref, sha string) error {
+	return r.enqueueTag(org, repository, ref, sha)
+}
+
+func (r *triggerEnqueueRecorder) EnqueuePushRuns(ctx context.Context, org, repository, pushID, ref, old, sha string) error {
+	if r.branchErr != nil {
+		return r.branchErr
+	}
+	r.branches = append(r.branches, branchEnqueueCall{org, repository, pushID, githttp.RefUpdate{Ref: ref, Old: old, New: sha}})
+	return nil
+}
+
+func (r *triggerEnqueueRecorder) ProjectBranchPush(_ context.Context, _ githttp.PushEvent, update githttp.RefUpdate, _ *delivery.LocalGitProvider) error {
+	if r.branchErr != nil {
+		return r.branchErr
+	}
+	r.projected = append(r.projected, update)
 	return nil
 }

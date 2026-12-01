@@ -6,7 +6,7 @@ import { translateError } from "../../shared/api/errors";
 import type { OrganizationSummary } from "../../shared/api/identity";
 import { useDateFormatting } from "../../shared/i18n/format";
 import { pipelines, type Definition, type Run } from "../../shared/api/pipelines";
-import { organizationHandle, orgPath, pipelineEditPath, pipelineRunPath, repositoryActionsBackPath } from "../../shared/routing";
+import { authReturnPath, organizationHandle, orgPath, pipelineEditPath, pipelineRunPath, repositoryActionsBackPath } from "../../shared/routing";
 import { Button } from "../../shared/ui";
 import { RunActions } from "./RunActions";
 import { RunArtifacts, RunJobLogs } from "./RunOutput";
@@ -21,6 +21,8 @@ export function PipelineRunPage({ organization, actorId, runId }: { organization
   const [search] = useSearchParams();
   const navigate = useNavigate();
   const backToActions = repositoryActionsBackPath(handle, search);
+  const from = authReturnPath(search.get("from"));
+  const backToPull = from?.startsWith(`${orgPath(handle, "repositories")}/`) && from.includes("/pulls/") ? from : undefined;
   const [run, setRun] = useState<Run>();
   const [definition, setDefinition] = useState<Definition>();
   const [error, setError] = useState("");
@@ -64,11 +66,11 @@ export function PipelineRunPage({ organization, actorId, runId }: { organization
   const eventKind = run?.integration ? (run.integration.queueEntry ? "merge_queue" : "integration")
     : run?.webhook ? "webhook" : run?.trigger?.kind ?? "manual";
   const sourceSHA = run?.integration?.candidateSHA ?? run?.webhook?.sha ??
-    (run?.trigger?.kind === "changeset_revision" || run?.trigger?.kind === "tag" ? run.trigger.sha : undefined);
+    (run?.trigger && "sha" in run.trigger ? run.trigger.sha : undefined);
   const selection = jobs.find(job => job.key === search.get("job"));
   const returnSearch = new URLSearchParams(search);
   returnSearch.delete("job");
-  const returnQuery = backToActions ? `?${returnSearch}` : "";
+  const returnQuery = backToActions || backToPull ? `?${returnSearch}` : "";
   function viewQuery(job?: string) {
     const params = new URLSearchParams(returnSearch);
     if (job) params.set("job", job);
@@ -79,7 +81,7 @@ export function PipelineRunPage({ organization, actorId, runId }: { organization
     <header className="wf-editor-heading">
       <div className="wf-editor-title">
         <nav className="wf-editor-breadcrumb" aria-label={t("navigation:breadcrumbs.label")}>
-          <Link to={backToActions ?? orgPath(handle, "pipelines")}>{backToActions ? t("repositories:sections.actions") : t("title")}</Link>
+          <Link to={backToPull ?? backToActions ?? orgPath(handle, "pipelines")}>{backToPull ? t("pulls:list.title") : backToActions ? t("repositories:sections.actions") : t("title")}</Link>
           <span aria-hidden="true">/</span>
           <h1>{run && <PipelineStatus state={run.status} size={22} />}<span>{definition?.name ?? t("runDetails")}</span></h1>
         </nav>
