@@ -37,26 +37,22 @@ export function changesetRows(items: StoredChangeset[], formatUpdated = formatDa
 
 type Props = {
   items: StoredChangeset[];
-  total: number;
-  page: number;
-  pageSize: number;
   emptyText: string;
   repositories?: RepositoryMetadata[];
   pathFor: (row: ChangesetRow) => string;
-  onPageChange: (page: number, pageSize: number) => void;
   onOpen: (row: ChangesetRow) => void;
 };
 
-/** The changeset list: the rows the server sent for the current filters, with server-side paging. */
-export function ChangesetTable({ items, total, page, pageSize, emptyText, repositories, pathFor, onPageChange, onOpen }: Props) {
+/** The changeset list: the rows the server sent for the current filters, for either display density. */
+export function ChangesetTable({ items, emptyText, repositories, pathFor, onOpen }: Props) {
   const { t } = useTranslation();
   const { formatDateTime: formatUpdated } = useDateFormatting();
   const rows = changesetRows(items, formatUpdated, repositories);
   return <DataTable<ChangesetRow>
     className="changesets-table"
     columns={[
-      { key: "title", title: t("changesets:columns.changeset"), render: (_value, row) => <div><b><Link to={pathFor(row)}>{row.title}</Link></b><small className="mono">{row.id}</small><span className="status muted">{t(`changesets:kind.${row.kind}`)}</span></div> },
-      { key: "repository", title: t("changesets:columns.repository"), render: (_value, row) => <div>{row.repository}
+      { key: "title", title: t("changesets:columns.changeset"), render: (_value, row) => <div><b><Link to={pathFor(row)}>{row.title}</Link></b><div className="changesets-table__meta"><small className="mono">{row.id}</small><span className="status muted">{t(`changesets:kind.${row.kind}`)}</span></div></div> },
+      { key: "repository", title: t("changesets:columns.repository"), render: (_value, row) => <div><span>{row.repository}</span>
         {(row.source || row.base) && <small>{t("changesets:list.branches", { source: row.source ?? "—", base: row.base ?? "—" })}</small>}
       </div> },
       { key: "status", title: t("changesets:columns.status"), render: (_value, row) => <span className={changesetStatusClass(row.status)}>{changesetStatusLabel(row.status, t)}</span> },
@@ -66,8 +62,6 @@ export function ChangesetTable({ items, total, page, pageSize, emptyText, reposi
     ]}
     data={rows} rowKey="id" showColumnVisibility={false} emptyText={emptyText}
     sortMode="server" filterMode="server"
-    pagination={{ page, pageSize, total }}
-    onPageChange={onPageChange}
     onRowClick={onOpen}
   />;
 }

@@ -6,7 +6,7 @@ import { changesetAPI, type ChangesetPage, type OrganizationSummary, type Stored
 import { translateError } from "../../shared/api/errors";
 import { pullRequestPath, pullRequestComparePath } from "../../shared/routing";
 import { useListSearch } from "../../shared/routing/list-search";
-import { BorderBox, Button, ChecksBadge, CounterLabel, FilterMenu, ListFilterHeader, QualifierSearchBar, parseSearchQuery } from "../../shared/ui";
+import { BorderBox, Button, ChecksBadge, CounterLabel, DisplayDensityToggle, FilterMenu, ListFilterHeader, Pagination, QualifierSearchBar, parseSearchQuery, type DisplayDensity } from "../../shared/ui";
 import { readChangesetSort, useChangesetPeople, useChangesetSortOptions } from "../../features/changesets/list-filters";
 import { currentChangesetGates } from "../../features/changesets/current-gates";
 import "./list-compare.css";
@@ -33,6 +33,7 @@ export function PullRequestListPage({ organization, repository, handle }: Props)
   const sort = readChangesetSort(qualifiers.sort?.at(-1));
   const requestedOffset = Number(search.params.get("offset"));
   const offset = Number.isSafeInteger(requestedOffset) && requestedOffset > 0 ? requestedOffset : 0;
+  const [density, setDensity] = useState<DisplayDensity>("default");
   const [page, setPage] = useState<ChangesetPage>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -52,18 +53,12 @@ export function PullRequestListPage({ organization, repository, handle }: Props)
     return () => controller.abort();
   }, [organization.id, repository, state, text, author, reviewer, sort, offset, requestVersion, t]);
 
-  const changePage = (nextOffset: number) => {
-    const params = new URLSearchParams(search.params);
-    if (nextOffset) params.set("offset", String(nextOffset));
-    else params.delete("offset");
-    search.setParams(params);
-  };
   const items = page?.items ?? [];
   const total = page?.total ?? 0;
   const authors = [...new Map([...items.map(item => ({ value: item.changeset.created_by, label: item.changeset.created_by })), ...people].map(person => [person.value, person])).values()];
   const draftState = draft.is?.at(-1) === "closed" ? "closed" : "open";
 
-  return <section className="af-pr-list" aria-label={t("pulls:list.title")}>
+  return <section className="af-pr-list" data-density={density} aria-label={t("pulls:list.title")}>
     <QualifierSearchBar value={search.draft} onChange={search.setDraft} onSearch={search.submit}
       placeholder={t("pulls:list.searchPlaceholder")} allowedQualifiers={keys}
       presets={[
@@ -84,7 +79,8 @@ export function PullRequestListPage({ organization, repository, handle }: Props)
         <FilterMenu label={t("common:listSearch.reviews")} options={[{ ...self, label: t("pulls:list.assignedToMe") }, ...people]} value={draft.review?.at(-1) ?? ""}
           onChange={value => search.select("review", value || null)} searchable clearLabel={t("common:listSearch.clear")} />
       </>} sort={<FilterMenu label={t("common:listSearch.sort")} options={sortOptions} value={readChangesetSort(draft.sort?.at(-1)) ?? "updated-desc"}
-        onChange={value => search.select("sort", value)} />} />
+        onChange={value => search.select("sort", value)} />}
+        trailing={<DisplayDensityToggle value={density} onChange={setDensity} />} />
 
       {loading ? (
         <div className="org-loading" role="status">{t("common:status.loading")}</div>
@@ -132,9 +128,7 @@ export function PullRequestListPage({ organization, repository, handle }: Props)
         </ul>
       )}
     </BorderBox>
-    {!loading && !error && total > pageSize && <div className="af-pr-list__pagination">
-      <Button disabled={offset === 0} onClick={() => changePage(Math.max(0, offset - pageSize))}>{t("pulls:list.previous")}</Button>
-      <Button disabled={offset + pageSize >= total} onClick={() => changePage(offset + pageSize)}>{t("pulls:list.next")}</Button>
-    </div>}
+    {!error && <Pagination page={Math.floor(offset / pageSize) + 1} pageSize={pageSize} total={total}
+      onPageChange={nextPage => search.setOffset((nextPage - 1) * pageSize)} />}
   </section>;
 }

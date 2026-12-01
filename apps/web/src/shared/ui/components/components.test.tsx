@@ -411,6 +411,18 @@ describe("shared UI primitives", () => {
     expect(html).toContain("<strong>Example</strong>");
   });
 
+  it("uses the server total for pagination and passes the existing DataTable callback arguments", () => {
+    const onPageChange = vi.fn();
+    const table = render(<DataTable columns={[{ key: "name", title: "Name" }]}
+      data={[{ id: "one", name: "Example" }]} rowKey="id" showColumnVisibility={false}
+      pagination={{ page: 1, pageSize: 20, total: 45 }} onPageChange={onPageChange} />);
+    expect(table.getByText("45 items")).toBeVisible();
+    expect(table.getByRole("button", { name: "Page 1" })).toHaveAttribute("aria-current", "page");
+    expect(table.queryByRole("button", { name: "Page 4" })).toBeNull();
+    fireEvent.click(table.getByRole("button", { name: "Page 3" }));
+    expect(onPageChange).toHaveBeenCalledWith(3, 20);
+  });
+
   it("provides an accessible notification viewport", () => {
     const html = renderToStaticMarkup(<NotificationProvider><div>Application</div></NotificationProvider>);
     expect(html).toContain('aria-label="Notifications"');
