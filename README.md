@@ -32,6 +32,8 @@
 
 Requirements: Node.js 22+ and Go 1.25+.
 
+For running the test suites locally, see [Local testing setup](docs/testing/setup.md).
+
 ### Quick Start
 
 **Full stack** (PostgreSQL + Go API + Vite dev server):
