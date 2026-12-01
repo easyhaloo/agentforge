@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { AlertCircle, CheckCircle2, List, User, MessageSquare } from "lucide-react";
-import { BorderBox, Button, FilterMenu, ListFilterHeader, QualifierSearchBar, parseSearchQuery } from "../../shared/ui";
+import { BorderBox, Button, DisplayDensityToggle, FilterMenu, ListFilterHeader, Pagination, QualifierSearchBar, parseSearchQuery, type DisplayDensity } from "../../shared/ui";
 import type { OrganizationSummary } from "../../shared/api/identity";
 import { issuesAPI, type IssueListParams, type IssuePage } from "../../shared/api/issues";
 import { translateError } from "../../shared/api/errors";
@@ -48,6 +48,7 @@ export function RepositoryIssues({ organization, repository, organizationHandle,
   const sortValue = qualifiers.sort?.at(-1);
   const ordering = Object.entries(issueSorts).find(([key]) => key === sortValue)?.[1] ?? issueSorts["updated-desc"];
 
+  const [density, setDensity] = useState<DisplayDensity>("default");
   const [result, setResult] = useState<IssuePage>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -55,12 +56,6 @@ export function RepositoryIssues({ organization, repository, organizationHandle,
   const perPage = 30;
   const requestedOffset = Number(search.params.get("offset"));
   const page = Number.isSafeInteger(requestedOffset) && requestedOffset > 0 ? Math.floor(requestedOffset / perPage) + 1 : 1;
-
-  function setPage(nextPage: number) {
-    const params = new URLSearchParams(search.params);
-    params.set("offset", String((nextPage - 1) * perPage));
-    search.setParams(params);
-  }
 
   useEffect(() => {
     let active = true;
@@ -146,7 +141,7 @@ export function RepositoryIssues({ organization, repository, organizationHandle,
             )}
           </nav>
         </aside>
-        <div className="issues-main">
+        <div className="issues-main" data-density={density}>
           {repository && <h2 className="issues-heading">{t("sections.issues")}</h2>}
           <QualifierSearchBar value={search.draft} onChange={search.setDraft} onSearch={search.submit}
             placeholder={t("issues.searchPlaceholder")} allowedQualifiers={issueQualifiers}
@@ -171,7 +166,8 @@ export function RepositoryIssues({ organization, repository, organizationHandle,
             }))} sort={<FilterMenu label={t("common:listSearch.sort")} title={t("issues.sortBy")}
               value={draft.sort?.at(-1) ?? "updated-desc"}
               options={Object.entries(issueSorts).map(([value, option]) => ({ value, label: t(`issues.${option.label}`) }))}
-              onChange={value => search.select("sort", value === "updated-desc" ? null : value)} />} />
+              onChange={value => search.select("sort", value === "updated-desc" ? null : value)} />}
+              trailing={<DisplayDensityToggle value={density} onChange={setDensity} />} />
             {loading ? (
               <p role="status" className="issues-message">{t("common:components.loading")}</p>
             ) : error ? (
@@ -220,27 +216,11 @@ export function RepositoryIssues({ organization, repository, organizationHandle,
               </ul>
             )}
           </BorderBox>
-          {!loading && !error && <div className="issues-footer">
-            <span>
-              {t("issues.showingCount", { count: issues.length, total: totalIssues })}
-            </span>
-            {totalIssues > perPage && (
-              <div className="issues-pagination">
-                <Button disabled={page <= 1} onClick={() => setPage(page - 1)}>
-                  {t("common:actions.previous")}
-                </Button>
-                <span>
-                  {t("issues.page", { current: page, total: Math.ceil(totalIssues / perPage) })}
-                </span>
-                <Button
-                  disabled={page >= Math.ceil(totalIssues / perPage)}
-                  onClick={() => setPage(page + 1)}
-                >
-                  {t("common:actions.next")}
-                </Button>
-              </div>
-            )}
-          </div>}
+          {!error && <>
+            {!loading && <div className="issues-footer">{t("issues.showingCount", { count: issues.length, total: totalIssues })}</div>}
+            <Pagination page={page} pageSize={perPage} total={totalIssues}
+              onPageChange={nextPage => search.setOffset((nextPage - 1) * perPage)} />
+          </>}
         </div>
       </div>
     </div>

@@ -208,7 +208,7 @@
 
 .changesets-page{display:grid;gap:14px}.changesets-summary{display:flex;align-items:center;gap:12px;padding:14px 16px}.changesets-summary__icon{width:36px;height:36px;display:grid;place-items:center;border-radius:9px;background:var(--af-color-primary-subtle);color:var(--af-color-primary)}.changesets-summary>div:nth-child(2){flex:1}.changesets-summary b{font-size:14px}.changesets-summary p{font-size:14px;color:var(--af-color-text-secondary);margin:4px 0 0}
 .changeset-create{padding:16px}.changeset-create__heading{display:flex;align-items:center;justify-content:space-between;gap:12px}.changeset-create h3,.changesets-list h3{font-size:14px;margin:0 0 4px}.changeset-create p,.changesets-list p{font-size:14px;color:var(--af-color-text-secondary);margin:0}.changeset-create__secure{font-size:12px;color:var(--af-color-success);background:var(--af-color-success-subtle);padding:5px 8px;border-radius:5px}.changeset-create__fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.5fr) auto;align-items:end;gap:10px;margin-top:15px}.changeset-create__fields label{display:grid;gap:6px;color:var(--af-color-text);font-size:14px}.changeset-create__fields input{height:34px;min-width:0;padding:0 10px;border:1px solid var(--af-color-border);border-radius:6px;background:var(--af-color-surface);color:var(--af-color-text);font-size:14px}
-.changesets-list{min-width:0}.changesets-list__head{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-bottom:12px}.changesets-list .af-table-wrap{border:0;border-radius:0}.changesets-table{min-width:800px}.changesets-table td:first-child b{font-size:14px}.changesets-table td:first-child small{margin-top:4px}.changesets-list__foot{display:flex;justify-content:space-between;align-items:center;padding:10px 15px;border-top:1px solid var(--af-color-border);color:var(--af-color-text-secondary);font-size:12px}.changesets-list__foot span:last-child{display:flex;align-items:center;gap:5px;color:var(--af-color-primary)}
+.changesets-list{min-width:0}.changesets-list__head{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-bottom:12px}.changesets-list .af-table-wrap{border:0;border-radius:0}.changesets-table td:first-child b{font-size:14px}.changesets-list__foot{display:flex;justify-content:space-between;align-items:center;padding:10px 15px;border-top:1px solid var(--af-color-border);color:var(--af-color-text-secondary);font-size:12px}.changesets-list__foot span:last-child{display:flex;align-items:center;gap:5px;color:var(--af-color-primary)}
 @media(max-width:760px){.changeset-create__fields{grid-template-columns:minmax(0,1fr)}.changesets-summary{flex-wrap:wrap}}
 
 /* App shell controls migrated to shared Button primitives */
@@ -405,7 +405,7 @@
 
 :is(.changeset-detail, .changesets-page) :is(
   .org-role, .status, .changeset-workflow p.changeset-hint, .changeset-audit small,
-  .af-pagination, .changesets-table td small
+  .changesets-table td small
 ) {
   font-size: 12px;
 }
@@ -414,40 +414,42 @@
   font-size: 14px;
 }
 
-.changesets-page .af-pagination__actions button {
-  min-height: 32px;
-  font-size: 14px;
-}
+.changesets-table { min-width: 0; }
+.changesets-list .changesets-table th { font-size: 12px; white-space: normal; }
+.changesets-list .changesets-table td { font-size: 14px; overflow-wrap: anywhere; }
+.changesets-table td:nth-child(2) small { display: block; }
+.changesets-table__meta { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+.changesets-list__foot { flex-wrap: wrap; gap: 8px; }
 
-.changesets-list .changesets-table th {
-  font-size: 12px;
-}
-
-.changesets-list .changesets-table td {
-  font-size: 14px;
-}
-
-.changesets-page .changesets-list__foot,
-.changesets-page .af-pagination,
-.changesets-page .af-pagination__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+.changesets-list[data-density="compact"] .changesets-table td:not(.af-table__state) { padding-block: 6px; }
+@media (min-width: 721px) {
+  .changesets-list[data-density="compact"] .changesets-table { table-layout: fixed; }
+  .changesets-list[data-density="compact"] .changesets-table th:first-child { width: 32%; }
+  .changesets-list[data-density="compact"] .changesets-table th:nth-child(2) { width: 23%; }
+  .changesets-list[data-density="compact"] .changesets-table th:last-child { width: 8%; }
+  .changesets-list[data-density="compact"] .changesets-table td,
+  .changesets-list[data-density="compact"] .changesets-table td > div {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .changesets-list[data-density="compact"] .changesets-table__meta { display: inline; margin-inline-start: 8px; }
+  .changesets-list[data-density="compact"] .changesets-table td small { display: inline; margin-inline-end: 6px; }
+  .changesets-list[data-density="compact"] .changesets-table td:nth-child(2) small { margin-inline-start: 6px; }
 }
 
 @media (max-width: 760px) {
-  .changesets-page .changeset-create__heading {
-    flex-wrap: wrap;
-  }
+  .changesets-page .changeset-create__heading { flex-wrap: wrap; }
+}
 
-  /* Fit the empty state to the card instead of centering it in the scrollable table. */
-  .changesets-table:has(.af-table__state) {
-    min-width: 0;
-  }
-
-  .changesets-table:has(.af-table__state) thead {
-    display: none;
-  }
+@media (max-width: 720px) {
+  .changesets-table :is(thead, tbody, tr) { display: block; }
+  .changesets-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .changesets-table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .changesets-list .changesets-table td { padding: 0 12px 8px; border: 0; }
+  .changesets-list .changesets-table td:first-child { grid-column: 1 / -1; padding-block-start: 8px; }
+  .changesets-table tbody tr + tr { border-top: 1px solid var(--af-color-border); }
+  .changesets-table :is(th, td):nth-child(n + 4) { display: none; }
 }
 
 /* Focused Layout: For independent pages like Settings that don't need the main sidebar */
@@ -681,8 +683,6 @@
 .changeset-gates li > div { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
 .changeset-gates p { margin: 6px 0 0; color: var(--af-color-text-secondary); font-size: 14px; }
 .changeset-gates > p { margin-block: 8px; }
-.changesets-table td:first-child .status { margin-top: 4px; }
-.changesets-table td:nth-child(2) small { display: block; }
 .changeset-diff { min-width: 0; }
 @media (max-width: 520px) {
   .changeset-gates ul { grid-template-columns: minmax(0, 1fr); }

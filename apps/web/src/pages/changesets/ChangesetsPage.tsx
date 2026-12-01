@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { changesetAPI, changesetKinds, changesetStatuses, repositoryAPI, repositoryPreviewAPI, type OrganizationSummary, type RepositoryMetadata, type RepositoryPreviewRefs, type StoredChangeset } from "../../shared/api/identity";
 import { translateError } from "../../shared/api/errors";
 import { changesetPath, organizationHandle, pullRequestPath } from "../../shared/routing";
-import { BorderBox, Button, FilterMenu, Input, ListFilterHeader, QualifierSearchBar, Select } from "../../shared/ui";
+import { BorderBox, Button, DisplayDensityToggle, FilterMenu, Input, ListFilterHeader, Pagination, QualifierSearchBar, Select, type DisplayDensity } from "../../shared/ui";
 import { ChangesetTable, type ChangesetRow } from "./ui/ChangesetTable";
 import { changesetQueryFilters, listAliases, listQualifierKeys, readChangesetFilters } from "./changeset-filters";
 import { useListSearch } from "../../shared/routing/list-search";
@@ -25,6 +25,7 @@ export function ChangesetsPage({ organization, onNotify }: Props) {
   const draft = changesetQueryFilters(search.draft);
   const people = useChangesetPeople(organization.id);
   const sortOptions = useChangesetSortOptions();
+  const [density, setDensity] = useState<DisplayDensity>("default");
   const [items, setItems] = useState<StoredChangeset[]>([]);
   const [total, setTotal] = useState(0);
   const [repositories, setRepositories] = useState<RepositoryMetadata[]>([]);
@@ -119,7 +120,7 @@ export function ChangesetsPage({ organization, onNotify }: Props) {
       {currentRefs && !currentRefs.refs && <p className="changeset-hint" role="status">{t("changesets:create.branchesUnavailable")}</p>}
     </form>}
     {!repositories.length && !loading && <div className="org-admin-empty card"><GitBranch size={22}/><h2>{t("changesets:empty.noRepositories")}</h2><p>{t("changesets:empty.noRepositoriesDescription")}</p></div>}
-    <div className="changesets-list">
+    <div className="changesets-list" data-density={density}>
       <div className="changesets-list__head">
         <div><h3>{t("changesets:list.title")}</h3><p>{t("changesets:list.description", { organizationName: organization.name })}</p></div>
         <QualifierSearchBar value={search.draft} onChange={search.setDraft} onSearch={search.submit}
@@ -141,25 +142,19 @@ export function ChangesetsPage({ organization, onNotify }: Props) {
             options={[{ value: "me", label: t("common:listSearch.me") }, ...people]}
             value={draft.reviewer ?? ""} clearLabel={t("common:listSearch.clear")} onChange={value => search.select("reviewer", value || null)} />
           </>} sort={<FilterMenu label={t("common:listSearch.sort")} options={sortOptions}
-            value={draft.sort ?? "updated-desc"} onChange={value => search.select("sort", value === "updated-desc" ? null : value)} />} />
+            value={draft.sort ?? "updated-desc"} onChange={value => search.select("sort", value === "updated-desc" ? null : value)} />}
+            trailing={<DisplayDensityToggle value={density} onChange={setDensity} />} />
       {loading ? <div className="org-loading">{t("changesets:page.loadingMessage")}</div> : <ChangesetTable
         items={items}
-        total={total}
-        page={page}
-        pageSize={limit}
         emptyText={filtered ? t("changesets:list.emptyFiltered") : t("changesets:list.emptyDefault")}
         pathFor={pathFor}
         repositories={repositories}
-        onPageChange={(nextPage, pageSize) => {
-          const params = new URLSearchParams(search.params);
-          params.set("limit", String(pageSize));
-          params.set("offset", String((nextPage - 1) * pageSize));
-          search.setParams(params);
-        }}
         onOpen={row => navigate(pathFor(row))}
       />}
       <div className="changesets-list__foot"><span>{t("changesets:list.footer", { count: items.length, total })}</span><span><AlertTriangle size={12}/> {t("changesets:list.dataSource")}</span></div>
       </BorderBox>
+      {!error && <Pagination page={page} pageSize={limit} total={total}
+        onPageChange={nextPage => search.setOffset((nextPage - 1) * limit)} />}
     </div>
   </section>;
 }

@@ -61,10 +61,11 @@ type MockOptions = {
   /** Answer /api/v1/me with 401, like an anonymous visitor. */
   signedOut?: boolean;
   includeRedesignedPull?: boolean;
+  paginatedLists?: boolean;
 };
 
 /** Deterministic stand-in for the backend: no test talks to a real API. */
-export async function installApiMocks(page: Page, { organizations = [demoOrganization], signedOut = false, includeRedesignedPull = false }: MockOptions = {}) {
+export async function installApiMocks(page: Page, { organizations = [demoOrganization], signedOut = false, includeRedesignedPull = false, paginatedLists = false }: MockOptions = {}) {
   let members = [{
     user_id: "user-member", display_name: "Alex Developer", email: "alex@example.test",
     role: "member", status: "active", created_at: now, updated_at: now,
@@ -96,6 +97,11 @@ export async function installApiMocks(page: Page, { organizations = [demoOrganiz
     pull.changeset.evaluations.push({ id: "eval-2", revision_id: "rev-2", status: "passed", summary: "Current revision checks passed.", created_at: now });
     pull.changeset.evidence.push({ ...pull.changeset.evidence[0], id: "ev-2", revision_id: "rev-2", evaluation_id: "eval-2" });
     changesets.push(pull);
+    if (paginatedLists) {
+      changesets.push(...Array.from({ length: 41 }, (_, index) => ({
+        ...pull, changeset: { ...pull.changeset, id: `PR-PAGE-${index + 1}`, title: `Review workspace change ${index + 1}` },
+      })));
+    }
     members = [...members, { ...members[0], user_id: "user-owner", display_name: "Taylor Owner", role: "owner" }];
   }
   let created = 0;
@@ -161,6 +167,12 @@ export async function installApiMocks(page: Page, { organizations = [demoOrganiz
       created_by: "user-member", created_at: "2026-11-10T08:00:00.000Z", updated_at: "2026-11-17T09:00:00.000Z",
     },
   ];
+
+  if (paginatedLists) {
+    issues.push(...Array.from({ length: 59 }, (_, index) => ({
+      ...issues[0], id: `issue-page-${index + 1}`, number: index + 5, title: `Track workspace issue ${index + 1}`,
+    })));
+  }
 
   // Track authentication state dynamically - changes after login/register
   let isAuthenticated = !signedOut;

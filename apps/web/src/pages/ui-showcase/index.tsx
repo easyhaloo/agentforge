@@ -26,6 +26,7 @@ import {
   CopyField,
   CounterLabel,
   DataTable,
+  DisplayDensityToggle,
   DatePicker,
   DateRangePicker,
   DiffExplorer,
@@ -39,6 +40,7 @@ import {
   FilterBar,
   FilterMenu,
   ListFilterHeader,
+  Pagination,
   QualifierSearchBar,
   parseSearchQuery,
   setSearchQualifier,
@@ -66,6 +68,7 @@ import {
   UnderlineNav,
   useNotification,
   type DataTableColumn,
+  type DisplayDensity,
   type SelectOption,
 } from "@/shared/ui";
 
@@ -123,6 +126,8 @@ function UIShowcaseContent() {
   const [submittedFilter, setSubmittedFilter] = useState("is:changeset is:open");
   const [listQuery, setListQuery] = useState("is:open");
   const [submittedListQuery, setSubmittedListQuery] = useState(listQuery);
+  const [demoPage, setDemoPage] = useState(1);
+  const [demoDensity, setDemoDensity] = useState<DisplayDensity>("default");
   const listQualifiers = parseSearchQuery(listQuery).qualifiers;
   const [diffViewMode, setDiffViewMode] = useState<"unified" | "split">("unified");
 
@@ -344,9 +349,14 @@ function UIShowcaseContent() {
             { key: "closed", label: t("common:listSearch.closed"), count: 2, active: listQualifiers.is?.[0] === "closed", onClick: () => setListQuery(query => setSearchQualifier(query, "is", "closed")) },
           ]} filters={<FilterMenu label={t("common:listSearch.author")} searchable clearLabel={t("common:listSearch.clear")}
             value={listQualifiers.author?.[0] ?? ""} options={[{ value: "octocat", label: "octocat", count: 4 }, { value: "hubot", label: "hubot", count: 2 }]}
-            onChange={author => setListQuery(query => setSearchQualifier(query, "author", author || null))} />} />
-          <BorderBoxRow><output>{t("common:listSearch.demoQuery", { query: submittedListQuery })}</output></BorderBoxRow>
+            onChange={author => setListQuery(query => setSearchQualifier(query, "author", author || null))} />}
+            trailing={<DisplayDensityToggle value={demoDensity} onChange={setDemoDensity} />} />
+          <BorderBoxRow style={{ paddingBlock: demoDensity === "compact" ? 6 : 12 }}>
+            <output>{t("common:listSearch.demoQuery", { query: submittedListQuery })}</output>
+            <span>{t("common:pagination.demoPage", { page: demoPage, total: 12 })}</span>
+          </BorderBoxRow>
         </BorderBox>
+        <Pagination page={demoPage} pageSize={10} total={120} onPageChange={setDemoPage} />
       </section>
 
       <section className="af-showcase-section">

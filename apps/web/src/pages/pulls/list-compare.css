@@ -5,7 +5,6 @@
   min-width: 0;
 }
 
-.af-pr-list__pagination { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .af-pr-compare__branch-panel,
 .af-pr-compare__form,
 .af-pr-compare__commits {
@@ -56,7 +55,22 @@
 .af-pr-list__draft { background: var(--af-color-surface-raised); color: var(--af-color-text-secondary); }
 .af-pr-list__empty { display: grid; justify-items: center; gap: 8px; padding: 32px 12px; color: var(--af-color-text-secondary); }
 .af-pr-list__empty h2 { margin: 0; font-size: 14px; font-weight: 600; }
-.af-pr-list__pagination { justify-content: flex-end; }
+
+.af-pr-list[data-density="compact"] .af-pr-list__row { align-items: center; padding-block: 6px; }
+@media (min-width: 721px) {
+  .af-pr-list[data-density="compact"] .af-pr-list__content {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: center;
+    gap: 12px;
+  }
+  .af-pr-list[data-density="compact"] .af-pr-list__content > * {
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
 
 .af-pr-compare__heading h2,
 .af-pr-compare__heading h3,

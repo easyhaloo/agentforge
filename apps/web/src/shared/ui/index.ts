@@ -130,3 +130,5 @@ export { parseSearchQuery, setSearchQualifier, toggleSearchQualifier } from "./c
 export { FilterMenu, type FilterMenuOption, type FilterMenuProps } from "./components/FilterMenu";
 export { ListFilterHeader, type ListFilterHeaderProps, type ListFilterStateTab } from "./components/ListFilterHeader";
 export { QualifierSearchBar, type QualifierSearchBarProps } from "./components/QualifierSearchBar";
+export { Pagination, type PaginationProps } from "./components/Pagination";
+export { DisplayDensityToggle, type DisplayDensity, type DisplayDensityToggleProps } from "./components/DisplayDensityToggle";
