@@ -13,6 +13,7 @@
 - **[Backend Development](docs/development/backend.md)** — Go standards, API design, database, testing
 - **[Testing Guide](docs/testing/setup.md)** — Test environment setup (Docker, DATABASE_URL)
 - **[E2E Testing Guide](docs/testing/e2e.md)** — Playwright E2E tests, execution strategy, debugging
+- **[Agent Contribution Guide](AGENTS.md)** — How AI agents should contribute to this repository
 - **[Contributing Guide](CONTRIBUTING.md)** — How to contribute: workflow, verification, and pull request steps
 
 ### Architecture and Planning
