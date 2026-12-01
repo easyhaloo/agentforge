@@ -1169,28 +1169,34 @@ export function Popover({
     const constrainToViewport = () => {
       const gap = 8;
       const { clientWidth, clientHeight } = document.documentElement;
-      const anchor = root.firstElementChild ?? root;
-      const { left, right, top, bottom } = anchor.getBoundingClientRect();
-      content.style.maxWidth = `${clientWidth - 2 * gap}px`;
-      content.style.maxHeight = `${clientHeight - 2 * gap}px`;
-      const { width, height } = content.getBoundingClientRect();
-      const roomAbove = top - gap;
-      const roomBelow = clientHeight - gap - bottom;
-      const roomPreferred = placement === "top" ? roomAbove : roomBelow;
-      const above = height + gap <= roomPreferred ? placement === "top" : roomAbove > roomBelow;
-      const preferredLeft = align === "end" ? right - width : left;
-      const preferredTop = above ? top - gap - height : bottom + gap;
-      content.style.left = `${Math.max(gap, Math.min(preferredLeft, clientWidth - width - gap))}px`;
-      content.style.top = `${Math.max(gap, Math.min(preferredTop, clientHeight - height - gap))}px`;
+      if (floating) {
+        const anchor = root.firstElementChild ?? root;
+        const { left, right, top, bottom } = anchor.getBoundingClientRect();
+        content.style.maxWidth = `${clientWidth - 2 * gap}px`;
+        content.style.maxHeight = `${clientHeight - 2 * gap}px`;
+        const { width, height } = content.getBoundingClientRect();
+        const roomAbove = top - gap;
+        const roomBelow = clientHeight - gap - bottom;
+        const roomPreferred = placement === "top" ? roomAbove : roomBelow;
+        const above = height + gap <= roomPreferred ? placement === "top" : roomAbove > roomBelow;
+        const preferredLeft = align === "end" ? right - width : left;
+        const preferredTop = above ? top - gap - height : bottom + gap;
+        content.style.left = `${Math.max(gap, Math.min(preferredLeft, clientWidth - width - gap))}px`;
+        content.style.top = `${Math.max(gap, Math.min(preferredTop, clientHeight - height - gap))}px`;
+        return;
+      }
+      content.style.marginLeft = "";
+      const { left, right } = content.getBoundingClientRect();
+      content.style.marginLeft = `${Math.max(gap - left, Math.min(0, clientWidth - gap - right))}px`;
     };
-    if (floating) {
+    if (fitViewport) {
       constrainToViewport();
       window.addEventListener("resize", constrainToViewport);
-      window.addEventListener("scroll", constrainToViewport, true);
     }
     const observer = floating && typeof ResizeObserver !== "undefined" ? new ResizeObserver(constrainToViewport) : undefined;
     observer?.observe(content);
     observer?.observe(root);
+    if (floating) window.addEventListener("scroll", constrainToViewport, true);
     if (!hover) {
       const focusable = content.querySelectorAll<HTMLElement>(
         'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])',
@@ -1201,14 +1207,14 @@ export function Popover({
     return () => {
       document.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("keydown", onKeyDown);
+      if (fitViewport) window.removeEventListener("resize", constrainToViewport);
       observer?.disconnect();
       if (floating) {
-        window.removeEventListener("resize", constrainToViewport);
         window.removeEventListener("scroll", constrainToViewport, true);
         content.hidePopover?.();
       }
     };
-  }, [open, close, dismiss, floating, hover, placement, align]);
+  }, [open, close, dismiss, fitViewport, floating, hover, placement, align]);
 
   const triggerAria = {
     "aria-haspopup": role === "region" ? undefined : role,
