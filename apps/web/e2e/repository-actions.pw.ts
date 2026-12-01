@@ -333,7 +333,7 @@ test("repository Actions enables and disables the live Changeset revision trigge
   await page.getByRole("navigation", { name: "Changeset sections" }).getByRole("link", { name: "Revisions" }).click();
   const revisionsURL = page.url();
   async function addRevision() {
-    await page.getByPlaceholder("branch, tag or commit SHA").fill("main");
+    await selectOption(page, page.getByRole("combobox", { name: "Branch or tag", exact: true }), "Branch · main");
     const added = page.waitForResponse(response => response.url().endsWith("/revisions") && response.request().method() === "POST");
     await page.getByRole("button", { name: "Add revision" }).click();
     const response = await added;
