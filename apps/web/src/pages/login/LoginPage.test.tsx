@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import userEvent from "@testing-library/user-event";
@@ -23,6 +23,10 @@ vi.mock("react-i18next", async (importOriginal) => ({
     t: (key: string, options?: { defaultValue?: string }) => {
       const translations: Record<string, string> = {
         "title": "Sign in to AgentForge",
+        "modes.password": "Password sign-in",
+        "modes.passkey": "Passkey",
+        "passkey.preview": "Local passkey preview",
+        "forgotPasswordLink": "Forgot password?",
         "email": "Email address",
         "password": "Password",
         "signInButton": "Sign in",
@@ -112,11 +116,28 @@ describe("LoginPage", () => {
     });
   });
 
-  it("renders brand mark", async () => {
-    renderLoginPage();
-    await waitFor(() => {
-      expect(screen.getByText("AF")).toBeInTheDocument();
-    });
+  it("switches to the local passkey preview by keyboard and preserves the password form", async () => {
+    const user = userEvent.setup();
+    const returnQuery = new URLSearchParams({ return: "/custom?view=open#details" });
+    renderLoginPage(`/login?${returnQuery}`);
+    const passwordTab = screen.getByRole("tab", { name: "Password sign-in" });
+    const passkeyTab = screen.getByRole("tab", { name: "Passkey" });
+    const email = screen.getByLabelText("Email address");
+    await user.type(email, "person@example.com");
+    expect(screen.getByRole("link", { name: "Forgot password?" })).toHaveAttribute("href", `/forgot-password?${returnQuery}`);
+
+    passwordTab.focus();
+    await user.keyboard("{ArrowRight}");
+    expect(passkeyTab).toHaveFocus();
+    expect(passkeyTab).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tabpanel", { name: "Passkey" })).toHaveTextContent("Local passkey preview");
+    expect(screen.queryByRole("button", { name: "Sign in" })).not.toBeInTheDocument();
+
+    await user.keyboard("{Home}");
+    expect(passwordTab).toHaveFocus();
+    expect(passwordTab).toHaveAttribute("aria-selected", "true");
+    expect(email).toBeVisible();
+    expect(email).toHaveValue("person@example.com");
   });
 
   describe("Dynamic SSO Provider Rendering", () => {
@@ -451,15 +472,16 @@ describe("LoginPage", () => {
         expect(submitButton).toBeDisabled();
       });
 
-      // Resolve the login
-      resolveLogin!({
-        ok: true,
-        status: 200,
-        json: async () => ({
-          user_id: "user-123",
-          email: "test@example.com",
-          display_name: "Test User",
-        }),
+      await act(async () => {
+        resolveLogin!({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            user_id: "user-123",
+            email: "test@example.com",
+            display_name: "Test User",
+          }),
+        });
       });
     });
   });

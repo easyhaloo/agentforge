@@ -1,12 +1,12 @@
-import { authReturnPath } from "../../shared/routing";
+import { authPagePath, authReturnPath } from "../../shared/routing";
 import { Navigate, Link, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useState, useEffect, type FormEvent } from "react";
-import { Input } from "../../shared/ui/components";
-import { PasswordInput } from "../../shared/ui/components/form-controls";
-import { Button } from "../../shared/ui/components";
+import { Alert, Button, Input, PasswordInput } from "../../shared/ui";
 import { authAPI, APIError } from "../../shared/api/identity";
 import { SSOProviders } from "../../features/sso/SSOProviders";
+import { AuthShell } from "../../features/auth/AuthShell";
+import { isValidAuthEmail } from "../../features/auth/email-validation";
 import "./RegisterPage.css";
 
 type AuthCheckState = "checking" | "authenticated" | "unauthenticated";
@@ -38,7 +38,7 @@ export function RegisterPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [registerSuccess, setRegisterSuccess] = useState(false);
-  const [passwordStrength, setPasswordStrength] = useState<PasswordStrength>("weak");
+  const passwordStrength = getPasswordStrength(password);
 
   // Check if user is already authenticated
   useEffect(() => {
@@ -55,13 +55,6 @@ export function RegisterPage() {
       });
   }, []);
 
-  // Update password strength indicator
-  useEffect(() => {
-    if (password) {
-      setPasswordStrength(getPasswordStrength(password));
-    }
-  }, [password]);
-
   const returnPath = authReturnPath(searchParams.get("return"));
   if (authState === "authenticated" || registerSuccess) {
     return <Navigate to={returnPath ?? "/orgs/current/changesets"} replace />;
@@ -69,6 +62,7 @@ export function RegisterPage() {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (loading) return;
     setError("");
 
     // Client-side validation
@@ -78,9 +72,7 @@ export function RegisterPage() {
       return;
     }
 
-    // Email format validation
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(trimmedEmail)) {
+    if (!isValidAuthEmail(trimmedEmail)) {
       setError(t("errors.emailInvalid"));
       return;
     }
@@ -127,85 +119,63 @@ export function RegisterPage() {
   };
 
   return (
-    <main className="register-page" role="main" aria-labelledby="register-heading">
-      <div className="register-card card">
-        <header className="register-header">
-          <div className="brand-mark" aria-hidden="true">AF</div>
-          <h1 id="register-heading" className="product-name">{t("title")}</h1>
-          <p className="tagline">{t("tagline")}</p>
-        </header>
+    <AuthShell
+      headingId="register-heading"
+      title={t("title")}
+      subtitle={t("tagline")}
+      footer={<>{t("hasAccount")} <Link to={authPagePath("login", returnPath)}>{t("signInLink")}</Link></>}
+    >
+      <form className="auth-form" onSubmit={handleSubmit} noValidate>
+        <Input
+          type="email"
+          name="email"
+          label={t("email")}
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          autoComplete="email"
+        />
 
-        <form className="register-form" onSubmit={handleSubmit} noValidate>
-          <Input
-            type="email"
-            name="email"
-            label={t("email")}
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            autoComplete="email"
-          />
+        <Input
+          type="text"
+          name="displayName"
+          label={t("displayName")}
+          value={displayName}
+          onChange={(e) => setDisplayName(e.target.value)}
+          autoComplete="name"
+        />
 
-          <Input
-            type="text"
-            name="displayName"
-            label={t("displayName")}
-            value={displayName}
-            onChange={(e) => setDisplayName(e.target.value)}
-            autoComplete="name"
-          />
-
-          <div className="password-field-group">
-            <PasswordInput
-              name="password"
-              label={t("password")}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              autoComplete="new-password"
-            />
-            {password && (
-              <div className={`password-strength password-strength--${passwordStrength}`} role="status">
-                <div className="password-strength__bar" />
-                <span className="password-strength__label">
-                  {t(`passwordStrength.${passwordStrength}`)}
-                </span>
-              </div>
-            )}
-          </div>
-
+        <div className="password-field-group">
           <PasswordInput
-            name="confirmPassword"
-            label={t("confirmPassword")}
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
+            name="password"
+            label={t("password")}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
             autoComplete="new-password"
           />
-
-          {error && (
-            <div className="register-error" role="alert">
-              {error}
+          {password && (
+            <div className={`password-strength password-strength--${passwordStrength}`} role="status">
+              <div className="password-strength__bar" />
+              <span className="password-strength__label">
+                {t(`passwordStrength.${passwordStrength}`)}
+              </span>
             </div>
           )}
+        </div>
 
-          <Button
-            type="submit"
-            variant="primary"
-            loading={loading}
-            className="register-button"
-          >
-            {t("createButton")}
-          </Button>
-        </form>
+        <PasswordInput
+          name="confirmPassword"
+          label={t("confirmPassword")}
+          value={confirmPassword}
+          onChange={(e) => setConfirmPassword(e.target.value)}
+          autoComplete="new-password"
+        />
 
-        <p className="auth-link">
-          {t("hasAccount")} <Link to={returnPath ? `/login?return=${encodeURIComponent(returnPath)}` : "/login"}>{t("signInLink")}</Link>
-        </p>
-
-        <SSOProviders divider={t("orDivider")} legacyLabel={t("ssoButton")} returnPath={returnPath} />
-      </div>
-
-      <footer className="register-footer">
-        <span>AgentForge v0.1.0</span>
-      </footer>
-    </main>
+        {error && <Alert status="error">{error}</Alert>}
+        <Button type="submit" variant="primary" size="large" loading={loading}>
+          {t("createButton")}
+        </Button>
+      </form>
+      <SSOProviders divider={t("orDivider")} legacyLabel={t("ssoButton")} returnPath={returnPath} />
+    </AuthShell>
   );
 }

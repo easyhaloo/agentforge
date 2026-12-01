@@ -6,7 +6,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.describe("Registration Page", () => {
-  test("renders registration form with all elements", async ({ page }) => {
+  test("renders registration form with all elements", async ({ page }, testInfo) => {
     await installApiMocks(page, { signedOut: true });
     await page.goto("/register");
 
@@ -21,12 +21,14 @@ test.describe("Registration Page", () => {
     // Verify login link
     await expect(page.getByText("Already have an account?")).toBeVisible();
     await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath("auth-register.png"), fullPage: true, animations: "disabled" });
+    await page.setViewportSize({ width: 320, height: 640 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   });
 
   test("successful registration redirects to default page", async ({ page }) => {
     await installApiMocks(page, { signedOut: true });
-    // Use return URL to specify a simple destination that doesn't require complex gate setup
-    await page.goto("/register?return=/projects");
+    await page.goto("/register");
 
     // Fill registration form
     await page.locator('input[name="email"]').fill("newuser@example.com");
@@ -38,7 +40,7 @@ test.describe("Registration Page", () => {
     await page.getByRole("button", { name: "New account" }).click();
 
     // Verify successful redirect
-    await expect(page).toHaveURL(/\/projects/);
+    await expect(page).toHaveURL("/orgs/demo/changesets");
   });
 
   test("password mismatch shows error", async ({ page }) => {

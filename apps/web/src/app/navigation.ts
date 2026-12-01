@@ -4,7 +4,8 @@ import { flatPaths, orgPath, repositorySections, type OrgSection } from "../shar
 /**
  * Shared page metadata for the sidebar, the command palette and the Topbar.
  * Mock pages carry a flat `path`; pages backed by the real API carry an `orgPath` that is
- * completed with an organization handle (see shared/routing).
+ * completed with an organization handle (see shared/routing). Standalone authentication routes
+ * are linked from the auth pages and are outside workspace navigation.
  */
 export type NavigationItem = {
   label: string;

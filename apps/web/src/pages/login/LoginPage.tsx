@@ -1,10 +1,12 @@
-import { authReturnPath } from "../../shared/routing";
+import { KeyRound } from "lucide-react";
+import { authPagePath, authReturnPath } from "../../shared/routing";
 import { Navigate, Link, useSearchParams, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useState, useEffect, type FormEvent } from "react";
-import { Alert, Button, Input, PasswordInput } from "../../shared/ui";
+import { Alert, Button, Input, PasswordInput, Tabs } from "../../shared/ui";
 import { authAPI, APIError } from "../../shared/api/identity";
 import { SSOProviders } from "../../features/sso/SSOProviders";
+import { AuthShell } from "../../features/auth/AuthShell";
 import "./LoginPage.css";
 
 const ssoErrorLabels = {
@@ -15,11 +17,14 @@ const ssoErrorLabels = {
   unavailable: "error.unavailable",
 } as const;
 
+const loginModes = ["password", "passkey"] as const;
+
 export function LoginPage() {
   const { t } = useTranslation("login");
   const [searchParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
+  const [mode, setMode] = useState("password");
   const [authenticated, setAuthenticated] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -82,45 +87,59 @@ export function LoginPage() {
   };
 
   return (
-    <main className="login-page" aria-labelledby="login-heading">
-      <header className="login-header">
-        <div className="login-mark" aria-hidden="true">AF</div>
-        <h1 id="login-heading">{t("title")}</h1>
-      </header>
-
-      <div className="login-card">
-        {isInvitation && <Alert className="login-notice">{t("invitation")}</Alert>}
-        {ssoError && <Alert className="login-notice" status="error">{t(ssoError)}</Alert>}
-        <form className="local-login-form" onSubmit={handleSubmit}>
-          {error && <Alert status="error">{error}</Alert>}
-          <Input
-            type="email"
-            name="email"
-            label={t("email")}
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            autoComplete="username"
-            controlSize="large"
-          />
-          <PasswordInput
-            name="password"
-            label={t("password")}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoComplete="current-password"
-            controlSize="large"
-          />
-          <Button type="submit" variant="primary" size="large" loading={loading}>
-            {loading ? t("loading") : t("signInButton")}
-          </Button>
-        </form>
-
-        <SSOProviders divider={t("orSignInWith")} legacyLabel={t("providers.oidc")} returnPath={returnPath} />
+    <AuthShell
+      headingId="login-heading"
+      mainClassName="login-page"
+      title={t("title")}
+      subtitle={t("subtitle")}
+      footer={<>{t("noAccount")} <Link to={authPagePath("register", returnPath)}>{t("createAccountLink")}</Link></>}
+    >
+      {isInvitation && <Alert className="login-notice">{t("invitation")}</Alert>}
+      {ssoError && <Alert className="login-notice" status="error">{t(ssoError)}</Alert>}
+      <Tabs
+        id="login-mode"
+        className="login-modes"
+        ariaLabel={t("modes.label")}
+        items={loginModes.map((key) => ({ key, label: t(`modes.${key}`) }))}
+        value={mode}
+        onChange={setMode}
+      />
+      <div id="login-mode-panel" role="tabpanel" aria-labelledby={`login-mode-tab-${mode}`} tabIndex={mode === "passkey" ? 0 : undefined}>
+        <div hidden={mode !== "password"}>
+          <form className="auth-form" onSubmit={handleSubmit}>
+            {error && <Alert status="error">{error}</Alert>}
+            <Input
+              type="email"
+              name="email"
+              label={t("email")}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              autoComplete="username"
+            />
+            <PasswordInput
+              name="password"
+              label={t("password")}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete="current-password"
+            />
+            <Link className="auth-text-link login-forgot" to={authPagePath("forgotPassword", returnPath)}>{t("forgotPasswordLink")}</Link>
+            <Button type="submit" variant="primary" size="large" loading={loading}>
+              {loading ? t("loading") : t("signInButton")}
+            </Button>
+          </form>
+        </div>
+        {mode === "passkey" && (
+          <div className="login-passkey">
+            <KeyRound aria-hidden="true" size={20} />
+            <div>
+              <strong>{t("passkey.preview")}</strong>
+              <p>{t("passkey.description")}</p>
+            </div>
+          </div>
+        )}
       </div>
-
-      <p className="login-register">
-        {t("noAccount")} <Link to={returnPath ? `/register?return=${encodeURIComponent(returnPath)}` : "/register"}>{t("createAccountLink")}</Link>
-      </p>
-    </main>
+      <SSOProviders divider={t("orSignInWith")} legacyLabel={t("providers.oidc")} returnPath={returnPath} />
+    </AuthShell>
   );
 }

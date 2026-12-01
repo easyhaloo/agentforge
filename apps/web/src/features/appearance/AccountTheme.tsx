@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useState, type P
 import i18n from "i18next";
 import { settingsAPI, type UserPreferences } from "../../shared/api/settings";
 import { setAccountTimeZone } from "../../shared/i18n/format";
+import { useDocumentTheme } from "../../shared/ui/theme/useDocumentTheme";
 
 type AppearancePreview = Pick<UserPreferences, "theme" | "language">;
 
@@ -41,18 +42,7 @@ export function AccountTheme({ children }: PropsWithChildren) {
     return () => setAccountTimeZone(undefined);
   }, [timezone]);
 
-  useLayoutEffect(() => {
-    const media = theme === "auto" ? window.matchMedia("(prefers-color-scheme: dark)") : null;
-    const apply = () => {
-      document.documentElement.dataset.theme = media ? (media.matches ? "dark" : "light") : theme;
-    };
-    apply();
-    media?.addEventListener("change", apply);
-    return () => {
-      media?.removeEventListener("change", apply);
-      delete document.documentElement.dataset.theme;
-    };
-  }, [theme]);
+  useDocumentTheme(theme);
 
   return <AppearanceContext.Provider value={{ saved, loadError, setSaved, preview: setPreview }}>{children}</AppearanceContext.Provider>;
 }

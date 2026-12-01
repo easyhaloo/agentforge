@@ -48,6 +48,12 @@ describe("i18n runtime", () => {
     expect(i18n.t("settings:identities.unlinkDescription", { provider: "GitHub" })).toContain("GitHub");
   });
 
+  it.each(["en-US", "zh-CN"])("ships the local auth demo labels in %s without relying on fallback", (language) => {
+    expect(i18n.getResource(language, "login", "passkey.preview")).toBeTruthy();
+    expect(i18n.getResource(language, "login", "providers.moreOidc")).toBeTruthy();
+    expect(i18n.getResource(language, "forgotPassword", "success")).toBeTruthy();
+  });
+
   it("ships a translation for every language it claims to support", () => {
     for (const language of ["en-US", "zh-CN"]) {
       expect(i18n.getResource(language, "common", "actions.retry"), language).toBeTruthy();

@@ -20,7 +20,7 @@ vi.mock("react-i18next", async (importOriginal) => ({
     t: (key: string) => {
       const translations: Record<string, string> = {
         "title": "New account",
-        "tagline": "Join AgentForge and start collaborating",
+        "tagline": "Create an AgentForge account to collaborate on verified changes.",
         "email": "Email address",
         "password": "Password",
         "confirmPassword": "Confirm password",
@@ -74,7 +74,7 @@ describe("RegisterPage", () => {
   it("renders registration form with all fields", async () => {
     renderRegisterPage();
     await waitFor(() => {
-      expect(screen.getByRole("heading", { name: "New account" })).toBeInTheDocument();
+      expect(screen.getByRole("main", { name: "New account" })).toBeInTheDocument();
     });
     expect(screen.getByLabelText("Email address")).toBeInTheDocument();
     expect(screen.getByLabelText("Display name")).toBeInTheDocument();
