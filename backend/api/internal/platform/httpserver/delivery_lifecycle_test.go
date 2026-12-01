@@ -27,10 +27,14 @@ func (lifecycleGit) MergeRevision(_ context.Context, _, _, _, target, _ string) 
 	return delivery.GitMerge{CommitSHA: "merge-commit", TargetRef: target}, nil
 }
 
-type lifecycleEvaluator struct{}
+type lifecycleEvaluator struct{ failed, omitReport bool }
 
-func (lifecycleEvaluator) Evaluate(_ context.Context, job delivery.EvaluationJob) (delivery.EvaluationResult, error) {
-	return delivery.EvaluationResult{JobID: job.ID, OrganizationID: job.OrganizationID, ChangesetID: job.ChangesetID, RevisionID: job.RevisionID, BaseSHA: job.BaseSHA, RevisionSHA: job.RevisionSHA, Passed: true, Summary: "checks passed", Report: []byte(`{"checks":[{"name":"unit","passed":true}]}`)}, nil
+func (e lifecycleEvaluator) Evaluate(_ context.Context, job delivery.EvaluationJob) (delivery.EvaluationResult, error) {
+	result := delivery.EvaluationResult{JobID: job.ID, OrganizationID: job.OrganizationID, ChangesetID: job.ChangesetID, RevisionID: job.RevisionID, BaseSHA: job.BaseSHA, RevisionSHA: job.RevisionSHA, Passed: !e.failed, Summary: "checks complete"}
+	if !e.omitReport {
+		result.Report = []byte(`{"checks":[{"name":"unit","passed":true}]}`)
+	}
+	return result, nil
 }
 
 type lifecycleEvidence struct{}
@@ -126,10 +130,27 @@ func TestCompleteChangesetLifecycleThroughHTTP(t *testing.T) {
 		t.Fatalf("merge without approval status=%d, want 409", blockedMerge.Code)
 	}
 	reviewerHandler := NewHandlerWithDependencies(DeliveryDependencies{Repository: repository, Identity: namedIdentity{user: "reviewer-1", role: "member"}, CSRF: allowCSRF{}, AllowedOrigin: "https://app.example.test", Git: lifecycleGit{}, Evaluator: lifecycleEvaluator{}, Evidence: lifecycleEvidence{}, Reviewers: lifecycleReviewers{}, Catalog: catalog})
-	request := httptest.NewRequest(http.MethodPost, changePath+"/reviews/"+reviewID+"/decision", bytes.NewBufferString(`{"approved":true,"comment":"Approved"}`))
-	addValidCSRFCookies(request)
-	response = httptest.NewRecorder()
-	reviewerHandler.ServeHTTP(response, request)
+	approve := func() *httptest.ResponseRecorder {
+		request := httptest.NewRequest(http.MethodPost, changePath+"/reviews/"+reviewID+"/decision", bytes.NewBufferString(`{"approved":true,"comment":"Approved"}`))
+		addValidCSRFCookies(request)
+		response := httptest.NewRecorder()
+		reviewerHandler.ServeHTTP(response, request)
+		return response
+	}
+	for _, evaluator := range []lifecycleEvaluator{{failed: true, omitReport: true}, {omitReport: true}} {
+		deps.Evaluator = evaluator
+		handler = NewHandlerWithDependencies(deps)
+		response = call(http.MethodPost, changePath+"/evaluations", `{}`)
+		if response.Code != http.StatusOK {
+			t.Fatalf("re-evaluate: %d %s", response.Code, response.Body.String())
+		}
+		if evaluator.failed {
+			if blocked := approve(); blocked.Code != http.StatusConflict {
+				t.Fatalf("approve after failed evaluation: %d %s, want 409", blocked.Code, blocked.Body.String())
+			}
+		}
+	}
+	response = approve()
 	if response.Code != http.StatusOK {
 		t.Fatalf("decide review: %d %s", response.Code, response.Body.String())
 	}
@@ -144,8 +165,8 @@ func TestCompleteChangesetLifecycleThroughHTTP(t *testing.T) {
 	if stored.Changeset.Merge == nil || stored.Changeset.Merge.CommitSHA != "merge-commit" {
 		t.Fatalf("merge result not persisted: %#v", stored.Changeset.Merge)
 	}
-	if len(stored.Changeset.Evaluations) != 1 || stored.Changeset.Evaluations[0].Status != delivery.EvaluationPassed {
-		t.Fatal("passing evaluation was not persisted")
+	if len(stored.Changeset.Evaluations) != 3 || stored.Changeset.Evaluations[1].Status != delivery.EvaluationFailed || stored.Changeset.Evaluations[2].Status != delivery.EvaluationPassed {
+		t.Fatal("failed evaluation and passing retry were not persisted")
 	}
 	if len(stored.Changeset.Evidence) != 1 || stored.Changeset.Evidence[0].SHA256 != "sha256-test" {
 		t.Fatal("content-addressed evidence was not persisted")

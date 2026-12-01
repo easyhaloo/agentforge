@@ -1,13 +1,16 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, NavLink, useParams } from "react-router-dom";
 import { CheckCircle2, Code2, FileCheck2, GitBranch, GitMerge, Play, ShieldCheck } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { changesetAPI, type OrganizationSummary, type StoredChangeset } from "../../shared/api/identity";
+import { changesetAPI, listActiveOrganizationMembers, repositoryPreviewAPI, type OrganizationMember, type OrganizationSummary, type RepositoryPreviewRefs, type StoredChangeset } from "../../shared/api/identity";
 import { translateError } from "../../shared/api/errors";
 import { useDateFormatting } from "../../shared/i18n/format";
 import { changesetPath, changesetTabs, organizationHandle, webIDEPath, type ChangesetTab } from "../../shared/routing";
-import { Button, Input } from "../../shared/ui";
-import { auditEntryLabel, changesetLifecycleSteps, changesetLifecycleStepLabel, changesetReviewRefusal, changesetStatusClass, changesetStatusLabel, completedLifecycleSteps, reviewStatusLabel } from "./changeset-status";
+import { Button, Input, Modal, Select } from "../../shared/ui";
+import { auditEntryLabel, changesetReviewRefusal, changesetStatusClass, changesetStatusLabel, reviewStatusLabel } from "./changeset-status";
+import { currentChangesetGates } from "../../features/changesets/current-gates";
+import { RepositoryCommitDiff } from "../repositories/RepositoryCommitDiff";
+import { ChangesetGateChecklist } from "./ui/ChangesetGateChecklist";
 
 type Props = {
   organization: OrganizationSummary;
@@ -57,6 +60,36 @@ export function ChangesetDetailPage({ organization, accountUserID, changesetID, 
   const [reviewComment, setReviewComment] = useState("");
   const [targetRef, setTargetRef] = useState("main");
   const [decisionComment, setDecisionComment] = useState("");
+  const [refs, setRefs] = useState<RepositoryPreviewRefs>();
+  const [members, setMembers] = useState<OrganizationMember[]>();
+  const [optionsError, setOptionsError] = useState("");
+  const [optionsAttempt, setOptionsAttempt] = useState(0);
+  const [confirmState, setConfirmState] = useState<"close" | "reopen">();
+  const repository = item?.changeset.repository;
+  const canWrite = organization.role !== "viewer";
+  const needsRefs = (tab === "files" && !!item?.changeset.revisions.length && !item.changeset.pull_request) || (tab === "revisions" && canWrite && item?.status !== "closed" && item?.status !== "merged");
+
+  useEffect(() => {
+    if (!repository || !needsRefs) return;
+    let live = true;
+    void repositoryPreviewAPI.refs(organization.id, repository).then(result => {
+      if (live) setRefs(result);
+    }, cause => {
+      if (live) setOptionsError(translateError(cause, t, "changesets:errors.refsFailed"));
+    });
+    return () => { live = false; };
+  }, [organization.id, repository, needsRefs, optionsAttempt, t]);
+
+  useEffect(() => {
+    if (tab !== "review" || !canWrite) return;
+    let live = true;
+    void listActiveOrganizationMembers(organization.id).then(result => {
+      if (live) setMembers(result);
+    }, cause => {
+      if (live) setOptionsError(translateError(cause, t, "changesets:errors.membersFailed"));
+    });
+    return () => { live = false; };
+  }, [tab, canWrite, organization.id, optionsAttempt, t]);
 
   const load = useCallback(async () => {
     setLoading(true); setError("");
@@ -74,9 +107,11 @@ export function ChangesetDetailPage({ organization, accountUserID, changesetID, 
     try {
       setItem(await action());
       onNotify(message);
+      return true;
     } catch (cause) {
       // The server explains why it refused (409 "revision is not current", 409 "Review already approved").
       setError(translateError(cause, t, "changesets:errors.operationFailed"));
+      return false;
     } finally { setBusy(false); }
   };
 
@@ -86,16 +121,30 @@ export function ChangesetDetailPage({ organization, accountUserID, changesetID, 
   </section>;
 
   const changeset = item.changeset;
-  const revision = changeset.revisions.slice(-1)[0];
-  const evaluation = revision && changeset.evaluations.filter(value => value.revision_id === revision.id).slice(-1)[0];
-  const review = revision && changeset.reviews.filter(value => value.revision_id === revision.id).slice(-1)[0];
-  const activeEvidence = !!(revision && changeset.evidence.some(value => value.revision_id === revision.id && value.status === "active"));
-  const completed = completedLifecycleSteps(item.status);
-  // Every gate below is the server's answer: the status says what may still happen.
-  const canAddRevision = item.status !== "merged";
-  const canEvaluate = item.status !== "draft" && item.status !== "merged";
-  const canAssignReview = item.status === "review_required" || item.status === "in_review" || item.status === "changes_requested";
-  const canMerge = item.status === "ready_to_merge";
+  const { revision, evaluation, evidence, reviews } = currentChangesetGates(changeset);
+  const terminal = item.status === "closed" || item.status === "merged";
+  const canAddRevision = canWrite && !terminal;
+  const canEvaluate = canAddRevision && !!revision;
+  const canAssignReview = canAddRevision && !changeset.pull_request?.draft
+    && ["review_required", "in_review", "changes_requested"].includes(item.status);
+  const canMerge = canWrite && item.status === "ready_to_merge";
+  const canManage = canWrite && item.status !== "merged"
+    && (changeset.created_by === accountUserID || ["owner", "admin"].includes(organization.role));
+  const stateAction = item.status === "closed" ? "reopen" : "close";
+  const refOptions = refs?.items.filter(ref => !changeset.pull_request
+    || (ref.kind === "branch" && ref.name === changeset.pull_request.source_branch)).map(ref => ({
+      value: changeset.pull_request ? ref.name : `refs/${ref.kind === "branch" ? "heads" : "tags"}/${ref.name}`,
+      label: t(`changesets:detail.refKind.${ref.kind}`, { name: ref.name }),
+    })) ?? [];
+  const reviewerOptions = members?.filter(member => member.user_id !== changeset.created_by && member.role !== "viewer"
+    && !reviews.some(review => review.reviewer === member.user_id && review.status === "approved"))
+    .map(member => ({ value: member.user_id, label: member.display_name || member.user_id })) ?? [];
+  const ownReview = reviews.find(review => review.reviewer === accountUserID && review.status === "pending");
+  const canApprove = evaluation?.status === "passed" && evidence.length > 0;
+  const diffBase = changeset.pull_request ? revision?.base_sha : refs?.resolved_commit_sha;
+  const optionsLoading = (tab === "revisions" && canAddRevision && !refs)
+    || (tab === "review" && canAssignReview && !members)
+    || (tab === "files" && !!revision && !refs && !changeset.pull_request);
 
   return <>
     <nav className="changeset-tabs" aria-label={t("changesets:detail.sectionsAriaLabel")}>
@@ -107,27 +156,35 @@ export function ChangesetDetailPage({ organization, accountUserID, changesetID, 
           <h3>{changeset.title}</h3>
           <p>{t("changesets:detail.createdBy", { repository: changeset.repository, actor: changeset.created_by })}</p>
         </div>
-        <span className={changesetStatusClass(item.status)}>{changesetStatusLabel(item.status, t)}</span>
+        <div className="changeset-detail__state">
+          <span className={changesetStatusClass(item.status)}>{changesetStatusLabel(item.status, t)}</span>
+          {canManage && <Button onClick={() => { setError(""); setConfirmState(stateAction); }} disabled={busy && !confirmState}>{t(`changesets:state.${stateAction}`)}</Button>}
+        </div>
       </div>
-      {error && <div className="org-error" role="alert">{error}</div>}
+      {error && !confirmState && <div className="org-error" role="alert">{error}</div>}
       {tab === "overview" && <>
-        <div className="changeset-steps">
-          {changesetLifecycleSteps.map((step, index) => <div key={step} className={index > 0 && index <= completed ? "is-complete" : ""}><span>{index + 1}</span><b>{changesetLifecycleStepLabel(step, t)}</b></div>)}
-        </div>
-        <div className="changeset-workflow">
-          <div><label><GitBranch size={14}/> {t("changesets:detail.currentRevision")}</label><p>{revision ? `${revision.ref} · ${revision.commit_sha}` : t("changesets:detail.noRevision")}</p><span className="org-role">{revision ? formatDateTime(revision.created_at) : t("changesets:detail.resolveRefToStart")}</span></div>
-          <div><label><ShieldCheck size={14}/> {t("changesets:detail.reviewer")}</label><p>{review ? `${review.reviewer} · ${reviewStatusLabel(review.status, t)}` : t("changesets:detail.noReviewAssigned")}</p><span className="org-role">{review?.comment || t("changesets:reviewRefusal.default")}</span></div>
-        </div>
+        <ChangesetGateChecklist item={item}/>
         {revision && <div className="org-actions">
           <WebIDELink handle={handle} changeset={changeset} revision={revision}/>
         </div>}
         {changeset.audit.length > 0 && <div className="changeset-audit"><h4>{t("changesets:detail.auditTitle")}</h4>{changeset.audit.slice().reverse().map(event => <div key={event.sequence}><span>{auditEntryLabel(event.operation, event.outcome, t)}</span><small>{t("changesets:detail.auditEntry", { actor: event.actor, at: formatDateTime(event.at) })}</small></div>)}</div>}
       </>}
+      {optionsError && <div className="org-error" role="alert">{optionsError} <Button onClick={() => {
+        setOptionsError(""); setOptionsAttempt(attempt => attempt + 1);
+      }}>{t("common:actions.retry")}</Button></div>}
+      {optionsLoading && !optionsError && <p role="status">{t("common:status.loading")}</p>}
       {tab === "revisions" && <>
         <div className="changeset-workflow">
-          <form onSubmit={event => { event.preventDefault(); void run(() => changesetAPI.addRevision(organization.id, changeset.id, revisionRef), t("changesets:notify.revisionResolved")); setRevisionRef(""); }}>
-            <div><label><GitBranch size={14}/> {t("changesets:detail.resolveRefLabel")}</label><Input required value={revisionRef} onChange={event => setRevisionRef(event.target.value)} placeholder={t("changesets:detail.refPlaceholder")}/></div>
-            <Button className="button secondary" type="submit" disabled={busy || !canAddRevision}>{t("changesets:detail.addRevisionButton")}</Button>
+          <form onSubmit={async event => {
+            event.preventDefault();
+            if (!canAddRevision || busy || !refOptions.some(option => option.value === revisionRef)) return;
+            if (await run(() => changesetAPI.addRevision(organization.id, changeset.id, revisionRef), t("changesets:notify.revisionResolved"))) setRevisionRef("");
+          }}>
+            <Select label={t("changesets:detail.resolveRefLabel")} placeholder={t("changesets:detail.refPlaceholder")}
+              value={revisionRef} onChange={event => setRevisionRef(event.target.value)} options={refOptions}
+              disabled={busy || !canAddRevision || !refOptions.length}/>
+            {canAddRevision && refs && !refOptions.length && <p className="changeset-hint">{t("changesets:detail.noRefs")}</p>}
+            <Button className="button secondary" type="submit" disabled={busy || !canAddRevision || !revisionRef}>{t("changesets:detail.addRevisionButton")}</Button>
           </form>
           <div><label><GitBranch size={14}/> {t("changesets:detail.revisionsTitle")}</label><p>{changeset.revisions.length ? changeset.revisions.map(entry => `${entry.ref} · ${entry.commit_sha}`).join(", ") : t("changesets:detail.noRevision")}</p><span className="org-role">{revision ? t("changesets:detail.currentRevisionBadge") : t("changesets:detail.resolveRefToStart")}</span></div>
         </div>
@@ -135,31 +192,70 @@ export function ChangesetDetailPage({ organization, accountUserID, changesetID, 
       {tab === "evaluation" && <>
         <div className="changeset-workflow">
           <div><label><Play size={14}/> {t("changesets:detail.evaluationTitle")}</label><p>{evaluation ? evaluation.summary : t("changesets:detail.evaluationEmpty")}</p><Button className="button secondary" disabled={busy || !canEvaluate} onClick={() => void run(() => changesetAPI.evaluate(organization.id, changeset.id), t("changesets:notify.evaluationCompleted"))}>{t("changesets:detail.runEvaluationButton")}</Button></div>
-          <div><label><FileCheck2 size={14}/> {t("changesets:detail.evidenceTitle")}</label><p>{activeEvidence ? changeset.evidence.filter(value => value.revision_id === revision?.id && value.status === "active").map(value => value.sha256 || value.uri).join(", ") : t("changesets:detail.evidencePending")}</p><span className="org-role">{activeEvidence ? t("changesets:detail.evidenceVerified") : t("changesets:detail.evidenceAwaiting")}</span></div>
+          <div><label><FileCheck2 size={14}/> {t("changesets:detail.evidenceTitle")}</label><p>{evidence.length ? evidence.map(value => value.sha256 || value.uri).join(", ") : t("changesets:detail.evidencePending")}</p><span className="org-role">{evidence.length ? t("changesets:detail.evidenceVerified") : t("changesets:detail.evidenceAwaiting")}</span></div>
         </div>
       </>}
       {tab === "review" && <>
         <div className="changeset-workflow">
-          <form onSubmit={event => { event.preventDefault(); void run(() => changesetAPI.assignReview(organization.id, changeset.id, reviewerID, reviewComment), t("changesets:notify.reviewAssigned")); setReviewerID(""); setReviewComment(""); }}>
-            <div><label><ShieldCheck size={14}/> {t("changesets:detail.assignReviewLabel")}</label><Input required value={reviewerID} onChange={event => setReviewerID(event.target.value)} placeholder={t("changesets:detail.reviewerPlaceholder")}/><Input value={reviewComment} onChange={event => setReviewComment(event.target.value)} placeholder={t("changesets:detail.reviewCommentPlaceholder")}/></div>
-            <Button className="button secondary" type="submit" title={canAssignReview ? undefined : changesetReviewRefusal(item.status, t)} disabled={busy || !canAssignReview}>{t("changesets:detail.assignReviewButton")}</Button>
+          <form onSubmit={async event => {
+            event.preventDefault();
+            if (!canAssignReview || busy || !reviewerOptions.some(option => option.value === reviewerID)) return;
+            if (await run(() => changesetAPI.assignReview(organization.id, changeset.id, reviewerID, reviewComment), t("changesets:notify.reviewAssigned"))) {
+              setReviewerID(""); setReviewComment("");
+            }
+          }}>
+            <Select label={t("changesets:detail.assignReviewLabel")} placeholder={t("changesets:detail.reviewerPlaceholder")}
+              value={reviewerID} onChange={event => setReviewerID(event.target.value)} options={reviewerOptions}
+              disabled={busy || !canAssignReview || !reviewerOptions.length}/>
+            <Input label={t("changesets:detail.reviewCommentPlaceholder")} disabled={!canAssignReview || busy}
+              value={reviewComment} onChange={event => setReviewComment(event.target.value)}/>
+            <Button className="button secondary" type="submit" disabled={busy || !canAssignReview || !reviewerID}>{t("changesets:detail.assignReviewButton")}</Button>
             {!canAssignReview && <p className="changeset-hint">{changesetReviewRefusal(item.status, t)}</p>}
+            {canAssignReview && members && !reviewerOptions.length && <p className="changeset-hint">{t("changesets:detail.noEligibleReviewers")}</p>}
           </form>
-          {review && <div><label><ShieldCheck size={14}/> {t("changesets:detail.reviewDecisionTitle")}</label><p>{t("changesets:detail.reviewAssigned", { reviewer: review.reviewer, status: reviewStatusLabel(review.status, t) })}{review.comment ? " · " + review.comment : ""}</p>{review.reviewer === accountUserID && review.status === "pending" && <div className="org-actions"><Button className="button secondary" disabled={busy} onClick={() => void run(() => changesetAPI.decideReview(organization.id, changeset.id, review.id, true, decisionComment), t("changesets:notify.reviewApproved"))}>{t("changesets:detail.approveButton")}</Button><Button className="button secondary" disabled={busy} onClick={() => void run(() => changesetAPI.decideReview(organization.id, changeset.id, review.id, false, decisionComment), t("changesets:notify.changesRequested"))}>{t("changesets:detail.requestChangesButton")}</Button></div>}<Input value={decisionComment} onChange={event => setDecisionComment(event.target.value)} placeholder={t("changesets:detail.decisionPlaceholder")}/></div>}
+          <div>
+            <label><ShieldCheck size={14}/> {t("changesets:detail.reviewDecisionTitle")}</label>
+            {reviews.length ? <ul>{reviews.map(review => <li key={review.id}>
+              {t("changesets:detail.reviewAssigned", { reviewer: members?.find(member => member.user_id === review.reviewer)?.display_name || review.reviewer, status: reviewStatusLabel(review.status, t) })}
+              {review.comment && ` · ${review.comment}`}
+            </li>)}</ul> : <p>{t("changesets:detail.noReviewAssigned")}</p>}
+            {canAddRevision && !changeset.pull_request?.draft && ownReview && <>
+              <Input label={t("changesets:detail.decisionPlaceholder")} value={decisionComment} onChange={event => setDecisionComment(event.target.value)}/>
+              <div className="org-actions">
+                <Button disabled={busy || !canApprove} onClick={() => void run(() => changesetAPI.decideReview(organization.id, changeset.id, ownReview.id, true, decisionComment), t("changesets:notify.reviewApproved"))}>{t("changesets:detail.approveButton")}</Button>
+                <Button disabled={busy} onClick={() => void run(() => changesetAPI.decideReview(organization.id, changeset.id, ownReview.id, false, decisionComment), t("changesets:notify.changesRequested"))}>{t("changesets:detail.requestChangesButton")}</Button>
+              </div>
+              {!canApprove && <p className="changeset-hint">{t("changesets:gate.reviewNeedsEvidence")}</p>}
+            </>}
+          </div>
         </div>
         {revision && <div className="org-actions">
           <WebIDELink handle={handle} changeset={changeset} revision={revision}/>
         </div>}
       </>}
+      {tab === "files" && (revision && diffBase
+        ? <section className="changeset-diff" aria-label={t("changesets:tabs.files")}>
+          <p className="changeset-hint">{t("changesets:detail.diffBase", { base: changeset.pull_request?.base_branch || refs?.default_branch, sha: diffBase.slice(0, 12) })}</p>
+          <RepositoryCommitDiff organizationID={organization.id} repository={changeset.repository} base={diffBase} head={revision.commit_sha}/>
+        </section>
+        : !optionsLoading && <p className="changeset-hint">{t(revision ? "changesets:detail.noDiffBase" : "changesets:detail.noRevision")}</p>)}
       {tab === "merge" && <>
         <div className="changeset-workflow">
-          <form onSubmit={event => { event.preventDefault(); void run(() => changesetAPI.merge(organization.id, changeset.id, targetRef), t("changesets:notify.mergeCompleted")); }}>
+          <form onSubmit={event => { event.preventDefault(); if (!canMerge || busy) return; void run(() => changesetAPI.merge(organization.id, changeset.id, targetRef), t("changesets:notify.mergeCompleted")); }}>
             <div><label><GitMerge size={14}/> {t("changesets:detail.mergeTargetLabel")}</label><Input required value={targetRef} onChange={event => setTargetRef(event.target.value)} placeholder="main"/></div>
             <Button className="button primary" type="submit" disabled={busy || !canMerge}>{t("changesets:detail.mergeButton")}</Button>
           </form>
         </div>
         {changeset.merge && <div className="changeset-merge-result"><CheckCircle2 size={15}/> {t("changesets:detail.mergedAs", { commit: changeset.merge.commit_sha, ref: changeset.merge.target_ref })}</div>}
       </>}
+      <Modal open={!!confirmState} title={t(`changesets:state.${stateAction}`)} okText={t(`changesets:state.${stateAction}`)}
+        onCancel={() => setConfirmState(undefined)} confirmLoading={busy}
+        onOk={async () => {
+          if (confirmState && canManage && !busy && await run(() => changesetAPI.updateState(organization.id, changeset.id, confirmState), t(`changesets:state.${confirmState}Done`))) setConfirmState(undefined);
+        }}>
+        <p>{t(`changesets:state.${stateAction}Confirm`)}</p>
+        {error && <p role="alert">{error}</p>}
+      </Modal>
     </section>
   </>;
 }

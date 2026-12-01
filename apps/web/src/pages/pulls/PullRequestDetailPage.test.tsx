@@ -362,7 +362,8 @@ describe("PullRequestDetailPage", () => {
     ], total: 2, limit: 20, offset: 0 });
     render(<MemoryRouter><PullRequestListPage organization={org} repository={repo} handle={org.slug}/></MemoryRouter>);
     expect(await screen.findByRole("img", { name: "Checks · Pending · 1 of 2 checks passed" })).toBeVisible();
-    expect(within(screen.getByRole("link", { name: /Update repository/ })).queryByRole("img")).not.toBeInTheDocument();
+    // The redesigned list shows a state icon on every row; only rows with checks render a Checks badge.
+    expect(within(screen.getByRole("link", { name: /Update repository/ })).queryByRole("img", { name: /Checks/ })).not.toBeInTheDocument();
   });
 
   it("allows a registered PR to merge with an empty policy response", async () => {

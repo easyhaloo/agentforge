@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import type { PullRequestMetadata } from "../../src/shared/api/identity";
 
 export const now = "2026-11-17T09:00:00.000Z";
 export const demoOrganization = { id: "org-demo", slug: "demo", name: "AgentForge Demo", role: "owner" };
@@ -10,6 +11,10 @@ type MockChangeset = {
     created_by: string;
     repository: string;
     title: string;
+    source_branch?: string;
+    pull_request?: PullRequestMetadata;
+    required_approvals?: number;
+    closed?: boolean;
     revisions: Array<Record<string, unknown>>;
     evaluations: Array<Record<string, unknown>>;
     evidence: Array<Record<string, unknown>>;
@@ -34,7 +39,7 @@ export const storedChangeset = (id: string, title: string, repository = "easyhal
 /** A changeset the server already carried through part of its lifecycle. */
 const reviewedChangeset = (id: string, title: string, status: string, reviewStatus = "pending"): MockChangeset => ({
   changeset: {
-    id, created_by: "user-owner", repository: "easyhaloo/agentforge", title,
+    id, created_by: "user-member-author", repository: "easyhaloo/agentforge", title,
     revisions: [{ id: "rev-1", ref: "main", commit_sha: "sha-main", created_at: now }],
     evaluations: [{ id: "eval-1", revision_id: "rev-1", status: "passed", summary: "Trusted evaluation passed.", created_at: now }],
     evidence: [{ id: "ev-1", revision_id: "rev-1", evaluation_id: "eval-1", kind: "report", uri: "artifact://report", sha256: "abc123", status: "active", created_at: now }],
@@ -55,10 +60,11 @@ type MockOptions = {
   organizations?: Array<typeof demoOrganization & { personal?: boolean }>;
   /** Answer /api/v1/me with 401, like an anonymous visitor. */
   signedOut?: boolean;
+  includeRedesignedPull?: boolean;
 };
 
 /** Deterministic stand-in for the backend: no test talks to a real API. */
-export async function installApiMocks(page: Page, { organizations = [demoOrganization], signedOut = false }: MockOptions = {}) {
+export async function installApiMocks(page: Page, { organizations = [demoOrganization], signedOut = false, includeRedesignedPull = false }: MockOptions = {}) {
   let members = [{
     user_id: "user-member", display_name: "Alex Developer", email: "alex@example.test",
     role: "member", status: "active", created_at: now, updated_at: now,
@@ -73,6 +79,25 @@ export async function installApiMocks(page: Page, { organizations = [demoOrganiz
     storedChangeset("CS-E2E-03", "Unrelated change", "other/repository", "draft"),
     reviewedChangeset("CS-E2E-04", "Approved change", "ready_to_merge", "approved"),
   ];
+  const closedStatuses = new Map<string, string>();
+  if (includeRedesignedPull) {
+    const pull = reviewedChangeset("PR-E2E-05", "Preserve revision review history", "in_review");
+    pull.changeset.pull_request = { base_branch: "main", source_branch: "feature/revision-history", description: "Keep decisions tied to the revision that was reviewed.", draft: false, closed: false, comments: [] };
+    pull.changeset.required_approvals = 2;
+    pull.changeset.revisions = [
+      { id: "rev-1", ref: "feature/revision-history", commit_sha: "b".repeat(40), created_at: now },
+      { id: "rev-2", ref: "feature/revision-history", commit_sha: "c".repeat(40), base_sha: "a".repeat(40), created_at: now },
+    ];
+    pull.changeset.reviews = [
+      { ...pull.changeset.reviews[0], reviewer: "Historical reviewer", status: "stale" },
+      { id: "review-2", revision_id: "rev-2", reviewer: "user-owner", status: "approved", comment: "", created_at: now },
+      { id: "review-3", revision_id: "rev-2", reviewer: "user-member", status: "pending", comment: "", created_at: now },
+    ];
+    pull.changeset.evaluations.push({ id: "eval-2", revision_id: "rev-2", status: "passed", summary: "Current revision checks passed.", created_at: now });
+    pull.changeset.evidence.push({ ...pull.changeset.evidence[0], id: "ev-2", revision_id: "rev-2", evaluation_id: "eval-2" });
+    changesets.push(pull);
+    members = [...members, { ...members[0], user_id: "user-owner", display_name: "Taylor Owner", role: "owner" }];
+  }
   let created = 0;
 
   // Issue tracking mock data
@@ -305,6 +330,20 @@ export async function installApiMocks(page: Page, { organizations = [demoOrganiz
       const found = changesets.find((item) => item.changeset.id === id);
       if (!found) return json({ title: "Changeset not found", detail: "The changeset does not exist in this organization" }, 404);
       if (method === "GET" && rest.length === 0) return json(found);
+      if (method === "GET" && rest.join("/") === "comparison" && found.changeset.pull_request) {
+        const revision = found.changeset.revisions.at(-1);
+        return json({ repository: found.changeset.repository, head_sha: revision?.commit_sha, base_sha: revision?.base_sha, commits: [], commits_truncated: false, patch: "" });
+      }
+      if (method === "GET" && rest.join("/") === "pull-request/required-workflows") {
+        return json({ revision_id: found.changeset.revisions.at(-1)?.id, checks: [], runs: [] });
+      }
+      if (method === "POST" && rest.join("/") === "state") {
+        const { action } = request.postDataJSON() as { action: "close" | "reopen" };
+        if (action === "close") closedStatuses.set(id, found.status);
+        found.changeset.closed = action === "close";
+        found.status = action === "close" ? "closed" : closedStatuses.get(id) ?? "draft";
+        return json(found);
+      }
       if (method === "POST" && rest.join("/") === "revisions") {
         const body = request.postDataJSON() as { ref: string };
         found.changeset.revisions.push({ id: `rev-${found.changeset.revisions.length + 1}`, ref: body.ref, commit_sha: `sha-${body.ref}`, created_at: now });
@@ -348,7 +387,12 @@ export async function installApiMocks(page: Page, { organizations = [demoOrganiz
       const q = (url.searchParams.get("q") ?? "").toLowerCase();
       const repository = url.searchParams.get("repository") ?? "";
       const status = url.searchParams.get("status") ?? "";
+      const kind = url.searchParams.get("kind");
       const reviewer = (url.searchParams.get("reviewer") ?? "").replace(/^me$/, "user-owner");
+      const author = (url.searchParams.get("author") ?? "").replace(/^me$/, "user-owner");
+      const state = url.searchParams.get("state");
+      const sort = url.searchParams.get("sort");
+      const closed = (item: MockChangeset) => item.status === "merged" || item.status === "closed";
       const limit = Number(url.searchParams.get("limit") ?? 20);
       const offset = Number(url.searchParams.get("offset") ?? 0);
       const matched = changesets.filter((item) => {
@@ -356,15 +400,27 @@ export async function installApiMocks(page: Page, { organizations = [demoOrganiz
           .some((field) => field.toLowerCase().includes(q))) return false;
         if (repository && item.changeset.repository !== repository) return false;
         if (status && item.status !== status) return false;
-        if (reviewer && !item.changeset.reviews.some((entry) => entry.reviewer === reviewer)) return false;
+        if (kind === "pr" && !item.changeset.pull_request || kind === "changeset" && item.changeset.pull_request) return false;
+        if (author && item.changeset.created_by !== author) return false;
+        const revision = item.changeset.revisions.at(-1)?.id;
+        if (reviewer && !item.changeset.reviews.some(entry => entry.reviewer === reviewer && entry.revision_id === revision && entry.status !== "stale")) return false;
         return true;
       });
-      return json({ items: matched.slice(offset, offset + limit), total: matched.length, limit, offset });
+      const closedCount = matched.filter(closed).length;
+      const rows = matched.filter(item => state === "closed" ? closed(item) : state !== "open" || !closed(item));
+      if (sort) rows.sort((a, b) => {
+        const compare = sort === "created-asc" ? a.created_at.localeCompare(b.created_at)
+          : sort === "created-desc" ? b.created_at.localeCompare(a.created_at) : b.updated_at.localeCompare(a.updated_at);
+        return compare || a.changeset.id.localeCompare(b.changeset.id);
+      });
+      return json({ items: rows.slice(offset, offset + limit), total: rows.length, limit, offset,
+        ...(repository && { open_count: matched.length - closedCount, closed_count: closedCount }) });
     }
     if (path.endsWith("/changesets") && method === "POST") {
-      const body = request.postDataJSON() as { repository: string; title: string };
+      const body = request.postDataJSON() as { repository: string; title: string; source_branch?: string };
       created += 1;
       const item = storedChangeset(`CS-E2E-NEW-${created}`, body.title, body.repository);
+      if (body.source_branch) Object.assign(item.changeset, { source_branch: body.source_branch });
       changesets = [item, ...changesets];
       return json(item, 201);
     }

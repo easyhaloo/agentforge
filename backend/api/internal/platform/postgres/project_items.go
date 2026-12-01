@@ -139,7 +139,7 @@ func (s *Store) AddProjectItem(ctx context.Context, org string, number int, inpu
 	case "pull_request":
 		var sourceID string
 		err = tx.QueryRow(ctx, `SELECT id FROM delivery_changesets WHERE organization_id = $1 AND repository = $2 AND id = $3
-			AND state ? 'pull_request' FOR KEY SHARE`, org, input.Repository, input.SourceID).Scan(&sourceID)
+			AND is_pull_request FOR KEY SHARE`, org, input.Repository, input.SourceID).Scan(&sourceID)
 		if err != nil {
 			break
 		}

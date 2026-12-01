@@ -79,7 +79,6 @@ const flatPages = [
   ["/", "Overview"],
   ["/projects", "Projects"],
   ["/workspaces", "Workspaces"],
-  ["/self-healing", "Self-healing"],
   ["/memory", "Memory"],
   ["/security", "Security"],
   ["/governance", "Governance"],
@@ -257,7 +256,7 @@ test("workspace pages load without a manual refresh action", async ({ page }) =>
 test("an unknown path renders the not-found state inside the shell and highlights no sidebar item", async ({ page }) => {
   await installApiMocks(page);
   // The last three sit below a real page: a prefix match would keep that page's sidebar item highlighted.
-  for (const path of ["/nope", "/orgs/demo/nope", "/orgs/demo", "/projects/extra", "/dev/ui/x", "/orgs/demo/changesets/x/extra"]) {
+  for (const path of ["/nope", "/self-healing", "/orgs/demo/nope", "/orgs/demo", "/projects/extra", "/dev/ui/x", "/orgs/demo/changesets/x/extra"]) {
     await page.goto(path);
     await expect(topbarTitle(page)).toHaveText("Page not found");
     await expect(page.getByText(`Nothing is served at ${path}.`)).toBeVisible();

@@ -35,6 +35,7 @@ var (
 	ErrReviewAlreadyApproved = errors.New("a review is already approved for the current revision")
 	ErrDraftPullRequest      = errors.New("draft pull request cannot be approved or merged")
 	ErrClosedPullRequest     = errors.New("closed pull request cannot be approved or merged")
+	ErrClosedChangeset       = errors.New("changeset is closed")
 	ErrInvalidTransition     = errors.New("invalid state transition")
 	ErrStaleInlineAnchor     = errors.New("inline comment anchor is not on the current revision")
 	ErrDuplicateRevisionSHA  = errors.New("a revision with this commit SHA already exists")
@@ -120,17 +121,22 @@ type AuditEvent struct {
 }
 
 type Changeset struct {
-	ID          ID           `json:"id"`
-	CreatedBy   string       `json:"created_by"`
-	Repository  string       `json:"repository"`
-	Title       string       `json:"title"`
-	Revisions   []Revision   `json:"revisions"`
-	Evaluations []Evaluation `json:"evaluations"`
-	Evidence    []Evidence   `json:"evidence"`
-	Reviews     []Review     `json:"reviews"`
-	Merge       *Merge       `json:"merge,omitempty"`
-	PullRequest *PullRequest `json:"pull_request,omitempty"`
-	Audit       []AuditEvent `json:"audit"`
+	ID                ID           `json:"id"`
+	CreatedBy         string       `json:"created_by"`
+	Repository        string       `json:"repository"`
+	Title             string       `json:"title"`
+	SourceBranch      string       `json:"source_branch,omitempty"`
+	Closed            bool         `json:"closed,omitempty"`
+	ClosedAt          *time.Time   `json:"closed_at,omitempty"`
+	ClosedBy          string       `json:"closed_by,omitempty"`
+	RequiredApprovals int          `json:"required_approvals,omitempty"`
+	Revisions         []Revision   `json:"revisions"`
+	Evaluations       []Evaluation `json:"evaluations"`
+	Evidence          []Evidence   `json:"evidence"`
+	Reviews           []Review     `json:"reviews"`
+	Merge             *Merge       `json:"merge,omitempty"`
+	PullRequest       *PullRequest `json:"pull_request,omitempty"`
+	Audit             []AuditEvent `json:"audit"`
 }
 
 func NewChangeset(id ID, repository, title, actor string, now time.Time) (*Changeset, error) {
@@ -154,8 +160,34 @@ func (c *Changeset) AddRevision(id ID, ref, actor string, now time.Time) error {
 }
 
 func (c *Changeset) AddGitRevision(id ID, ref, commitSHA, parentSHA, actor string, now time.Time) error {
+	return c.addGitRevision(id, ref, commitSHA, parentSHA, actor, now, false)
+}
+
+// ApplyPushedRevision accepts a force-push back to an earlier SHA as a new revision.
+// An event-derived ID and the current SHA make journal replay idempotent.
+// A legacy PR whose target disappeared may have no base to pin.
+func (c *Changeset) ApplyPushedRevision(id ID, branch string, source GitRevision, baseSHA, actor string, now time.Time) error {
+	if current, ok := c.CurrentRevision(); ok && current.CommitSHA == source.CommitSHA {
+		return nil
+	}
+	for _, revision := range c.Revisions {
+		if revision.ID == id {
+			return nil
+		}
+	}
+	if err := c.addGitRevision(id, branch, source.CommitSHA, source.ParentSHA, actor, now, true); err != nil {
+		return err
+	}
+	c.Revisions[len(c.Revisions)-1].BaseSHA = baseSHA
+	return nil
+}
+
+func (c *Changeset) addGitRevision(id ID, ref, commitSHA, parentSHA, actor string, now time.Time, allowSHAReuse bool) error {
 	if c == nil || id == "" || ref == "" || actor == "" || c.Merge != nil {
 		return ErrInvalidInput
+	}
+	if err := c.closedError(); err != nil {
+		return err
 	}
 	for _, revision := range c.Revisions {
 		if revision.ID == id {
@@ -168,7 +200,7 @@ func (c *Changeset) AddGitRevision(id ID, ref, commitSHA, parentSHA, actor strin
 			return fmt.Errorf("%w: ref must be the recorded source branch %s", ErrInvalidInput, c.PullRequest.SourceBranch)
 		}
 		for _, revision := range c.Revisions {
-			if revision.CommitSHA != "" && revision.CommitSHA == commitSHA {
+			if !allowSHAReuse && revision.CommitSHA != "" && revision.CommitSHA == commitSHA {
 				return ErrDuplicateRevisionSHA
 			}
 		}
@@ -252,11 +284,7 @@ func (c *Changeset) SubmitReview(id, revisionID ID, reviewer, comment string, no
 	return c.AssignReview(id, revisionID, reviewer, reviewer, comment, now)
 }
 
-// AssignReview adds a pending review to the current revision. A revision has one active review:
-// the assignment is refused once the revision has an approved review (a new revision is needed to
-// ask again), and otherwise supersedes every pending review of the revision, which becomes stale.
-// Rejected reviews stay as history. A refused assignment changes nothing. Draft and closed pull
-// requests block review assignment.
+// AssignReview supersedes only the assigned reviewer’s pending review for this revision.
 func (c *Changeset) AssignReview(id, revisionID ID, reviewer, actor, comment string, now time.Time) error {
 	if c == nil || id == "" || reviewer == "" || actor == "" || reviewer == c.CreatedBy {
 		return ErrInvalidInput
@@ -265,9 +293,9 @@ func (c *Changeset) AssignReview(id, revisionID ID, reviewer, actor, comment str
 		if c.PullRequest.Draft {
 			return ErrDraftPullRequest
 		}
-		if c.PullRequest.Closed {
-			return ErrClosedPullRequest
-		}
+	}
+	if err := c.closedError(); err != nil {
+		return err
 	}
 	if err := c.requireCurrent(revisionID); err != nil {
 		return err
@@ -275,16 +303,18 @@ func (c *Changeset) AssignReview(id, revisionID ID, reviewer, actor, comment str
 	if !c.hasActiveEvidence(revisionID) {
 		return ErrEvidenceRequired
 	}
-	if c.hasApprovedReview(revisionID) {
-		return ErrReviewAlreadyApproved
-	}
 	for _, review := range c.Reviews {
 		if review.ID == id {
 			return ErrInvalidInput
 		}
 	}
+	for _, review := range c.Reviews {
+		if review.RevisionID == revisionID && review.Reviewer == reviewer && review.Status == ReviewApproved {
+			return ErrReviewAlreadyApproved
+		}
+	}
 	for i := range c.Reviews {
-		if review := &c.Reviews[i]; review.RevisionID == revisionID && review.Status == ReviewPending {
+		if review := &c.Reviews[i]; review.RevisionID == revisionID && review.Reviewer == reviewer && review.Status == ReviewPending {
 			review.Status = ReviewStale
 			c.record(actor, "review.superseded", review.ID, string(ReviewStale), now)
 		}
@@ -298,6 +328,9 @@ func (c *Changeset) DecideReview(id ID, approved bool, reviewer, comment string,
 	if c == nil || reviewer == "" {
 		return ErrInvalidInput
 	}
+	if err := c.closedError(); err != nil {
+		return err
+	}
 	for i := range c.Reviews {
 		review := &c.Reviews[i]
 		if review.ID != id {
@@ -310,6 +343,12 @@ func (c *Changeset) DecideReview(id ID, approved bool, reviewer, comment string,
 			return ErrReviewForbidden
 		}
 		if approved {
+			if !c.hasPassedEvaluation(review.RevisionID) {
+				return ErrEvaluationRequired
+			}
+			if !c.hasActiveEvidence(review.RevisionID) {
+				return ErrEvidenceRequired
+			}
 			review.Status = ReviewApproved
 		} else {
 			review.Status = ReviewRejected
@@ -367,16 +406,36 @@ func (c *Changeset) hasActiveEvidence(revisionID ID) bool {
 	return false
 }
 
-func (c *Changeset) hasApprovedReview(revisionID ID) bool {
+// reviewGate counts the latest decision per reviewer. Requesting another review
+// does not clear a rejection until that reviewer actually approves.
+func (c *Changeset) reviewGate(revisionID ID) (approved, rejected, pending bool) {
+	decisions := make(map[string]Status)
 	for _, review := range c.Reviews {
-		if review.RevisionID == revisionID && review.Status == ReviewApproved {
-			return true
+		if review.RevisionID != revisionID {
+			continue
+		}
+		switch review.Status {
+		case ReviewPending:
+			pending = true
+		case ReviewApproved, ReviewRejected:
+			decisions[review.Reviewer] = review.Status
 		}
 	}
-	return false
+	approvals := 0
+	for _, status := range decisions {
+		if status == ReviewRejected {
+			rejected = true
+		} else {
+			approvals++
+		}
+	}
+	return approvals >= max(1, c.RequiredApprovals), rejected, pending
 }
 
 func (c *Changeset) record(actor, operation string, target ID, outcome string, now time.Time) {
+	// PostgreSQL timestamptz stores microseconds. Truncate here so the in-memory
+	// audit event matches the value read back from the store after persistence.
+	now = now.UTC().Truncate(time.Microsecond)
 	c.Audit = append(c.Audit, AuditEvent{Sequence: uint64(len(c.Audit) + 1), Actor: actor, Operation: operation, TargetID: target, Outcome: outcome, At: now})
 }
 
@@ -409,9 +468,9 @@ func (c *Changeset) ValidateMerge() error {
 		if c.PullRequest.Draft {
 			return ErrDraftPullRequest
 		}
-		if c.PullRequest.Closed {
-			return ErrClosedPullRequest
-		}
+	}
+	if err := c.closedError(); err != nil {
+		return err
 	}
 	revisionID := c.currentRevisionID()
 	if revisionID == "" {
@@ -423,7 +482,7 @@ func (c *Changeset) ValidateMerge() error {
 	if !c.hasActiveEvidence(revisionID) {
 		return ErrEvidenceRequired
 	}
-	if !c.hasApprovedReview(revisionID) {
+	if approved, rejected, _ := c.reviewGate(revisionID); !approved || rejected {
 		return ErrReviewRequired
 	}
 	return nil
@@ -477,36 +536,66 @@ func (c *Changeset) SetReadyState(actor string, now time.Time) error {
 	return nil
 }
 
-// ClosePullRequest closes a pull request. Only the author, owner or admin can close.
+// IsClosed also recognizes the legacy pull request flag.
+func (c *Changeset) IsClosed() bool {
+	return c.Closed || (c.PullRequest != nil && c.PullRequest.Closed)
+}
+
+func (c *Changeset) closedError() error {
+	if !c.IsClosed() {
+		return nil
+	}
+	if c.PullRequest != nil {
+		return ErrClosedPullRequest
+	}
+	return ErrClosedChangeset
+}
+
+func (c *Changeset) CloseChangeset(actor string, now time.Time) error {
+	return c.setClosed(true, actor, now)
+}
+
+func (c *Changeset) ReopenChangeset(actor string, now time.Time) error {
+	return c.setClosed(false, actor, now)
+}
+
+func (c *Changeset) setClosed(closed bool, actor string, now time.Time) error {
+	if c == nil || actor == "" {
+		return ErrInvalidInput
+	}
+	if c.Merge != nil {
+		return ErrInvalidTransition
+	}
+	if c.IsClosed() == closed {
+		return nil
+	}
+	c.Closed, c.ClosedAt, c.ClosedBy = closed, nil, ""
+	action := ".reopened"
+	if closed {
+		c.ClosedAt, c.ClosedBy = &now, actor
+		action = ".closed"
+	}
+	resource := "changeset"
+	if c.PullRequest != nil {
+		c.PullRequest.Closed = closed
+		resource = "pull_request"
+	}
+	c.record(actor, resource+action, c.ID, "succeeded", now)
+	return nil
+}
+
 func (c *Changeset) ClosePullRequest(actor string, now time.Time) error {
 	if c == nil || c.PullRequest == nil {
 		return ErrInvalidInput
 	}
-	if c.Merge != nil {
-		return ErrInvalidTransition // merged PRs cannot be closed
-	}
-	if c.PullRequest.Closed {
-		return nil // already closed, no-op
-	}
-	c.PullRequest.Closed = true
-	c.record(actor, "pull_request.closed", c.ID, "succeeded", now)
-	return nil
+	return c.CloseChangeset(actor, now)
 }
 
-// ReopenPullRequest reopens a closed pull request. Only the author, owner or admin can reopen.
 func (c *Changeset) ReopenPullRequest(actor string, now time.Time) error {
 	if c == nil || c.PullRequest == nil {
 		return ErrInvalidInput
 	}
-	if c.Merge != nil {
-		return ErrInvalidTransition // merged PRs cannot be reopened
-	}
-	if !c.PullRequest.Closed {
-		return nil // already open, no-op
-	}
-	c.PullRequest.Closed = false
-	c.record(actor, "pull_request.reopened", c.ID, "succeeded", now)
-	return nil
+	return c.ReopenChangeset(actor, now)
 }
 
 // AddPRComment adds a comment to the pull request. For inline comments, all of revisionID, path,

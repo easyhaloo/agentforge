@@ -19,7 +19,7 @@ it("selects the Settings repository tab for its panels and omits the former Bran
 // Deliberately independent of the code under test so changes in copy or order fail here.
 const expectedGroups = [
   { label: "WORKSPACE", items: ["Overview", "Projects", "Repositories", "Issues", "Inbox", "Changesets", "Workspaces"] },
-  { label: "COORDINATION", items: ["Trails", "Review", "Eval", "Self-healing"] },
+  { label: "COORDINATION", items: ["Trails", "Review", "Eval"] },
   { label: "INTELLIGENCE", items: ["Memory", "CI / CD"] },
   { label: "DEVELOPER", items: ["WebIDE", "UI Components"] },
   { label: "CONTROL PLANE", items: ["Security", "Governance", "Cost & Usage"] },
@@ -62,7 +62,6 @@ describe("navigation data source", () => {
       Trails: "/orgs/demo/trails",
       Review: "/orgs/demo/review",
       Eval: "/orgs/demo/eval",
-      "Self-healing": "/self-healing",
       Memory: "/memory",
       "CI / CD": "/orgs/demo/pipelines",
       WebIDE: "/orgs/demo/webide",

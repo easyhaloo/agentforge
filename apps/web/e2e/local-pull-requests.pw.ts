@@ -430,12 +430,14 @@ test("reviews an updated pull request and merges only its verified revision", as
     await capture("reopen");
     await page.goto(`${base.origin}${pullsPath}`);
     await expect(page.getByText("No open pull requests.")).toBeVisible();
-    await page.getByRole("button", { name: "Closed", exact: true }).click();
+    await page.getByRole("button", { name: /^Closed/ }).click();
     await expect(page.getByRole("link", { name: new RegExp(title) })).toBeVisible();
     const search = page.getByRole("textbox", { name: "Search pull requests..." });
-    await search.fill("no-such-pull-request");
+    await search.fill("is:closed no-such-pull-request");
+    await search.press("Enter");
     await expect(page.getByText("No closed pull requests.")).toBeVisible();
-    await search.fill("verification");
+    await search.fill("is:closed verification");
+    await search.press("Enter");
     await expect(page.getByRole("link", { name: new RegExp(title) })).toBeVisible();
     await capture("list");
     const otherPulls = `${base.origin}${orgPath}/repositories/${otherRepository}/pulls`;

@@ -310,10 +310,11 @@ func (tds *testDeliveryStore) Update(ctx context.Context, orgID string, changese
 	return stored, nil
 }
 
-func (tds *testDeliveryStore) List(ctx context.Context, orgID string, filter delivery.ListFilter, limit, offset int) ([]delivery.StoredChangeset, int, error) {
+func (tds *testDeliveryStore) List(ctx context.Context, orgID string, filter delivery.ListFilter, limit, offset int) ([]delivery.StoredChangeset, delivery.ListCounts, error) {
 	var results []delivery.StoredChangeset
 	for _, stored := range tds.changesets {
 		results = append(results, stored)
 	}
-	return results, len(results), nil
+	items, counts := delivery.FilterAndPage(results, filter, limit, offset)
+	return items, counts, nil
 }

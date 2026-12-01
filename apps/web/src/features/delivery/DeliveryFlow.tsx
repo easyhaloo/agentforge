@@ -10,9 +10,9 @@ import { WorkflowAuditPanel } from "./ui/WorkflowAuditPanel";
 import { DeliveryFlowFooter } from "./ui/DeliveryFlowFooter";
 import "./self-healing.css";
 
-type Props = { page: string; onNotify: (message: string) => void };
+type Props = { onNotify: (message: string) => void };
 
-export function DeliveryFlow({ page, onNotify }: Props) {
+export function DeliveryFlowDemo({ onNotify }: Props) {
   const { t } = useTranslation("common");
   const workflow = useDeliveryWorkflow(onNotify);
   const evaluation = workflow.evaluations.find(item => item.revisionId === workflow.currentRevisionId);
@@ -20,7 +20,7 @@ export function DeliveryFlow({ page, onNotify }: Props) {
   const ResultIcon = !evaluation ? Clock3 : evaluation.status === "Passed" ? CircleCheck : CircleAlert;
   const resultLabel = !evaluation ? t("delivery.healing.pending") : evaluation.status === "Passed" ? t("delivery.evidence.passed") : t("delivery.evidence.failed");
   const resultTone = !evaluation ? "pending" : evaluation.status === "Passed" ? "passed" : "failed";
-  const stageIndex = page === "Self-healing" ? 1 : Math.max(0, stages.findIndex((stage) => stage.id === page));
+  const stageIndex = stages.findIndex(stage => stage.id === "Eval");
 
   return <div className="delivery-flow">
     <section className="self-healing" aria-labelledby="repair-heading">

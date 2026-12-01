@@ -247,8 +247,16 @@
     "stateChangeFailed": "Failed to change pull request state",
     "cannotMerge": "Cannot merge: checks have not passed or conflicts exist",
     "mergeMethod": "Merge method",
-    "methods": { "merge": "Create a merge commit", "squash": "Squash and merge", "rebase": "Rebase and merge" },
-    "confirmMethods": {"merge": "Confirm merge", "squash": "Confirm squash and merge", "rebase": "Confirm rebase and merge"},
+    "methods": {
+      "merge": "Create a merge commit",
+      "squash": "Squash and merge",
+      "rebase": "Rebase and merge"
+    },
+    "confirmMethods": {
+      "merge": "Confirm merge",
+      "squash": "Confirm squash and merge",
+      "rebase": "Confirm rebase and merge"
+    },
     "commitMessage": "Commit message",
     "extendedDescription": "Extended description",
     "loadingMergeMessage": "Loading commit message…",
@@ -299,7 +307,9 @@
     "yourself": "Yourself",
     "pending": "Review pending",
     "approved": "Approved",
-    "changes_requested": "Changes requested"
+    "changes_requested": "Changes requested",
+    "stale": "Stale",
+    "superseded": "Superseded"
   },
   "gate": {
     "conversationsRequired": "Resolve all inline conversations before merging.",
@@ -318,6 +328,19 @@
     "draftHelp": "Draft pull requests cannot be merged.",
     "mergeTitle": "Merge requirements",
     "merged": "Pull request merged",
-    "ready": "This revision has passing evidence and an approved review."
+    "ready": "This revision has passing evidence and an approved review.",
+    "approvalCount": "{{approvals}} of {{required}} approvals",
+    "reviewBlocked": "A reviewer has requested changes."
+  },
+  "comparison": {
+    "label": "Compare current revision with",
+    "base": "Base branch · {{branch}}",
+    "previous": "Previous revision · {{sha}}"
+  },
+  "history": {
+    "reviews_one": "Historical review ({{count}})",
+    "reviews_other": "Historical reviews ({{count}})",
+    "evaluations_one": "Historical evaluation ({{count}})",
+    "evaluations_other": "Historical evaluations ({{count}})"
   }
 }

@@ -45,11 +45,14 @@ var ErrPreviewUnavailable = errors.New("merge preview unavailable")
 // PullMergeIntent pins the verified decision before an atomic Git promotion.
 // The saved intent and receipt allow a retry to finish the database update.
 type PullMergeIntent struct {
-	ID         ID           `json:"id"`
-	RevisionID ID           `json:"revision_id"`
-	Actor      string       `json:"actor"`
-	CreatedAt  time.Time    `json:"created_at"`
-	Candidate  MergePreview `json:"candidate"`
+	ID                ID           `json:"id"`
+	RevisionID        ID           `json:"revision_id"`
+	Actor             string       `json:"actor"`
+	CreatedAt         time.Time    `json:"created_at"`
+	Candidate         MergePreview `json:"candidate"`
+	Strategy          string       `json:"strategy,omitempty"`
+	MergeMessageTitle string       `json:"merge_message_title,omitempty"`
+	MergeMessageBody  string       `json:"merge_message_body,omitempty"`
 }
 
 // previewGit keeps hooks, user configuration and original-repository merge drivers out of the simulation.
