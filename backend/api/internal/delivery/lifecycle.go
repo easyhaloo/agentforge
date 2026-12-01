@@ -14,13 +14,14 @@ const (
 	LifecycleChangesRequested  Lifecycle = "changes_requested"
 	LifecycleReadyToMerge      Lifecycle = "ready_to_merge"
 	LifecycleMerged            Lifecycle = "merged"
+	LifecycleClosed            Lifecycle = "closed"
 )
 
 // Valid reports whether l is one of the lifecycle values the server can produce.
 func (l Lifecycle) Valid() bool {
 	switch l {
 	case LifecycleDraft, LifecycleEvaluationPending, LifecycleEvaluationFailed, LifecycleEvidenceRequired,
-		LifecycleReviewRequired, LifecycleInReview, LifecycleChangesRequested, LifecycleReadyToMerge, LifecycleMerged:
+		LifecycleReviewRequired, LifecycleInReview, LifecycleChangesRequested, LifecycleReadyToMerge, LifecycleMerged, LifecycleClosed:
 		return true
 	}
 	return false
@@ -31,6 +32,9 @@ func (l Lifecycle) Valid() bool {
 func (c *Changeset) Lifecycle() Lifecycle {
 	if c.Merge != nil {
 		return LifecycleMerged
+	}
+	if c.IsClosed() {
+		return LifecycleClosed
 	}
 	revisionID := c.currentRevisionID()
 	if revisionID == "" {
@@ -45,28 +49,15 @@ func (c *Changeset) Lifecycle() Lifecycle {
 	if !c.hasActiveEvidence(revisionID) {
 		return LifecycleEvidenceRequired
 	}
-	// The merge gate accepts a changeset whose current revision has an approved review, so the
-	// reported status must use the same predicate. A changeset persisted before the one-active-review
-	// rule can hold an approved review and a later review on the same revision; judging it by the
-	// latest review alone would report a status the merge gate contradicts.
-	if c.hasApprovedReview(revisionID) {
-		return LifecycleReadyToMerge
-	}
-	review, ok := c.latestReview(revisionID)
+	approved, rejected, pending := c.reviewGate(revisionID)
 	switch {
-	case !ok:
-		return LifecycleReviewRequired
-	case review.Status == ReviewRejected:
+	case rejected:
 		return LifecycleChangesRequested
+	case approved:
+		return LifecycleReadyToMerge
+	case pending:
+		return LifecycleInReview
+	default:
+		return LifecycleReviewRequired
 	}
-	return LifecycleInReview
-}
-
-func (c *Changeset) latestReview(revisionID ID) (Review, bool) {
-	for i := len(c.Reviews) - 1; i >= 0; i-- {
-		if c.Reviews[i].RevisionID == revisionID {
-			return c.Reviews[i], true
-		}
-	}
-	return Review{}, false
 }

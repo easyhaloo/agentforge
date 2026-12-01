@@ -7,7 +7,6 @@ describe("flat (mock page) paths", () => {
       overview: "/",
       projects: "/projects",
       workspaces: "/workspaces",
-      selfHealing: "/self-healing",
       memory: "/memory",
       security: "/security",
       governance: "/governance",

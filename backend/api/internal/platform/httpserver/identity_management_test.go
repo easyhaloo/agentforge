@@ -65,8 +65,8 @@ func (m *mockIdentityRepo) Get(ctx context.Context, organizationID string, id de
 func (m *mockIdentityRepo) Update(ctx context.Context, organizationID string, changeset *delivery.Changeset, version int64) (delivery.StoredChangeset, error) {
 	return delivery.StoredChangeset{}, nil
 }
-func (m *mockIdentityRepo) List(ctx context.Context, organizationID string, filter delivery.ListFilter, limit, offset int) ([]delivery.StoredChangeset, int, error) {
-	return nil, 0, nil
+func (m *mockIdentityRepo) List(ctx context.Context, organizationID string, filter delivery.ListFilter, limit, offset int) ([]delivery.StoredChangeset, delivery.ListCounts, error) {
+	return nil, delivery.ListCounts{}, nil
 }
 
 // mockAccountRepo implements AccountRepository for testing

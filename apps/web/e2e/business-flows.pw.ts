@@ -16,7 +16,7 @@ test("Overview lists pending reviews and passes the filters to Changesets", asyn
   await expect(work.getByText("Approved change")).toHaveCount(0);
   await work.getByRole("button", { name: "My recent changes" }).click();
   await expect(page).toHaveURL(/view=mine$/);
-  await expect(work.getByRole("link", { name: /Approved change/ })).toBeVisible();
+  await expect(work.getByRole("link", { name: /Unrelated change/ })).toBeVisible();
   await page.getByRole("link", { name: "Open review queue" }).click();
   await expect(page).toHaveURL(/reviewer=me&status=in_review$/);
   await expect(page.getByRole("main", { name: "Changesets" })).toBeVisible();
@@ -24,8 +24,8 @@ test("Overview lists pending reviews and passes the filters to Changesets", asyn
   await expect(page.getByText("Approved change")).toHaveCount(0);
 });
 
-test("Delivery creates a revision, evaluates it, approves and completes the merge flow", async ({ page }) => {
-  await (await openNavigation(page)).getByRole("link", { name: "Self-healing", exact: true }).click();
+test("The local delivery demo creates, evaluates, approves and merges a sample revision", async ({ page }) => {
+  await (await openNavigation(page)).getByRole("link", { name: "UI Components", exact: true }).click();
   await page.getByText("Full delivery demo", { exact: true }).click();
   await expect(page.locator(".flow-primary h3")).toContainText("CS-2481");
   await page.getByRole("button", { name: "New revision" }).click();
@@ -35,7 +35,7 @@ test("Delivery creates a revision, evaluates it, approves and completes the merg
   await expect(page.getByText("Approved", { exact: true }).first()).toBeVisible();
   await page.getByRole("button", { name: "Merge & complete Trail" }).click();
   await expect(page.getByText("Delivered", { exact: true })).toBeVisible();
-  await expect(page.getByRole("main").getByText(/Trail TRL-042 completed/)).toBeVisible();
+  await expect(page.getByRole("region", { name: "Self-healing delivery demo" }).getByText(/Trail TRL-042 completed/)).toBeVisible();
 });
 
 test("the organization project directory searches by name and number", async ({ page }) => {

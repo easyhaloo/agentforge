@@ -1,6 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
 import { demoOrganization, installApiMocks } from "./support/api-mocks";
-import { selectOption } from "./support/select-option";
 
 const repository = "easyhaloo/agentforge";
 const codePath = `/orgs/demo/repositories/${repository}`;
@@ -104,9 +103,9 @@ test("switches to closed issues while retaining both state counts", async ({ pag
   await expect(page.getByRole("button", { name: /^Open issues\b/i })).toContainText("3");
   await expect(closedFilter(page)).toContainText("1");
   await expect(closedFilter(page)).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("combobox", { name: "Filter by label" }).click();
-  await expect(page.getByRole("option", { name: "bug", exact: true })).toBeVisible();
-  await expect(page.getByRole("option", { name: "documentation", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Filter by label", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Filter by label" }).getByRole("button", { name: "bug", exact: true })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Filter by label" }).getByRole("button", { name: "documentation", exact: true })).toBeVisible();
   await page.reload();
   await expect(issueLinks(page)).toHaveText([documentation]);
 });
@@ -141,7 +140,8 @@ for (const { label, option, param, matches } of [
     await expect(issueLinks(page)).toHaveCount(3);
 
     const requested = listRequest(page);
-    await selectOption(page, page.getByRole("combobox", { name: label }), option);
+    await page.getByRole("button", { name: label, exact: true }).click();
+    await page.getByRole("dialog", { name: label }).getByRole("button", { name: option, exact: true }).click();
 
     const params = await requested;
     expect(params.get(param)).toBe(option);
@@ -199,7 +199,8 @@ for (const { label, sort, direction, matches } of [
     await expect(issueLinks(page)).toHaveText([performance, redirect, authentication]);
 
     const requested = listRequest(page);
-    await selectOption(page, page.getByRole("combobox", { name: "Sort by" }), label);
+    await page.getByRole("button", { name: "Sort by", exact: true }).click();
+    await page.getByRole("dialog", { name: "Sort by" }).getByRole("button", { name: label, exact: true }).click();
 
     const params = await requested;
     expect(params.get("sort")).toBe(sort);
@@ -214,7 +215,7 @@ test("displays issue metadata and opens details through the title link", async (
   const results = page.getByRole("region", { name: "Issue results" });
   const row = results.getByRole("listitem").filter({ has: link });
   await expect(results.getByRole("button", { name: /^Open issues\b/i })).toBeVisible();
-  await expect(results.getByRole("combobox", { name: "Sort by" })).toBeVisible();
+  await expect(results.getByRole("button", { name: "Sort by", exact: true })).toBeVisible();
 
   await expect(row.getByText("#4", { exact: true })).toBeVisible();
   await expect(row.getByText("enhancement", { exact: true })).toBeVisible();

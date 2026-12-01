@@ -9,7 +9,6 @@ import (
 	"os"
 	"slices"
 	"strconv"
-	"strings"
 	"testing"
 	"time"
 
@@ -74,12 +73,12 @@ func TestPostgresStorePersistsWithOrganizationIsolation(t *testing.T) {
 	if _, err := store.Update(ctx, organizationB, changeset, loaded.Version); !errors.Is(err, delivery.ErrNotFound) {
 		t.Fatalf("cross-organization update error = %v, want ErrNotFound", err)
 	}
-	otherItems, otherTotal, err := store.List(ctx, organizationB, delivery.ListFilter{}, 100, 0)
+	otherItems, otherCounts, err := store.List(ctx, organizationB, delivery.ListFilter{}, 100, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(otherItems) != 0 || otherTotal != 0 {
-		t.Fatalf("organization B received %d changesets (total %d), want 0", len(otherItems), otherTotal)
+	if len(otherItems) != 0 || otherCounts.Total != 0 {
+		t.Fatalf("organization B received %d changesets (total %d), want 0", len(otherItems), otherCounts.Total)
 	}
 
 	if err := changeset.AddRevision("rev-1", "commit-1", "test-user", now); err != nil {
@@ -254,12 +253,12 @@ func TestPostgresStoreListFiltersWithinTheOrganization(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			items, total, err := store.List(ctx, tc.organization, tc.filter, tc.limit, tc.offset)
+			items, counts, err := store.List(ctx, tc.organization, tc.filter, tc.limit, tc.offset)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := listFilterIDs(items); total != tc.wantTotal || !slices.Equal(got, tc.want) {
-				t.Fatalf("got %v total=%d, want %v total=%d", got, total, tc.want, tc.wantTotal)
+			if got := listFilterIDs(items); counts.Total != tc.wantTotal || !slices.Equal(got, tc.want) {
+				t.Fatalf("got %v total=%d, want %v total=%d", got, counts.Total, tc.want, tc.wantTotal)
 			}
 		})
 	}
@@ -312,20 +311,20 @@ func TestPostgresStoreRoundTripsTheLifecycleStatus(t *testing.T) {
 			t.Fatalf("%s: reloaded status = %q, want %q", name, got, want)
 		}
 		for _, status := range listFilterLifecycles {
-			_, total, err := store.List(ctx, org, delivery.ListFilter{Status: status}, 100, 0)
+			_, counts, err := store.List(ctx, org, delivery.ListFilter{Status: status}, 100, 0)
 			if err != nil {
 				t.Fatalf("%s: list %s: %v", name, status, err)
 			}
-			if listed := total == 1; listed != (status == want) {
+			if listed := counts.Total == 1; listed != (status == want) {
 				t.Fatalf("%s: status=%s filter matched=%v, want %v (status is %s)", name, status, listed, status == want, want)
 			}
 		}
 		for _, reviewer := range []string{"reviewer-1", "reviewer-2"} {
-			_, total, err := store.List(ctx, org, delivery.ListFilter{Reviewer: reviewer}, 100, 0)
+			_, counts, err := store.List(ctx, org, delivery.ListFilter{Reviewer: reviewer}, 100, 0)
 			if err != nil {
 				t.Fatalf("%s: list reviewer %s: %v", name, reviewer, err)
 			}
-			if listed := total == 1; listed != slices.Contains(reviewers, reviewer) {
+			if listed := counts.Total == 1; listed != slices.Contains(reviewers, reviewer) {
 				t.Fatalf("%s: reviewer=%s matched=%v, want %v", name, reviewer, listed, slices.Contains(reviewers, reviewer))
 			}
 		}
@@ -344,8 +343,8 @@ func TestPostgresStoreRoundTripsTheLifecycleStatus(t *testing.T) {
 	}, delivery.LifecycleReviewRequired)
 	step("review assigned", func() error { return changeset.AssignReview("review-1", "rev-1", "reviewer-1", "author", "", now) }, delivery.LifecycleInReview, "reviewer-1")
 	step("review rejected", func() error { return changeset.DecideReview("review-1", false, "reviewer-1", "", now) }, delivery.LifecycleChangesRequested, "reviewer-1")
-	step("second review assigned", func() error { return changeset.AssignReview("review-2", "rev-1", "reviewer-2", "author", "", now) }, delivery.LifecycleInReview, "reviewer-1", "reviewer-2")
-	step("review approved", func() error { return changeset.DecideReview("review-2", true, "reviewer-2", "", now) }, delivery.LifecycleReadyToMerge, "reviewer-1", "reviewer-2")
+	step("second review assigned", func() error { return changeset.AssignReview("review-2", "rev-1", "reviewer-2", "author", "", now) }, delivery.LifecycleChangesRequested, "reviewer-1", "reviewer-2")
+	step("review approved", func() error { return changeset.DecideReview("review-2", true, "reviewer-2", "", now) }, delivery.LifecycleChangesRequested, "reviewer-1", "reviewer-2")
 
 	// A new revision makes the evaluation, evidence and both reviews stale: nobody is a current reviewer.
 	step("new revision", func() error { return changeset.AddGitRevision("rev-2", "feature", sha, "base", "author", now) }, delivery.LifecycleEvaluationPending)
@@ -357,82 +356,9 @@ func TestPostgresStoreRoundTripsTheLifecycleStatus(t *testing.T) {
 	}, delivery.LifecycleReviewRequired)
 	step("new revision review assigned", func() error { return changeset.AssignReview("review-3", "rev-2", "reviewer-2", "author", "", now) }, delivery.LifecycleInReview, "reviewer-2")
 	step("new revision approved", func() error { return changeset.DecideReview("review-3", true, "reviewer-2", "", now) }, delivery.LifecycleReadyToMerge, "reviewer-2")
+	step("closed", func() error { return changeset.CloseChangeset("author", now) }, delivery.LifecycleClosed, "reviewer-2")
+	step("reopened", func() error { return changeset.ReopenChangeset("author", now) }, delivery.LifecycleReadyToMerge, "reviewer-2")
 	step("merged", func() error { return changeset.CompleteMerge("merge-1", "maintainer", "main", sha, now) }, delivery.LifecycleMerged, "reviewer-2")
-}
-
-// listFilterPoison inserts a row whose JSONB state is valid JSON but cannot be decoded into a
-// delivery.Changeset, so any code path that decodes the row fails.
-func listFilterPoison(t *testing.T, ctx context.Context, store *Store, organizationID, id, repository string, updatedAt time.Time) {
-	t.Helper()
-	_, err := store.pool.Exec(ctx, `
-		INSERT INTO delivery_changesets (organization_id, id, repository, title, state, updated_at)
-		VALUES ($1, $2, $3, 'poisoned', '{"revisions":"x"}', $4)`, organizationID, id, repository, updatedAt)
-	listFilterMust(t, err)
-}
-
-// TestPostgresStoreListDecodesOnlyThePageWithoutStatusReviewerOrQuery proves with undecodable rows
-// that a list narrowed by nothing, or by repository alone, is ordered and paged in SQL and decodes
-// only the requested page, while every request that needs the Go filters has to decode every row.
-func TestPostgresStoreListDecodesOnlyThePageWithoutStatusReviewerOrQuery(t *testing.T) {
-	ctx, store := listFilterOpenStore(t)
-	org := listFilterOrganization(t, ctx, store, "page")
-	base := time.Date(2026, 11, 17, 10, 0, 0, 0, time.UTC)
-
-	// The four readable changesets are the newest (v4, v3, v2, v1); the five undecodable rows are older.
-	listFilterPersist(t, ctx, store, org, listFilterSeed{id: "v1", repository: "team/api", title: "One", author: "alice", stage: delivery.LifecycleDraft, updatedAt: base.Add(30 * time.Minute)})
-	listFilterPersist(t, ctx, store, org, listFilterSeed{id: "v2", repository: "team/api", title: "Two", author: "alice", stage: delivery.LifecycleDraft, updatedAt: base.Add(40 * time.Minute)})
-	listFilterPersist(t, ctx, store, org, listFilterSeed{id: "v3", repository: "team/web", title: "Three", author: "alice", stage: delivery.LifecycleDraft, updatedAt: base.Add(50 * time.Minute)})
-	listFilterPersist(t, ctx, store, org, listFilterSeed{id: "v4", repository: "team/api", title: "Four", author: "alice", stage: delivery.LifecycleDraft, updatedAt: base.Add(60 * time.Minute)})
-	for i, repository := range []string{"team/api", "team/web", "team/api", "team/web", "team/api"} {
-		listFilterPoison(t, ctx, store, org, "p"+strconv.Itoa(i), repository, base.Add(time.Duration(i)*time.Minute))
-	}
-
-	readable := []struct {
-		name          string
-		filter        delivery.ListFilter
-		limit, offset int
-		want          []delivery.ID
-		wantTotal     int
-	}{
-		{"first page", delivery.ListFilter{}, 3, 0, []delivery.ID{"v4", "v3", "v2"}, 9},
-		{"page ending on the last readable row", delivery.ListFilter{}, 2, 2, []delivery.ID{"v2", "v1"}, 9},
-		{"repository alone", delivery.ListFilter{Repository: "team/api"}, 3, 0, []delivery.ID{"v4", "v2", "v1"}, 6},
-		{"a blank query is no filter", delivery.ListFilter{Query: "  "}, 3, 0, []delivery.ID{"v4", "v3", "v2"}, 9},
-		{"repository with a blank query", delivery.ListFilter{Repository: "team/web", Query: " "}, 1, 0, []delivery.ID{"v3"}, 3},
-		{"offset past the end", delivery.ListFilter{}, 3, 100, nil, 9},
-	}
-	for _, tc := range readable {
-		t.Run(tc.name, func(t *testing.T) {
-			items, total, err := store.List(ctx, org, tc.filter, tc.limit, tc.offset)
-			if err != nil {
-				t.Fatalf("List must decode only the requested page, got: %v", err)
-			}
-			if got := listFilterIDs(items); total != tc.wantTotal || !slices.Equal(got, tc.want) {
-				t.Fatalf("got %v total=%d, want %v total=%d", got, total, tc.want, tc.wantTotal)
-			}
-		})
-	}
-
-	undecodable := []struct {
-		name          string
-		filter        delivery.ListFilter
-		limit, offset int
-	}{
-		// The probe works: rows of the requested page are decoded, and a failure to decode is reported.
-		{"a page that reaches the undecodable rows", delivery.ListFilter{}, 3, 3},
-		// Control: each of these needs the Go filters, hence every row of the organization.
-		{"status needs every row", delivery.ListFilter{Status: delivery.LifecycleDraft}, 3, 0},
-		{"reviewer needs every row", delivery.ListFilter{Reviewer: "nobody"}, 3, 0},
-		{"query needs every row", delivery.ListFilter{Query: "one"}, 3, 0},
-		{"repository and status need every row of the repository", delivery.ListFilter{Repository: "team/api", Status: delivery.LifecycleDraft}, 3, 0},
-	}
-	for _, tc := range undecodable {
-		t.Run(tc.name, func(t *testing.T) {
-			if _, _, err := store.List(ctx, org, tc.filter, tc.limit, tc.offset); err == nil || !strings.Contains(err.Error(), "decode listed changeset") {
-				t.Fatalf("error = %v, want a decode failure on the undecodable rows", err)
-			}
-		})
-	}
 }
 
 // TestPostgresStoreListSQLPathMatchesFilterAndPage checks that the SQL ordering, paging and count
@@ -480,6 +406,10 @@ func TestPostgresStoreListSQLPathMatchesFilterAndPage(t *testing.T) {
 		{},
 		{Repository: "team/api"}, {Repository: "team/web"}, {Repository: "team/Api"}, {Repository: "team/api-v2"}, {Repository: "team/none"},
 		{Query: "  "}, {Repository: "team/web", Query: "\t "},
+		{Repository: "team/api", Author: "alice", Sort: delivery.ListCreatedAsc},
+		{Repository: "team/api", State: "open", Sort: delivery.ListCreatedDesc},
+		{Repository: "team/api", State: "closed", Sort: delivery.ListUpdatedDesc},
+		{Author: "Alice", Sort: delivery.ListCreatedDesc},
 	}
 	for _, organization := range []struct {
 		id   string
@@ -489,19 +419,19 @@ func TestPostgresStoreListSQLPathMatchesFilterAndPage(t *testing.T) {
 		for _, filter := range filters {
 			for _, limit := range []int{1, 5, 17, 100} {
 				for _, offset := range []int{0, 1, 7, n - 1, n, n + 25} {
-					want, wantTotal := delivery.FilterAndPage(organization.rows, filter, limit, offset)
-					got, gotTotal, err := store.List(ctx, organization.id, filter, limit, offset)
+					want, wantCounts := delivery.FilterAndPage(organization.rows, filter, limit, offset)
+					got, gotCounts, err := store.List(ctx, organization.id, filter, limit, offset)
 					if err != nil {
 						t.Fatalf("%s %+v limit=%d offset=%d: %v", organization.id, filter, limit, offset, err)
 					}
-					same := gotTotal == wantTotal && len(got) == len(want)
+					same := gotCounts == wantCounts && len(got) == len(want)
 					for i := 0; same && i < len(got); i++ {
 						same = got[i].Changeset.ID == want[i].Changeset.ID && got[i].Version == want[i].Version &&
 							got[i].CreatedAt.Equal(want[i].CreatedAt) && got[i].UpdatedAt.Equal(want[i].UpdatedAt)
 					}
 					if !same {
-						t.Fatalf("%s %+v limit=%d offset=%d:\n got %v total=%d\nwant %v total=%d", organization.id, filter, limit, offset,
-							listFilterIDs(got), gotTotal, listFilterIDs(want), wantTotal)
+						t.Fatalf("%s %+v limit=%d offset=%d:\n got %v counts=%+v\nwant %v counts=%+v", organization.id, filter, limit, offset,
+							listFilterIDs(got), gotCounts, listFilterIDs(want), wantCounts)
 					}
 				}
 			}

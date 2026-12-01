@@ -428,7 +428,7 @@ func TestNativePullMergeMethodsAndRecovery(t *testing.T) {
 			}
 			if method == "squash" {
 				_, err := s.pool.Exec(ctx, `CREATE FUNCTION reject_pull_merge_result() RETURNS trigger LANGUAGE plpgsql AS $$
-				BEGIN IF OLD.pull_merge_intent IS NOT NULL AND NEW.state ? 'merge' THEN RAISE EXCEPTION 'simulated persistence failure'; END IF; RETURN NEW; END $$;
+				BEGIN IF OLD.merge_id IS NULL AND NEW.merge_id IS NOT NULL THEN RAISE EXCEPTION 'simulated persistence failure'; END IF; RETURN NEW; END $$;
 				CREATE TRIGGER reject_pull_merge_result BEFORE UPDATE ON delivery_changesets FOR EACH ROW EXECUTE FUNCTION reject_pull_merge_result()`)
 				lockMust(t, err)
 				merge(http.StatusInternalServerError)

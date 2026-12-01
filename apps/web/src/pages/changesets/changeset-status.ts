@@ -39,38 +39,13 @@ export function reviewStatusLabel(status: string, t: TFunction): string {
   return key ? t(key) : status;
 }
 
-/** The lifecycle steps the detail page shows, in order. */
-export const changesetLifecycleSteps = ["repository", "revision", "evaluation", "evidence", "review", "merge"] as const;
-
-/** The label a lifecycle step is shown with. */
-export function changesetLifecycleStepLabel(step: (typeof changesetLifecycleSteps)[number], t: TFunction): string {
-  return t(`changesets:lifecycle.${step}`);
-}
-
-/** How many lifecycle steps the server's status says are behind the changeset. */
-const lifecycleStepsCompleted: Record<ChangesetStatus, number> = {
-  draft: 0,
-  evaluation_pending: 1,
-  evaluation_failed: 1,
-  evidence_required: 2,
-  review_required: 3,
-  in_review: 3,
-  changes_requested: 3,
-  ready_to_merge: 4,
-  merged: 5,
-};
-
-/** The steps the server's status says are done; the next one is where the changeset is. */
-export function completedLifecycleSteps(status: ChangesetStatus): number {
-  return lifecycleStepsCompleted[status];
-}
-
 /**
  * Why the server refuses a new review for a changeset in this status. The wording is the server's own:
  * it answers 409 "Review already approved" once the current revision carries an approved review.
  */
 export function changesetReviewRefusal(status: ChangesetStatus, t: TFunction): string {
   if (status === "ready_to_merge") return t("changesets:reviewRefusal.readyToMerge");
+  if (status === "closed") return t("changesets:gate.closed");
   if (status === "merged") return t("changesets:reviewRefusal.merged");
   return t("changesets:reviewRefusal.default");
 }
@@ -84,6 +59,8 @@ export function changesetReviewRefusal(status: ChangesetStatus, t: TFunction): s
  */
 export const changesetAuditOperations = [
   "changeset.created",
+  "changeset.closed",
+  "changeset.reopened",
   "revision.created",
   "evaluation.recorded",
   "evidence.attached",

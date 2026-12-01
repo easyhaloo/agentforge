@@ -315,3 +315,12 @@
   .pull-files-resize { display: none; }
   .pull-files-view-mode { margin-inline-start: 0; }
 }
+
+.pull-review-list { margin: 0; padding: 0; list-style: none; }
+.pull-reviewer-status { flex-wrap: wrap; overflow-wrap: anywhere; }
+.pull-review-count strong { display: block; margin-top: 4px; }
+.pull-gate-history { margin-block: 10px; overflow-wrap: anywhere; }
+.pull-gate-history.card, .pull-revision-diff { padding: 12px; min-width: 0; }
+.pull-gate-history summary { cursor: pointer; color: var(--af-color-text-secondary); }
+.pull-gate-history ul { padding-inline-start: 20px; }
+.pull-revision-compare { max-width: 320px; margin-bottom: 12px; }

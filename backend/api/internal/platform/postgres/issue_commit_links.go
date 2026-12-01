@@ -51,14 +51,14 @@ func (r *IssueRepository) LinkCommitIssues(ctx context.Context, org, repo, sha, 
 // listClosingPullRequests derives links from the current PR text and default branch.
 // ponytail: prefilter in SQL, then reuse the merge parser. Index reference targets if this read becomes expensive.
 func (r *IssueRepository) listClosingPullRequests(ctx context.Context, org string, issue *issues.Issue) ([]issues.PullRequestLink, error) {
-	rows, err := r.store.pool.Query(ctx, `SELECT c.id, c.title, c.repository, c.state->'pull_request'->>'description'
+	rows, err := r.store.pool.Query(ctx, `SELECT c.id, c.title, c.repository, c.pr_description
 		FROM delivery_changesets c
 		JOIN delivery_repositories r ON (r.organization_id,r.slug)=(c.organization_id,c.repository)
-		WHERE c.organization_id=$1 AND c.state->'pull_request'->>'base_branch'=r.default_branch
-		AND position('#' || $3::integer::text IN c.state->'pull_request'->>'description') > 0
+		WHERE c.organization_id=$1 AND c.is_pull_request AND c.pr_base_branch=r.default_branch
+		AND position('#' || $3::integer::text IN c.pr_description) > 0
 		AND (c.repository=$2 OR EXISTS (
 			SELECT 1 FROM organization_memberships m
-			WHERE m.organization_id=c.organization_id AND m.user_id=c.state->>'created_by' AND m.status='active'
+			WHERE m.organization_id=c.organization_id AND m.user_id=c.created_by AND m.status='active'
 			AND (m.role IN ('owner','admin') OR m.user_id=$4)
 		)) ORDER BY c.updated_at DESC, c.id`, org, issue.Repository, issue.Number, issue.CreatedBy)
 	if err != nil {

@@ -5,6 +5,7 @@ import { basename, join } from "node:path";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import type { StoredChangeset } from "../src/shared/api/identity";
 import { openNavigation } from "./support/navigation";
+import { selectOption } from "./support/select-option";
 
 const origin = process.env.AGENTFORGE_TEST_ORIGIN;
 const gitRoot = process.env.GIT_REPOSITORY_ROOT ?? join(process.env.RUN_DIR ?? "/tmp/agentforge-dev", "git");
@@ -185,7 +186,7 @@ test("register a repository, commit a Changeset revision and complete an Issue t
       const detailsURL = page.url();
       const sections = page.getByRole("navigation", { name: "Changeset sections" });
       await sections.getByRole("link", { name: "Revisions" }).click();
-      await page.getByPlaceholder("branch, tag or commit SHA").fill("main");
+      await selectOption(page, page.getByRole("combobox", { name: "Branch or tag", exact: true }), "Branch · main");
       const adding = apiResponse(`${changesetsAPI}/${created.id}/revisions`, "POST");
       await page.getByRole("button", { name: "Add revision" }).click();
       const result = await adding;
