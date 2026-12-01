@@ -18,6 +18,7 @@ playwright-report/
 .playwright-mcp/
 coverage/
 *.log
+docs/testing/screenshots/
 
 # Environment variables
 .env
