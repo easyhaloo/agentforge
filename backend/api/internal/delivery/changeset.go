@@ -433,6 +433,9 @@ func (c *Changeset) reviewGate(revisionID ID) (approved, rejected, pending bool)
 }
 
 func (c *Changeset) record(actor, operation string, target ID, outcome string, now time.Time) {
+	// PostgreSQL timestamptz stores microseconds. Truncate here so the in-memory
+	// audit event matches the value read back from the store after persistence.
+	now = now.UTC().Truncate(time.Microsecond)
 	c.Audit = append(c.Audit, AuditEvent{Sequence: uint64(len(c.Audit) + 1), Actor: actor, Operation: operation, TargetID: target, Outcome: outcome, At: now})
 }
 

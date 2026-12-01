@@ -383,7 +383,8 @@ BEGIN
         JOIN pipelines p ON (p.organization_id, p.id) = (b.organization_id, b.pipeline_id)
         JOIN delivery_repositories r ON (r.organization_id, r.slug) = (b.organization_id, b.repository)
         WHERE (c.organization_id, c.id) = (NEW.organization_id, NEW.changeset_id)
-            AND b.enabled AND b.tag_pattern IS NULL AND NOT p.disabled AND NOT r.actions_disabled
+            AND b.enabled AND b.tag_pattern IS NULL AND b.branch_pattern IS NULL
+            AND NOT p.disabled AND NOT r.actions_disabled
             AND p.status <> 'archived' AND c.current_revision_id = NEW.id
         ON CONFLICT DO NOTHING;
         RETURN NEW;

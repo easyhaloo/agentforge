@@ -186,15 +186,7 @@ func (s *Store) Get(ctx context.Context, org string, id delivery.ID) (delivery.S
 		return delivery.StoredChangeset{}, err
 	}
 	defer tx.Rollback(ctx)
-	stored, err := getChangeset(ctx, tx, org, id)
-	if err != nil {
-		return stored, err
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return delivery.StoredChangeset{}, err
-	}
-	items := []delivery.StoredChangeset{stored}
-	return stored, s.attachPullChecks(ctx, org, items)
+	return getChangeset(ctx, tx, org, id)
 }
 
 func getChangeset(ctx context.Context, tx pgx.Tx, org string, id delivery.ID) (delivery.StoredChangeset, error) {
