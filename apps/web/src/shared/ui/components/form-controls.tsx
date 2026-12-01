@@ -1,4 +1,5 @@
 import { forwardRef, useId, useState, type InputHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { useTranslation } from "react-i18next";
 
 type FieldSize = "small" | "middle" | "large";
 
@@ -41,12 +42,13 @@ export interface PasswordInputProps extends Omit<InputHTMLAttributes<HTMLInputEl
 }
 
 export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(function PasswordInput(
-  { label, hint, error, controlSize = "middle", showToggle = true, showText = "Show", hideText = "Hide", id, className = "", ...props },
+  { label, hint, error, controlSize = "middle", showToggle = true, showText, hideText, id, className = "", ...props },
   ref,
 ) {
   const generatedId = useId();
   const fieldId = id ?? props.name ?? generatedId;
   const [visible, setVisible] = useState(false);
+  const { t } = useTranslation("common");
   const messageId = error ? `${fieldId}-error` : hint ? `${fieldId}-hint` : undefined;
   return (
     <label className="af-field" htmlFor={fieldId}>
@@ -61,7 +63,7 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(fu
           aria-invalid={Boolean(error) || undefined}
           aria-describedby={messageId}
         />
-        {showToggle && <button type="button" className="af-password__toggle" aria-label={visible ? "Hide password" : "Show password"} aria-pressed={visible} onClick={() => setVisible((current) => !current)}>{visible ? hideText : showText}</button>}
+        {showToggle && <button type="button" className="af-password__toggle" aria-label={t(visible ? "components.hidePassword" : "components.showPassword")} aria-pressed={visible} onClick={() => setVisible((current) => !current)}>{visible ? (hideText ?? t("components.hide")) : (showText ?? t("components.show"))}</button>}
       </span>
       {error ? <span className="af-field__error" id={messageId}>{error}</span> : hint ? <span className="af-field__hint" id={messageId}>{hint}</span> : null}
     </label>

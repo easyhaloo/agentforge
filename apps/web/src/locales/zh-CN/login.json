@@ -1,5 +1,16 @@
 {
   "title": "登录 AgentForge",
+  "subtitle": "面向智能体团队的源代码管理与变更验证平台。",
+  "forgotPasswordLink": "忘记密码？",
+  "modes": {
+    "label": "登录方式",
+    "password": "密码登录",
+    "passkey": "Passkey 密钥"
+  },
+  "passkey": {
+    "preview": "Passkey 本地演示",
+    "description": "WebAuthn 可以使用本机设备或安全密钥验证身份。此演示不会访问设备或执行登录。"
+  },
   "email": "邮箱地址",
   "password": "密码",
   "signInButton": "登录",
@@ -13,7 +24,8 @@
     "oidc": "SSO",
     "github": "使用 GitHub 继续",
     "google": "使用 Google 继续",
-    "unavailable": "单点登录选项暂时不可用。"
+    "unavailable": "单点登录选项暂时不可用。",
+    "moreOidc": "更多企业登录方式"
   },
   "error": {
     "unavailable": "认证服务暂时不可用，请稍后重试。",

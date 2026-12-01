@@ -1,126 +1,46 @@
-.login-page {
-  --login-grid-line: color-mix(in srgb, var(--af-color-primary) 12%, transparent);
-  min-height: 100dvh;
-  position: relative;
-  isolation: isolate;
-  overflow: clip;
+.auth-shell__card .login-modes {
   display: grid;
-  justify-items: center;
-  align-content: center;
-  gap: 24px;
-  padding: 40px 16px clamp(40px, 10vh, 96px);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  overflow: visible;
+  margin-bottom: 16px;
+  padding: 4px;
+  border: 1px solid var(--auth-border);
+  border-radius: 12px;
   background: var(--af-color-background);
 }
 
-.login-page::before,
-.login-page::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
-.login-page::before {
-  z-index: -2;
-  background:
-    radial-gradient(ellipse at 25% 34%, color-mix(in srgb, var(--af-color-primary) 24%, transparent), transparent 54%),
-    radial-gradient(ellipse at 78% 64%, color-mix(in srgb, var(--af-color-success) 14%, transparent), transparent 50%);
-}
-
-.login-page::after {
-  z-index: -1;
-  background-image:
-    linear-gradient(var(--login-grid-line) 1px, transparent 1px),
-    linear-gradient(90deg, var(--login-grid-line) 1px, transparent 1px);
-  background-position: center;
-  background-size: 56px 56px;
-  mask-image: radial-gradient(ellipse at center, #000, transparent 74%);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .login-page::before {
-    animation: login-ambient-in 4.8s ease-out both;
-  }
-}
-
-@keyframes login-ambient-in {
-  from { opacity: 0.52; transform: translate(-6%, 4%) scale(1.16); }
-  to { opacity: 1; transform: none; }
-}
-
-.login-header {
-  text-align: center;
-}
-
-.login-mark {
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  margin: 0 auto 18px;
-  border: 1px solid color-mix(in srgb, var(--af-color-primary) 36%, var(--af-color-border));
-  border-radius: 16px;
-  background: linear-gradient(145deg, var(--af-color-primary-subtle), var(--af-color-surface));
-  color: var(--af-color-text);
-  box-shadow: 0 0 30px var(--af-color-primary-subtle);
-  font-size: 18px;
-  font-weight: 700;
-}
-
-.login-header h1 {
-  margin: 0;
-  font-size: clamp(24px, 5vw, 32px);
-  font-weight: 600;
-  letter-spacing: -0.035em;
-  line-height: 1.2;
-}
-
-.login-card {
-  width: min(100%, 404px);
-  padding: clamp(20px, 5vw, 28px);
-  border: 1px solid color-mix(in srgb, var(--af-color-primary) 16%, var(--af-color-border));
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--af-color-surface-raised) 38%, var(--af-color-surface));
-  box-shadow: 0 20px 56px rgb(0 0 0 / 20%);
-}
-
-.local-login-form {
-  display: grid;
-  gap: 16px;
-}
-
-.login-card .af-field {
-  margin: 0;
+.auth-shell__card .login-modes .af-button {
+  min-height: 36px;
+  padding: 4px 6px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--af-color-text-secondary);
+  font: inherit;
   font-size: 13px;
+  white-space: normal;
 }
 
-.login-card .af-input {
-  height: 44px;
-  font-size: 16px;
+.auth-shell__card .login-modes .af-button[aria-selected="true"] {
+  border-color: color-mix(in srgb, var(--auth-accent) 34%, transparent);
+  background: color-mix(in srgb, var(--auth-accent) 12%, transparent);
+  color: var(--auth-accent);
 }
 
-.login-card :is(button, a).af-button {
-  min-height: 44px;
-  font-size: 14px;
-}
+.login-notice { margin-bottom: 16px; }
+.login-forgot { justify-self: end; font-size: 13px; }
 
-.login-card .af-password__toggle {
-  min-height: 28px;
-  font-size: 12px;
-}
-
-.login-notice {
-  margin-bottom: 16px;
-}
-
-.login-register {
-  margin: 0;
+.login-passkey {
+  display: flex;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--auth-border);
+  border-radius: 10px;
   color: var(--af-color-text-secondary);
   font-size: 14px;
-  text-align: center;
 }
 
-.login-register a {
-  color: var(--af-color-primary);
-  text-underline-offset: 3px;
-}
+.login-passkey svg { flex: none; color: var(--auth-accent); }
+.login-passkey strong { color: var(--af-color-text); }
+.login-passkey p { margin: 4px 0 0; }

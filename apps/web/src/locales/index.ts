@@ -10,6 +10,7 @@ import enEval from "./en-US/eval.json";
 import enTrails from "./en-US/trails.json";
 import enLogin from "./en-US/login.json";
 import enRegister from "./en-US/register.json";
+import enForgotPassword from "./en-US/forgotPassword.json";
 import enSettings from "./en-US/settings.json";
 import enOrganization from "./en-US/organization.json";
 import enRepositories from "./en-US/repositories.json";
@@ -28,6 +29,7 @@ import zhEval from "./zh-CN/eval.json";
 import zhTrails from "./zh-CN/trails.json";
 import zhLogin from "./zh-CN/login.json";
 import zhRegister from "./zh-CN/register.json";
+import zhForgotPassword from "./zh-CN/forgotPassword.json";
 import zhSettings from "./zh-CN/settings.json";
 import zhOrganization from "./zh-CN/organization.json";
 import zhRepositories from "./zh-CN/repositories.json";
@@ -48,6 +50,7 @@ const resources = {
     trails: enTrails,
     login: enLogin,
     register: enRegister,
+    forgotPassword: enForgotPassword,
     settings: enSettings,
     organization: enOrganization,
     repositories: enRepositories,
@@ -67,6 +70,7 @@ const resources = {
     trails: zhTrails,
     login: zhLogin,
     register: zhRegister,
+    forgotPassword: zhForgotPassword,
     settings: zhSettings,
     organization: zhOrganization,
     repositories: zhRepositories,
@@ -124,7 +128,7 @@ i18n
     resources,
     fallbackLng: "en-US",
     defaultNS: "common",
-    ns: ["common", "navigation", "changesets", "review", "eval", "trails", "login", "register", "settings", "organization", "repositories", "overview", "pipelines", "errors", "app", "projectFields"],
+    ns: ["common", "navigation", "changesets", "review", "eval", "trails", "login", "register", "forgotPassword", "settings", "organization", "repositories", "overview", "pipelines", "errors", "app", "projectFields"],
     interpolation: {
       escapeValue: false, // React already escapes
     },

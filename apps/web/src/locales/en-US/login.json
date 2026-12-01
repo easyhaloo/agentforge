@@ -1,5 +1,16 @@
 {
   "title": "Sign in to AgentForge",
+  "subtitle": "Source control and verified changes for agent teams.",
+  "forgotPasswordLink": "Forgot password?",
+  "modes": {
+    "label": "Sign-in method",
+    "password": "Password sign-in",
+    "passkey": "Passkey"
+  },
+  "passkey": {
+    "preview": "Local passkey preview",
+    "description": "WebAuthn can use a device or security key to verify your identity. This preview does not access your device or sign you in."
+  },
   "email": "Email address",
   "password": "Password",
   "signInButton": "Sign in",
@@ -13,7 +24,8 @@
     "oidc": "SSO",
     "github": "Continue with GitHub",
     "google": "Continue with Google",
-    "unavailable": "Single sign-on options are temporarily unavailable."
+    "unavailable": "Single sign-on options are temporarily unavailable.",
+    "moreOidc": "More enterprise sign-in options"
   },
   "error": {
     "unavailable": "Authentication service is unavailable. Please try again later.",

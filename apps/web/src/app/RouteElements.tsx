@@ -35,6 +35,7 @@ import type { OrganizationOutletContext } from "./OrganizationGate";
 import { useAppAccount } from "./account-context";
 import { useNotify } from "./useNotify";
 import { LoginRedirect } from "./LoginRedirect";
+import { ForgotPasswordPage } from "../pages/forgot-password/ForgotPasswordPage";
 import { LoginPage } from "../pages/login";
 import { RegisterPage } from "../pages/register/RegisterPage";
 
@@ -47,6 +48,10 @@ export function LoginRoute() {
 
 export function RegisterRoute() {
   return <RegisterPage />;
+}
+
+export function ForgotPasswordRoute() {
+  return <ForgotPasswordPage />;
 }
 
 export function SettingsRoute() {
