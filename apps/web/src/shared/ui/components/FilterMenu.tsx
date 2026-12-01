@@ -34,7 +34,7 @@ export function FilterMenu(props: FilterMenuProps) {
   return (
     <Popover className="af-filter-menu" triggerClassName={`af-filter-menu__trigger${selected ? " is-selected" : ""}`}
       trigger={<>{label}<ChevronDown size={14} aria-hidden="true" /></>} ariaLabel={title} triggerAriaLabel={title}
-      disabled={disabled} align={align} fitViewport dismissOnBlur>
+      disabled={disabled} align={align} fitViewport topLayer dismissOnBlur>
       {dismiss => <FilterMenuPanel {...props} title={title} dismiss={dismiss} />}
     </Popover>
   );
