@@ -232,6 +232,37 @@ func (c *Changeset) AddPullRequestRevision(id ID, source GitRevision, baseSHA, a
 	return nil
 }
 
+// SetPullRequestBase creates a new comparison while retaining the current source commit.
+func (c *Changeset) SetPullRequestBase(id ID, branch, baseSHA, actor string, now time.Time) error {
+	if c == nil || c.PullRequest == nil || branch == "" || branch == c.PullRequest.SourceBranch || actor == "" {
+		return ErrInvalidInput
+	}
+	if c.Merge != nil {
+		return ErrAlreadyMerged
+	}
+	if err := c.closedError(); err != nil {
+		return err
+	}
+	if c.PullRequest.BaseBranch == branch {
+		return nil
+	}
+	if baseSHA == "" {
+		return ErrInvalidInput
+	}
+	current, ok := c.CurrentRevision()
+	if !ok || current.CommitSHA == "" {
+		return ErrRevisionNotCurrent
+	}
+	// Changing the comparison invalidates revision-bound results even if the source SHA is unchanged.
+	if err := c.addGitRevision(id, c.PullRequest.SourceBranch, current.CommitSHA, current.ParentSHA, actor, now, true); err != nil {
+		return err
+	}
+	c.Revisions[len(c.Revisions)-1].BaseSHA = baseSHA
+	c.PullRequest.BaseBranch = branch
+	c.record(actor, "pull_request.base_changed", c.ID, "succeeded", now)
+	return nil
+}
+
 func (c *Changeset) RecordEvaluation(id, revisionID ID, status Status, summary, actor string, now time.Time) error {
 	if c == nil || id == "" || actor == "" || (status != EvaluationPassed && status != EvaluationFailed) {
 		return ErrInvalidInput

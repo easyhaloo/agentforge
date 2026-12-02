@@ -180,6 +180,19 @@ func (p *LocalGitProvider) ResolveRevision(ctx context.Context, organizationID, 
 	return GitRevision{CommitSHA: commit, ParentSHA: parent, Ref: ref}, nil
 }
 
+// ResolveBranchSHA requires an exact branch ref, without revision syntax or Git's ref name fallback.
+func (p *LocalGitProvider) ResolveBranchSHA(ctx context.Context, organizationID, repository, branch string) (string, error) {
+	path, err := p.repositoryPath(ctx, organizationID, repository)
+	if err != nil {
+		return "", err
+	}
+	sha, err := p.run(ctx, path, "show-ref", "--verify", "--hash", "refs/heads/"+branch)
+	if err != nil || !validGitObjectID(sha) {
+		return "", ErrRepositoryInvalid
+	}
+	return sha, nil
+}
+
 func (p *LocalGitProvider) MergeRevision(ctx context.Context, organizationID, repository, revisionSHA, targetRef, expectedTargetSHA string) (GitMerge, error) {
 	return p.mergeRevision(ctx, organizationID, repository, revisionSHA, targetRef, expectedTargetSHA, false)
 }

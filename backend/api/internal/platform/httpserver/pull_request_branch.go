@@ -5,11 +5,102 @@ import (
 	"errors"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/easyhaloo/agentforge/backend/api/internal/delivery"
 	"github.com/easyhaloo/agentforge/backend/api/internal/githttp"
 )
+
+func (d DeliveryDependencies) changePullRequestBase(w http.ResponseWriter, r *http.Request) {
+	principal, ok := d.principal(w, r, true)
+	if !ok {
+		return
+	}
+	var input struct {
+		BaseBranch string `json:"base_branch"`
+		Version    int64  `json:"version"`
+	}
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	if input.Version < 1 {
+		writeProblem(w, http.StatusBadRequest, "Invalid version", "version must be a positive integer")
+		return
+	}
+	branch := strings.TrimSpace(input.BaseBranch)
+	if !validPullBranch(branch) {
+		writeProblem(w, http.StatusBadRequest, "Invalid base branch", "Supply a valid branch name")
+		return
+	}
+	ctx, org := r.Context(), principal.OrganizationID
+	unlock, ok := d.lockChangeset(w, r, org)
+	if !ok {
+		return
+	}
+	defer unlock()
+	stored, ok := d.load(w, r, org)
+	if !ok {
+		return
+	}
+	c := stored.Changeset
+	if c.PullRequest == nil {
+		writeProblem(w, http.StatusBadRequest, "Not a pull request", "Only pull requests support base branch changes")
+		return
+	}
+	if principal.UserID != c.CreatedBy && principal.Role != "owner" && principal.Role != "admin" {
+		writeProblem(w, http.StatusForbidden, "Insufficient permissions", "Only the author, owner or admin can change the pull request base branch")
+		return
+	}
+	if stored.Version != input.Version {
+		writeRepositoryError(w, delivery.ErrVersionConflict)
+		return
+	}
+	if c.IsClosed() || c.Merge != nil {
+		writeProblem(w, http.StatusConflict, "Pull request is no longer open", "Only open or draft pull requests can change base branches")
+		return
+	}
+	if branch == c.PullRequest.SourceBranch {
+		writeProblem(w, http.StatusBadRequest, "Invalid base branch", "The base and source branches must be different")
+		return
+	}
+	git, native := d.Git.(*delivery.LocalGitProvider)
+	if !native || !git.IsBareRepository(ctx, org, c.Repository) {
+		writeProblem(w, http.StatusUnprocessableEntity, "Repository does not support base changes", "Only native Git repositories support pull request base changes")
+		return
+	}
+	if branch == c.PullRequest.BaseBranch {
+		writeJSON(w, http.StatusOK, toChangesetResponse(stored))
+		return
+	}
+	// Hold the lock shared by native branch writers and merged-branch cleanup until the CAS commits.
+	_, release, err := d.lockBranchWritePolicy(ctx, org, c.Repository)
+	if err != nil {
+		writeProblem(w, http.StatusServiceUnavailable, "Repository policy lock unavailable", "The repository branches could not be safely locked")
+		return
+	}
+	defer release()
+	baseSHA, err := git.ResolveBranchSHA(ctx, org, c.Repository, branch)
+	if err != nil {
+		writeProblem(w, http.StatusUnprocessableEntity, "Base branch unavailable", "The base branch could not be resolved in the repository")
+		return
+	}
+	id, err := newID()
+	if err != nil {
+		writeProblem(w, http.StatusInternalServerError, "Unable to create revision", "An identifier could not be generated")
+		return
+	}
+	if err := c.SetPullRequestBase(delivery.ID(id), branch, baseSHA, principal.UserID, time.Now().UTC()); err != nil {
+		writeDeliveryError(w, err)
+		return
+	}
+	updated, err := d.Repository.Update(ctx, org, c, input.Version)
+	if err != nil {
+		writeRepositoryError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, toChangesetResponse(updated))
+}
 
 type pullBranchUpdate struct {
 	BaseSHA         string   `json:"base_sha"`

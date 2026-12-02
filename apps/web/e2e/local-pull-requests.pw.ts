@@ -197,7 +197,7 @@ test("reviews an updated pull request and merges only its verified revision", as
     await page.getByRole("link", { name: "New pull request", exact: true }).click();
     await expect(page).toHaveURL(`${base.origin}${pullsPath}/new?issue=1`);
     await expect(page.getByRole("link", { name: "Link to issue #1" })).toHaveAttribute("href", `${orgPath}/repositories/${repository}/issues/1`);
-    await selectOption(page, page.getByRole("combobox", { name: "Base branch", exact: true }), "release");
+    await selectOption(page, page.getByRole("combobox", { name: "Base branch", exact: true }), "main");
     await selectOption(page, page.getByRole("combobox", { name: "Compare branch", exact: true }), "feature/docs");
     await expect(page.getByText("Add revision notes", { exact: true })).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText(/First revision\./).first()).toBeVisible();
@@ -216,7 +216,8 @@ test("reviews an updated pull request and merges only its verified revision", as
     await page.getByRole("button", { name: "New draft pull request" }).click();
     const createdResponse = await created;
     expect(createdResponse.status()).toBe(201);
-    const { changeset } = await createdResponse.json() as { changeset: { id: string; title: string; revisions: { id: string; commit_sha: string }[] } };
+    type Pull = { id: string; title: string; revisions: { id: string; commit_sha: string; base_sha: string }[] };
+    const { changeset } = await createdResponse.json() as { changeset: Pull };
     expect(changeset.title).toBe(title);
     expect(changeset.revisions[0].commit_sha).toBe(firstHead);
     const detail = `${base.origin}${pullsPath}/${changeset.id}`;
@@ -224,6 +225,25 @@ test("reviews an updated pull request and merges only its verified revision", as
     await expect(currentSection).toHaveText("Pull requests");
     await expect(page.getByRole("main").getByRole("heading", { name: repository, exact: true })).toHaveCount(0);
     await expect(page.getByRole("heading", { name: new RegExp(title) })).toBeVisible();
+    const switchedRevision = await test.step("switch the target branch and pin a new revision", async () => {
+      const branches = page.getByRole("group", { name: "Target branch ← Source branch" });
+      await expect(branches.getByRole("link", { name: "main", exact: true })).toBeVisible();
+      await branches.getByRole("button", { name: "Switch branches" }).click();
+      const picker = page.getByRole("dialog", { name: "Switch branches" });
+      const switched = page.waitForResponse(response => response.request().method() === "PATCH" &&
+        new URL(response.url()).pathname.endsWith("/pull-request/base"));
+      await picker.getByRole("button", { name: "release", exact: true }).click();
+      const response = await switched;
+      expect(response.status()).toBe(200);
+      const { changeset: updated } = await response.json() as { changeset: Pull };
+      expect(updated.id).toBe(changeset.id);
+      const next = updated.revisions.at(-1)!;
+      expect(next).toMatchObject({ commit_sha: firstHead, base_sha: target });
+      expect(next.id).not.toBe(changeset.revisions[0].id);
+      await page.reload();
+      await expect(branches.getByRole("link", { name: "release", exact: true })).toBeVisible();
+      return next.id;
+    });
     await capture("repository-pr-desktop", false);
     const pullDevelopment = page.getByRole("region", { name: "Development", exact: true });
     await expect(pullDevelopment.getByRole("link", { name: /^#1 / })).toHaveAttribute("href", `${repositoryPath}/issues/1`);
@@ -496,8 +516,8 @@ test("reviews an updated pull request and merges only its verified revision", as
     await expect(page.getByText("This comment was made on an older revision", { exact: true })).toBeVisible();
     await expect(checksTab).toHaveAccessibleName("Checks 0");
     await expect(commitsTab).toHaveAccessibleName("Commits 2");
-    await expect(page.getByText("Revision 2", { exact: true })).toBeVisible();
-    expect(await post("pull-request/comments", { body: "Outdated", revision_id: changeset.revisions[0].id, path: "README.md", side: "right", line: 3 })).toEqual({ status: 409, detail: "The inline comment revision is not current" });
+    await expect(page.getByText("Revision 3", { exact: true })).toBeVisible();
+    expect(await post("pull-request/comments", { body: "Outdated", revision_id: switchedRevision, path: "README.md", side: "right", line: 3 })).toEqual({ status: 409, detail: "The inline comment revision is not current" });
     expect(await post("merge", { target_ref: "release" })).toEqual({ status: 409, detail: "a passed evaluation is required" });
     await verifyAndApprove();
 
@@ -519,7 +539,7 @@ test("reviews an updated pull request and merges only its verified revision", as
     await expect(page).toHaveURL(detail);
     await expect(page.getByRole("heading", { name: updatedTitle, exact: true })).toBeVisible();
     await expect(checksTab).toHaveAccessibleName("Checks 1");
-    await expect(page.getByText("Revision 2", { exact: true })).toBeVisible();
+    await expect(page.getByText("Revision 3", { exact: true })).toBeVisible();
 
     await page.goto(`${base.origin}${repositoryPath}/settings`);
     const mergeCommits = page.getByRole("checkbox", { name: "Allow merge commits" });
@@ -628,7 +648,7 @@ test("reviews an updated pull request and merges only its verified revision", as
     expect(git("show", "-s", "--format=%P", mergedSource).split(" ")).toEqual([secondHead, baseForMerge]);
     expect(git("show", "-s", "--format=%B", mergedSource)).toMatch(/Signed-off-by: /);
     expect(git("rev-parse", "refs/heads/release")).toBe(baseForMerge);
-    await expect(page.getByText("Revision 3", { exact: true })).toBeVisible();
+    await expect(page.getByText("Revision 4", { exact: true })).toBeVisible();
 
     const releaseTip = advanceBase("Extend base documentation");
     await page.reload();
@@ -648,7 +668,7 @@ test("reviews an updated pull request and merges only its verified revision", as
     expect(git("merge-base", releaseTip, rebasedSource)).toBe(releaseTip);
     expect(git("show", "-s", "--format=%B", rebasedSource)).toMatch(/Signed-off-by: /);
     expect(git("rev-parse", "refs/heads/release")).toBe(releaseTip);
-    await expect(page.getByText("Revision 4", { exact: true })).toBeVisible();
+    await expect(page.getByText("Revision 5", { exact: true })).toBeVisible();
     await page.goto(`${base.origin}${repositoryPath}/settings`);
     await requireSignoff.uncheck();
     await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -781,7 +801,7 @@ test("reviews an updated pull request and merges only its verified revision", as
     await expect(commitBody).toHaveValue("A real pull request from the Git test repository. Fixes: #2.");
     expect(await post("merge", {
       target_ref: "release", merge_method: "squash",
-      commit_message: { revision_id: changeset.revisions[0].id, base_sha: releaseTip },
+      commit_message: { revision_id: switchedRevision, base_sha: releaseTip },
     })).toEqual({ status: 409, detail: "Refresh the pull request before merging" });
     await confirmation.screenshot({ path: testInfo.outputPath("pull-request-merge-confirmation.png"), animations: "disabled" });
     await page.setViewportSize({ width: 390, height: 844 });
