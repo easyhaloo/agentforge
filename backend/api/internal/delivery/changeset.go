@@ -234,6 +234,9 @@ func (c *Changeset) AddPullRequestRevision(id ID, source GitRevision, baseSHA, a
 
 // SetPullRequestBase creates a new comparison while retaining the current source commit.
 func (c *Changeset) SetPullRequestBase(id ID, branch, baseSHA, actor string, now time.Time) error {
+	// PostgreSQL timestamptz stores microseconds. Truncate here so the in-memory
+	// new revision matches the value read back from the store after persistence.
+	now = now.UTC().Truncate(time.Microsecond)
 	if c == nil || c.PullRequest == nil || branch == "" || branch == c.PullRequest.SourceBranch || actor == "" {
 		return ErrInvalidInput
 	}
