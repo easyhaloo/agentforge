@@ -13,7 +13,7 @@
 | :--- | :--- | :--- |
 | **颜色与主题** | [colors.md](colors.md) | 4 层画布、2 级边框、语义色组、按钮/Diff/热力图 Token、Dark / Dark Dimmed / Light 三套配色与历史变量映射 |
 | **排版与尺寸** | [typography.md](typography.md) | 字体栈、字阶规范（严格 `>= 12px`）、圆角（`3/6/12/9999px`）、控件高度（`28/32/40px`）与 4px 间距网格 |
-| **图标体系** | [icons.md](icons.md) | 图标尺寸、颜色语义、`lucide-react` 与 GitHub Octicons 语义映射表、无障碍与禁用规则 |
+| **图标体系** | [icons.md](icons.md) | 图标尺寸、颜色语义、GitHub Octicons 语义映射表、无障碍与禁用规则 |
 | **状态规范** | [states.md](states.md) | 业务语义状态矩阵（Open / Merged / Closed / Draft / Running 等）与 8 种控件交互状态规范 |
 | **组件规范** | [components.md](components.md) | 状态组件、搜索栏/筛选栏、Diff 与 DiffStat、Label/Counter/BranchChip、Button 族、BorderBox、UnderlineNav、ActionList、Subhead |
 | **布局与切换** | [layout.md](layout.md) | 全局外壳、主题切换逻辑、4 级导航切换、5 大标准页面骨架、响应式断点与 Z-Index 层级契约 |

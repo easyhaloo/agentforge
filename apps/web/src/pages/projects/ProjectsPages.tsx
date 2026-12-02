@@ -1,4 +1,4 @@
-import { CalendarRange, CircleDot, CircleX, Columns3, Plus, Search, Table2 } from "lucide-react";
+import { Octicon } from "../../shared/ui/components/Octicon";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -7,11 +7,14 @@ import { repositoryAPI, type OrganizationSummary } from "../../shared/api/identi
 import type { ProjectLayout } from "../../shared/api/issues";
 import { projectLayouts, projectsAPI, type Project, type ProjectTemplate } from "../../shared/api/projects";
 import { organizationHandle, orgPath, projectPath, repositoryPath } from "../../shared/routing";
-import { Button, Checkbox, Input, Radio, Select } from "../../shared/ui";
+import { useListSearch } from "../../shared/routing/list-search";
+import { BorderBox, Button, Checkbox, DisplayDensityToggle, FilterMenu, Input, ListFilterHeader, QualifierSearchBar, Radio, Select, parseSearchQuery, type DisplayDensity } from "../../shared/ui";
 import { canManageRepository } from "../repositories/repositoryPermissions";
 import "./projects.css";
 
 type ProjectProps = { organization: OrganizationSummary };
+
+const projectQualifiers = ["is", "sort"] as const;
 
 function useProjects(organizationID: string, repository?: string) {
   const [projects, setProjects] = useState<Project[]>();
@@ -40,15 +43,20 @@ function ProjectLoadError({ retry }: { retry: () => void }) {
 export function ProjectsPage({ organization, repository }: ProjectProps & { repository?: string }) {
   const { t, i18n } = useTranslation("repositories");
   const { projects, failed, retry } = useProjects(organization.id, repository);
-  const [query, setQuery] = useState("");
-  const [closed, setClosed] = useState(false);
-  const [sort, setSort] = useState("updated");
+  const search = useListSearch();
+  const [density, setDensity] = useState<DisplayDensity>("default");
+  const { text, qualifiers } = parseSearchQuery(search.query, projectQualifiers);
+  const draft = parseSearchQuery(search.draft, projectQualifiers).qualifiers;
+  const closed = qualifiers.is?.at(-1) === "closed";
+  const draftClosed = draft.is?.at(-1) === "closed";
+  const sort = qualifiers.sort?.at(-1);
+  const draftSort = draft.sort?.at(-1) === "name" ? "name" : "updated";
   const handle = organizationHandle(organization);
-  const projectCount = projects?.length ?? 0;
-  const closedCount = projects?.filter((project) => project.closed).length ?? 0;
-  const search = query.trim().toLocaleLowerCase();
-  const listed = projects?.filter((project) => Boolean(project.closed) === closed && (project.name.toLocaleLowerCase().includes(search) ||
-    (search !== "" && String(project.number) === search.replace(/^#/, ""))))
+  const closedCount = projects?.filter(project => project.closed).length ?? 0;
+  const openCount = (projects?.length ?? 0) - closedCount;
+  const term = text.trim().toLocaleLowerCase();
+  const listed = projects?.filter(project => Boolean(project.closed) === closed &&
+    (project.name.toLocaleLowerCase().includes(term) || String(project.number) === term.replace(/^#/, "")))
     .sort((a, b) => sort === "name" ? a.name.localeCompare(b.name, i18n.language) :
       (b.updated_at ?? b.created_at ?? "").localeCompare(a.updated_at ?? a.created_at ?? "") || b.number - a.number);
   const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium" });
@@ -57,29 +65,25 @@ export function ProjectsPage({ organization, repository }: ProjectProps & { repo
     <header className="projects-heading">
       <div><h1>{t(repository ? "projects.repositoryTitle" : "projects.title")}</h1><p>{repository ?? t("projects.subtitle", { organization: organization.name })}</p></div>
       {canManageRepository(organization) && <Link className="af-button af-button--primary af-button--middle" to={`${projectPath(handle, "new")}${repository ? `?${new URLSearchParams({ repository, return: "repository" })}` : ""}`}>
-        <Plus size={16} aria-hidden /> {t("projects.new")}
+        <Octicon name="plus" size={16} /> {t("projects.new")}
       </Link>}
     </header>
     {failed ? <ProjectLoadError retry={retry} /> : !listed ? <p role="status">{t("common:components.loading")}</p> : <>
-      <div className="projects-search">
-        <Search size={16} aria-hidden />
-        <Input type="search" aria-label={t("projects.search")} placeholder={t("projects.search")} value={query} onChange={(event) => setQuery(event.target.value)} />
-      </div>
-      <div className="projects-directory-panel">
-        <div className="projects-directory-header">
-          <div className="projects-states" role="group" aria-label={t("projects.state")}>
-            <Button size="small" variant="ghost" aria-pressed={!closed} onClick={() => setClosed(false)}>
-              <CircleDot size={16} aria-hidden /> {t("projects.open")} <span aria-hidden>{projectCount - closedCount}</span>
-            </Button>
-            <Button size="small" variant="ghost" aria-pressed={closed} onClick={() => setClosed(true)}>
-              <CircleX size={16} aria-hidden /> {t("projects.closed")} <span aria-hidden>{closedCount}</span>
-            </Button>
-          </div>
-          <Select aria-label={t("projects.sort")} value={sort} onChange={(event) => setSort(event.target.value)} options={[
-            { value: "updated", label: t("projects.recentlyUpdated") }, { value: "name", label: t("issues.projects.name") },
-          ]} />
-        </div>
-        {listed.length === 0 ? <p className="projects-directory-empty" role="status">{t(search ? "projects.noResults" : closed ? "projects.noClosedProjects" : "issues.projects.empty")}</p> :
+      <QualifierSearchBar value={search.draft} onChange={search.setDraft} onSearch={search.submit}
+        placeholder={t("projects.search")} allowedQualifiers={projectQualifiers}
+        presets={[
+          { label: t("common:listSearch.allOpen"), query: "is:open", active: search.draft.trim() === "is:open" },
+          { label: t("common:listSearch.allClosed"), query: "is:closed", active: search.draft.trim() === "is:closed" },
+        ]} />
+      <BorderBox className="projects-directory-panel" data-density={density} role="region" aria-label={t("projects.state")}>
+        <ListFilterHeader states={[
+          { key: "open", label: t("projects.open"), count: openCount, icon: <Octicon name="issue-opened" size={16} />, active: !draftClosed, onClick: () => search.select("is", "open") },
+          { key: "closed", label: t("projects.closed"), count: closedCount, icon: <Octicon name="issue-closed" size={16} />, active: draftClosed, onClick: () => search.select("is", "closed") },
+        ]} sort={<FilterMenu label={t("common:listSearch.sort")} title={t("projects.sort")} value={draftSort}
+          options={[{ value: "updated", label: t("projects.recentlyUpdated") }, { value: "name", label: t("issues.projects.name") }]}
+          onChange={value => search.select("sort", value === "updated" ? null : value)} />}
+          trailing={<DisplayDensityToggle value={density} onChange={setDensity} />} />
+        {listed.length === 0 ? <p className="projects-directory-empty" role="status">{t(term ? "projects.noResults" : closed ? "projects.noClosedProjects" : "issues.projects.empty")}</p> :
           <ul className="projects-directory">
             {listed.map((project) => {
               const updated = project.updated_at ?? project.created_at;
@@ -92,14 +96,14 @@ export function ProjectsPage({ organization, repository }: ProjectProps & { repo
               </li>;
             })}
           </ul>}
-      </div>
+      </BorderBox>
     </>}
   </section>;
 }
 
 function ProjectLayoutIcon({ layout }: { layout: ProjectLayout }) {
-  const Icon = layout === "board" ? Columns3 : layout === "roadmap" ? CalendarRange : Table2;
-  return <Icon size={18} aria-hidden />;
+  const iconName = layout === "board" ? "columns" : layout === "roadmap" ? "project-roadmap" : "table";
+  return <Octicon name={iconName} size={18} />;
 }
 
 const templates = { team_backlog: "board", release_plan: "roadmap" } as const;

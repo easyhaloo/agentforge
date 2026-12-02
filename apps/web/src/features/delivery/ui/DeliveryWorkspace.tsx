@@ -1,4 +1,4 @@
-import { Play, Plus, RefreshCw, Sparkles } from "lucide-react";
+import { Octicon } from "../../../shared/ui/components/Octicon";
 import { useTranslation } from "react-i18next";
 import { Button, Input } from "../../../shared/ui";
 import type { RevisionId } from "../../../entities";
@@ -49,10 +49,10 @@ export function DeliveryWorkspace(props: Props) {
       <div><span>{t("delivery.workspace.stackBase")}</span><b>{stackBase}</b></div>
     </div>
     <div className="flow-actions">
-      <Button variant="secondary" size="small" className="compact" onClick={onCreateRevision}><Plus size={14} /> {t("delivery.workspace.newRevision")}</Button>
-      <Button variant="primary" size="small" className="compact" onClick={onRunEvaluation}><Play size={14} /> {t("delivery.workspace.runEvaluation")}</Button>
-      <Button variant="secondary" size="small" className="compact" onClick={onSelfHeal}><Sparkles size={14} /> {t("delivery.workspace.selfHeal")}</Button>
-      <Button variant="secondary" size="small" className="compact" onClick={onRestack}><RefreshCw size={14} /> {t("delivery.workspace.restack")}</Button>
+      <Button variant="secondary" size="small" className="compact" onClick={onCreateRevision}><Octicon name="plus" size={14} /> {t("delivery.workspace.newRevision")}</Button>
+      <Button variant="primary" size="small" className="compact" onClick={onRunEvaluation}><Octicon name="play" size={14} /> {t("delivery.workspace.runEvaluation")}</Button>
+      <Button variant="secondary" size="small" className="compact" onClick={onSelfHeal}><Octicon name="sparkle" size={14} /> {t("delivery.workspace.selfHeal")}</Button>
+      <Button variant="secondary" size="small" className="compact" onClick={onRestack}><Octicon name="sync" size={14} /> {t("delivery.workspace.restack")}</Button>
     </div>
     <EvaluationEvidence evaluations={evaluationViews} evidenceCurrent={evidenceCurrent} />
     <ReviewDecision currentRevisionId={currentRevisionId} latestEvaluation={evaluations[0]} reviews={reviews} onDecide={onDecide} />

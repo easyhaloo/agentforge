@@ -26,7 +26,7 @@ AgentForge 前端基于 React 19、TypeScript、Vite。基础组件建设采用�
 3. React 负责组件组合和状态，浏览器原生控件提供基础输入、日期和表单能力；
 4. 通过 `shared/ui` 隔离底层实现，复杂控件未来可按需替换为专用组件引擎。
 
-不在业务页面直接使用 Ant Design 原始组件。新增 UI 依赖统一从 `apps/web/src/shared/ui` 暴露。现有 lucide-react 可继续用于业务图标；不重复引入另一套图标系统，底层组件默认图标按主题规范统一。
+不在业务页面直接使用 Ant Design 原始组件。新增 UI 依赖统一从 `apps/web/src/shared/ui` 暴露。业务与基础组件统一使用共享的 `Octicon` 组件，颜色遵循主题规范。
 
 ## 3. 组件分层
 

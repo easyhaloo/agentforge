@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
-import { Book, CircleDot, Clock, GitCommitHorizontal, Search, X, type LucideIcon } from "lucide-react";
+import { Octicon, type OcticonName } from "../../shared/ui/components/Octicon";
 import { useTranslation } from "react-i18next";
 import { issuesAPI, type IssuePage } from "../../shared/api/issues";
 import { repositoryAPI, type RepositoryMetadata } from "../../shared/api/identity";
@@ -14,7 +14,7 @@ import { useNavigateTo } from "../useNavigateTo";
 
 type PanelProps = { onClose: () => void; repository?: string; linkHandle?: string };
 type Result<T> = { key: string; data: T } | { key: string; failed: true };
-type Option = { id: string; label: string; icon: LucideIcon; detail?: string; href?: string; query?: string; repository?: string; action?: string };
+type Option = { id: string; label: string; icon: OcticonName; detail?: string; href?: string; query?: string; repository?: string; action?: string };
 const previewLimit = 5;
 
 export function CommandPalette({ open, ...props }: PanelProps & { open: boolean }) {
@@ -110,17 +110,17 @@ function SearchPanel({ onClose, repository, linkHandle }: PanelProps) {
   if (repoScope) changesetParams.set("repository", repoScope);
   const groups: { name: string; options: Option[]; compact?: boolean }[] = [
     { name: t("commandPalette.repositorySearch"), compact: true, options: [
-      ...suggestions.map(item => ({ id: `suggest-${item.slug}`, label: `repo:${item.slug}`, repository: item.slug, icon: Book, action: t("commandPalette.useRepository"), query: `repo:${item.slug} ${keyword}` })),
-      ...(repoScope && !keyword ? [{ id: "search-repo", label: `repo:${repoScope}`, repository: repoScope, icon: Search, action: t("commandPalette.searchRepository"), href: `${issuesPath}?${issueParams}` }] : []),
-      ...(qualifier ? [{ id: "search-workspace", label: t("commandPalette.searchWorkspace"), icon: Search, query: qualifiers.length === 1 ? keyword : "" }] : []),
+      ...suggestions.map<Option>(item => ({ id: `suggest-${item.slug}`, label: `repo:${item.slug}`, repository: item.slug, icon: "repo", action: t("commandPalette.useRepository"), query: `repo:${item.slug} ${keyword}` })),
+      ...(repoScope && !keyword ? [{ id: "search-repo", label: `repo:${repoScope}`, repository: repoScope, icon: "search" as const, action: t("commandPalette.searchRepository"), href: `${issuesPath}?${issueParams}` }] : []),
+      ...(qualifier ? [{ id: "search-workspace", label: t("commandPalette.searchWorkspace"), icon: "search" as const, query: qualifiers.length === 1 ? keyword : "" }] : []),
     ] },
-    { name: t("commandPalette.recent"), options: keyword || qualifier || composing ? [] : recent.map(value => ({ id: `recent-${value}`, label: value, icon: Clock, query: value })) },
-    { name: t("routes.repositories"), options: repoMatches.slice(0, previewLimit).map(item => ({ id: `repo-${item.slug}`, label: item.slug, icon: Book, href: repositoryPath(handle, item.slug) })) },
-    { name: t("routes.issues"), options: issueList.map(issue => ({ id: `issue-${issue.id}`, label: issue.title, detail: `${issue.repository} #${issue.number}`, icon: CircleDot, href: issueDetailPath(handle, issue.repository, issue.number) })) },
+    { name: t("commandPalette.recent"), options: keyword || qualifier || composing ? [] : recent.map(value => ({ id: `recent-${value}`, label: value, icon: "clock", query: value })) },
+    { name: t("routes.repositories"), options: repoMatches.slice(0, previewLimit).map(item => ({ id: `repo-${item.slug}`, label: item.slug, icon: "repo", href: repositoryPath(handle, item.slug) })) },
+    { name: t("routes.issues"), options: issueList.map(issue => ({ id: `issue-${issue.id}`, label: issue.title, detail: `${issue.repository} #${issue.number}`, icon: "issue-opened", href: issueDetailPath(handle, issue.repository, issue.number) })) },
     { name: t("commandPalette.pages"), options: (keyword ? pages : pages.slice(0, previewLimit)).map(item => ({ id: `page-${item.label}`, label: t(labelToNavKey(item.label)), icon: item.icon, href: itemHref(item, handle) })) },
     { name: t("commandPalette.searchActions"), options: keyword && canSearch ? [
-      ...(repoScope || issueList.length ? [{ id: "all-issues", label: t("commandPalette.viewIssues"), icon: Search, href: `${issuesPath}?${issueParams}` }] : []),
-      { id: "search-changesets", label: t("commandPalette.searchChangesets"), icon: GitCommitHorizontal, href: `${orgPath(handle, "changesets")}?${changesetParams}` },
+      ...(repoScope || issueList.length ? [{ id: "all-issues", label: t("commandPalette.viewIssues"), icon: "search" as const, href: `${issuesPath}?${issueParams}` }] : []),
+      { id: "search-changesets", label: t("commandPalette.searchChangesets"), icon: "git-commit", href: `${orgPath(handle, "changesets")}?${changesetParams}` },
     ] : [] },
   ];
   const options = groups.flatMap(group => group.options);
@@ -180,7 +180,7 @@ function SearchPanel({ onClose, repository, linkHandle }: PanelProps) {
       <div className="command-palette__panel">
         <div className="command-palette__header">
           <div className="command-palette__search">
-            <Search size={18} aria-hidden="true" />
+            <Octicon name="search" size={18} />
             <div className="command-palette__input">
               {scopeText && <div ref={highlightRef} className="command-palette__highlight" aria-hidden="true">
                 <span>{query.slice(0, scopeStart)}<mark>{scopeText}</mark>{query.slice(scopeEnd)}</span>
@@ -193,7 +193,7 @@ function SearchPanel({ onClose, repository, linkHandle }: PanelProps) {
                 onCompositionStart={() => setComposing(true)} onCompositionEnd={() => setComposing(false)} />
             </div>
             {query && <Button variant="ghost" size="small" className="icon-button command-palette__clear" aria-label={t("commandPalette.clear")}
-              onClick={() => { changeQuery(""); inputRef.current?.focus(); }}><X size={16} strokeWidth={3} aria-hidden="true" /></Button>}
+              onClick={() => { changeQuery(""); inputRef.current?.focus(); }}><Octicon name="x" size={16} /></Button>}
           </div>
         </div>
         <div className="command-palette__results">
@@ -205,7 +205,7 @@ function SearchPanel({ onClose, repository, linkHandle }: PanelProps) {
                 {groupOptions.map(option => (
                   <div key={option.id} id={optionDomId(options.indexOf(option))} role="option" aria-selected={option.id === activeId}
                     className="command-palette__item" onMouseDown={event => event.preventDefault()} onClick={() => selectOption(option)}>
-                    <option.icon size={16} aria-hidden="true" />
+                    <Octicon name={option.icon} size={16} />
                     <span className="command-palette__label"><span>{option.repository ? <>repo:<mark>{option.repository}</mark></> : option.label}</span>{option.detail && <small>{option.detail}</small>}</span>
                     {option.action ? <span className="command-palette__scope-action">{option.action}</span> : option.href && <span className="command-palette__action" aria-hidden="true">{t(option.id === "all-issues" ? "commandPalette.viewAll" : "commandPalette.jumpTo")}</span>}
                   </div>

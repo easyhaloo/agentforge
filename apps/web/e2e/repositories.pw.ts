@@ -18,6 +18,28 @@ test("the organization has its own repositories page", async ({ page }) => {
   await expect(page.getByRole("link", { exact: true, name: "easyhaloo/agentforge" })).toBeVisible();
 });
 
+test("repository navigation renders the six official Octicons", async ({ page }, testInfo) => {
+  await page.goto("/orgs/demo/repositories/easyhaloo/agentforge");
+  const nav = page.getByRole("navigation", { name: "Repository sections" });
+  const icons = {
+    Code: "code",
+    Issues: "issue-opened",
+    "Pull requests": "git-pull-request",
+    Actions: "triangle-circle",
+    Projects: "table",
+    Settings: "gear",
+  };
+  for (const [label, name] of Object.entries(icons)) {
+    const svg = nav.getByRole("link", { name: label, exact: true }).locator("svg");
+    await expect(svg).toHaveAttribute("aria-hidden", "true");
+    await expect(svg).toHaveAttribute("viewBox", "0 0 16 16");
+    await expect(svg).toContainClass(`octicon-${name}`);
+    await expect(svg.locator("path").first()).toHaveAttribute("d", /.+/);
+  }
+  await expect(nav.getByRole("link", { name: "Code", exact: true })).toHaveAttribute("aria-current", "page");
+  await nav.screenshot({ path: testInfo.outputPath("repository-navigation-octicons.png"), animations: "disabled" });
+});
+
 test("repository Projects opens the linked directory and creates in the same tab", async ({ page }) => {
   const repository = "easyhaloo/agentforge";
   const path = `/orgs/demo/repositories/${repository}`;

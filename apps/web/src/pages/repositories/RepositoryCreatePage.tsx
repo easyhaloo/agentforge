@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Building2, CircleAlert, Lock, Globe, UserRound } from "lucide-react";
+import { Octicon } from "../../shared/ui/components/Octicon";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { repositoryAPI, type AccountContext, type OrganizationSummary, type RepositoryVisibility } from "../../shared/api/identity";
@@ -116,10 +116,10 @@ export function RepositoryCreatePage({ organization, account, onNotify }: Props)
                     heading={t("create.chooseOwner")} searchLabel={t("create.searchOwners")} emptyLabel={t("create.noOwners")}
                     options={owners.map(item => ({ value: item.id, label: item.personal ? account.display_name : item.name,
                       description: t(item.personal ? "create.personalAccount" : "create.organizationAccount"),
-                      icon: item.personal ? <UserRound size={16}/> : <Building2 size={16}/> }))} /></div>}
+                      icon: item.personal ? <Octicon name="person" size={16}/> : <Octicon name="organization" size={16}/> }))} /></div>}
                 <span className="repo-create-slash" aria-hidden="true">/</span>
                 <Input label={t("create.repositoryNameLabel")} aria-label={t("create.repositoryNameLabel")} value={name} onChange={event => setName(event.target.value)}
-                  error={nameError ? <><CircleAlert size={13} aria-hidden="true"/> {nameError}</> : undefined}
+                  error={nameError ? <><Octicon name="exclamation" size={13}/> {nameError}</> : undefined}
                   required autoComplete="off" spellCheck={false} />
               </div>
               {!registering && <div className="repo-create-description">
@@ -150,8 +150,8 @@ export function RepositoryCreatePage({ organization, account, onNotify }: Props)
                     <div><strong>{t("create.visibilityLabel")}</strong><p>{t("create.visibilityHelp")}</p></div>
                     <RepositoryCreatePicker align="end" label={t("create.visibilityLabel")} value="private" onChange={() => {}} heading={t("create.chooseVisibility")}
                       options={[
-                        { value: "private", label: t("create.private"), icon: <Lock size={16}/>, description: t("create.privateHelp") },
-                        { value: "public", label: t("create.public"), icon: <Globe size={16}/>, description: t("create.publicUnavailable"), disabled: true },
+                        { value: "private", label: t("create.private"), icon: <Octicon name="lock" size={16}/>, description: t("create.privateHelp") },
+                        { value: "public", label: t("create.public"), icon: <Octicon name="globe" size={16}/>, description: t("create.publicUnavailable"), disabled: true },
                       ]} />
                   </div>
                   {(templates.length > 0 || template) && <Select label={t("create.repositoryTemplate")} value={template}

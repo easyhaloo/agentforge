@@ -1,4 +1,4 @@
-import { ChevronDown, Github, LockKeyhole } from "lucide-react";
+import { Octicon } from "../../shared/ui/components/Octicon";
 import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getEnabledProviders, type SSOProvider } from "../../shared/api/providers";
@@ -47,8 +47,8 @@ export function SSOProviders({ divider, legacyLabel, returnPath }: {
             className={providerButton}
           >
             {id === "google" && <img alt="" src={googleMark} width={18} height={18} />}
-            {id === "github" && <Github aria-hidden="true" size={16} />}
-            {id === "oidc" && <LockKeyhole aria-hidden="true" size={16} />}
+            {id === "github" && <Octicon name="mark-github" size={16} />}
+            {id === "oidc" && <Octicon name="lock" size={16} />}
             {id === "oidc" ? legacyLabel : t(`providers.${id}`)}
           </a>
         ))}
@@ -61,14 +61,14 @@ export function SSOProviders({ divider, legacyLabel, returnPath }: {
             aria-expanded={expanded}
             onClick={() => setExpanded(!expanded)}
           >
-            {t("providers.moreOidc")} <ChevronDown size={16} aria-hidden="true" />
+            {t("providers.moreOidc")} <Octicon name="chevron-down" size={16} />
           </Button>
           <div className="sso-drawer" id={drawerId} data-expanded={expanded} inert={!expanded}>
             <div>
               <div className="sso-providers">
                 {additionalProviders.map(({ id, label, loginUrl }) => (
                   <a className={providerButton} href={loginUrl} key={id}>
-                    <LockKeyhole aria-hidden="true" size={16} />
+                    <Octicon name="lock" size={16} />
                     <span>{label}</span>
                   </a>
                 ))}

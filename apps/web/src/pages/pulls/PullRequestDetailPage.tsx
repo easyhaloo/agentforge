@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, Check, ChevronDown, CircleCheck, ClipboardCheck, CornerDownLeft, FileDiff, GitCommitHorizontal, GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft, Layers3, MessagesSquare, Pencil, TriangleAlert } from "lucide-react";
+import { Octicon } from "../../shared/ui/components/Octicon";
 import { Link, useNavigate } from "react-router-dom";
 import { Trans, useTranslation } from "react-i18next";
 import { changesetAPI, repositoryAPI, type RepositorySettings, type PullRequestMergeMethod, type PullRequestMergeInput, type OrganizationSummary, type StoredChangeset, type PullRequestComparison, type PullRequestRequiredWorkflows, type PullBranchMethod, listActiveOrganizationMembers, type OrganizationMember } from "../../shared/api/identity";
@@ -28,7 +28,7 @@ type Props = {
 };
 
 const tabListId = "pull-request-detail";
-const stateIcons = { open: GitPullRequest, draft: GitPullRequestDraft, closed: GitPullRequestClosed, merged: GitMerge };
+const stateIcons = { open: "git-pull-request", draft: "git-pull-request-draft", closed: "git-pull-request-closed", merged: "git-merge" } as const;
 type WorkflowResult = { key: string } & (
   ({ status: "loaded" } & Omit<PullRequestRequiredWorkflows, "revision_id">) | { status: "stale" | "unavailable" }
 );
@@ -303,9 +303,9 @@ export function PullRequestDetailPage({ organization, repository, handle, pullNu
   const confirmingMerge = mergeEligible && mergeConfirmKey === confirmationKey;
   if (mergeConfirmKey && !confirmingMerge) setMergeConfirmKey(undefined);
   const queueSearch = new URLSearchParams({ queueRepository: repository, queueTarget: pr.base_branch, queueSource: pr.source_branch });
-  const StateIcon = stateIcons[state];
+  const stateIconName = stateIcons[state];
   const stateClass = `pull-state pull-state-${state}`;
-  const stateLabel = <><StateIcon size={16} aria-hidden="true"/>{t(`pulls:state.${state}`)}</>;
+  const stateLabel = <><Octicon name={stateIconName} size={16}/>{t(`pulls:state.${state}`)}</>;
   const { evaluation: activeEvaluation, evidence: activeEvidence, reviews, historicalReviews,
     historicalEvaluations, approvals, requiredApprovals, rejected } = currentChangesetGates(changeset.changeset);
   const evidenceStatus = activeEvaluation?.status === "failed" ? "failed" :
@@ -337,13 +337,13 @@ export function PullRequestDetailPage({ organization, repository, handle, pullNu
     }
   };
   const checkedWorkflows = new Set([...checks, ...checkRuns].map(check => check.pipeline_id));
-  const tabs: TabsItem[] = [
-    { key: "conversation", icon: MessagesSquare, count: pr.comments.length },
-    { key: "commits", icon: GitCommitHorizontal, count: commitCount },
-    { key: "checks", icon: ClipboardCheck, count: checkedWorkflows.size + (activeEvaluation ? 1 : 0) },
-    { key: "files", icon: FileDiff, count: files?.length },
-  ].map(({ key, icon: Icon, count }) => ({ key, label: <>
-    <Icon size={18} aria-hidden="true"/>
+  const tabs: TabsItem[] = ([
+    { key: "conversation", icon: "comment-discussion", count: pr.comments.length },
+    { key: "commits", icon: "git-commit", count: commitCount },
+    { key: "checks", icon: "checklist", count: checkedWorkflows.size + (activeEvaluation ? 1 : 0) },
+    { key: "files", icon: "file-diff", count: files?.length },
+  ] as const).map(({ key, icon: iconName, count }) => ({ key, label: <>
+    <Octicon name={iconName} size={18}/>
     <span>{t(`pulls:detail.tabs.${key}`)}</span>
     {count !== undefined && <span className="pull-tab-count">{count}</span>}
   </> }));
@@ -373,7 +373,7 @@ export function PullRequestDetailPage({ organization, repository, handle, pullNu
             <Button onClick={finishTitleEdit} disabled={actionBusy}>{t("common:actions.cancel")}</Button>
             <Button type="submit" variant="primary" loading={actionBusy}
               disabled={!editedTitle || titleTooLong || editedTitle === currentTitle}>
-              {t("common:actions.save")} <CornerDownLeft size={14} aria-hidden="true"/>
+              {t("common:actions.save")} <Octicon name="reply" size={14}/>
             </Button>
           </div>
         </form>
@@ -388,7 +388,7 @@ export function PullRequestDetailPage({ organization, repository, handle, pullNu
                 button.focus();
               }
             }} onClick={() => setTitleDraft({ value: currentTitle, version: changeset.version })}>
-            <Pencil size={16} aria-hidden="true"/>
+            <Octicon name="pencil" size={16}/>
           </Button>}
         </div>
       </div>}
@@ -401,7 +401,7 @@ export function PullRequestDetailPage({ organization, repository, handle, pullNu
         <div className="pull-branch-pair" role="group" aria-label={t("pulls:branches.mergeDirection")}>
           <PullRequestBaseBranch {...branchProps} organizationID={organization.id} branch={pr.base_branch} source={pr.source_branch}
             busy={actionBusy} onSelect={canManage && activePull ? switchBase : undefined}/>
-          <ArrowLeft className="pull-branch-direction" size={16} aria-hidden="true"/>
+          <Octicon name="arrow-left" size={16} className="pull-branch-direction" aria-hidden="true"/>
           <PullRequestSourceBranch key={pr.source_branch} {...branchProps} branch={pr.source_branch} showUpdate={canWrite && activePull}
             onUpdate={branchMethod && !actionBusy ? () => {
               focusBranchUpdate.current = true;
@@ -466,7 +466,7 @@ export function PullRequestDetailPage({ organization, repository, handle, pullNu
             </div>}
           </div> : <section className="pull-merge-gate" aria-label={t("pulls:gate.mergeTitle")}>
             {state !== "draft" && <div className="pull-merge-gate-main">
-              <GitMerge size={20} aria-hidden="true"/>
+              <Octicon name="git-merge" size={20}/>
               <div>
                 <h3>{state === "merged" ? t("pulls:gate.merged") : t("pulls:gate.mergeTitle")}</h3>
                 {state === "merged" && changeset.changeset.merge ? <code title={changeset.changeset.merge.commit_sha}>{changeset.changeset.merge.commit_sha.slice(0, 12)}</code>
@@ -488,7 +488,7 @@ export function PullRequestDetailPage({ organization, repository, handle, pullNu
             </div>}
             {branchUpdate && branchMethod && <div className="pull-gate-row" ref={branchUpdateRow} tabIndex={-1}>
               <div className="pull-merge-gate-main">
-                <TriangleAlert size={20} aria-hidden="true"/>
+                <Octicon name="alert" size={20}/>
                 <div>
                   <h3>{t("pulls:branchUpdate.behind")}</h3>
                   <p>{t("pulls:branchUpdate.description", { base: pr.base_branch, source: pr.source_branch })}</p>
@@ -500,13 +500,13 @@ export function PullRequestDetailPage({ organization, repository, handle, pullNu
                   {t(branchUpdating ? "pulls:branchUpdate.updating" : "pulls:branchUpdate.update")}
                 </Button>
                 {branchUpdate.methods.length > 1 && <Popover ariaLabel={t("pulls:branchUpdate.method")}
-                  trigger={<><ChevronDown size={14} aria-hidden="true"/><span className="pull-visually-hidden">{t("pulls:branchUpdate.method")}</span></>}>
+                  trigger={<><Octicon name="chevron-down" size={14}/><span className="pull-visually-hidden">{t("pulls:branchUpdate.method")}</span></>}>
                   {dismiss => branchUpdate.methods.map(value => <Button key={value} variant="ghost" aria-pressed={value === branchMethod}
                     aria-label={t(`pulls:branchUpdate.${value}`)} disabled={actionBusy} onClick={() => {
                       setBranchChoice(value, branchSignoff);
                       dismiss();
                     }}>
-                    <Check size={16} aria-hidden="true" className={value === branchMethod ? undefined : "pull-option-unchecked"}/>
+                    <Octicon name="check" size={16} className={value === branchMethod ? undefined : "pull-option-unchecked"}/>
                     <span><strong>{t(`pulls:branchUpdate.${value}`)}</strong><small>{t(`pulls:branchUpdate.${value}Help`)}</small></span>
                   </Button>)}
                 </Popover>}
@@ -519,7 +519,7 @@ export function PullRequestDetailPage({ organization, repository, handle, pullNu
             {branchError?.key === revisionKey && <p role="alert" className="org-error pull-gate-row-message">{branchError.message}</p>}
             {state === "draft" && <div className="pull-gate-row">
               <div className="pull-merge-gate-main">
-                <GitPullRequestDraft size={20} aria-hidden="true"/>
+                <Octicon name="git-pull-request-draft" size={20}/>
                 <div>
                   <h3>{t("pulls:gate.draftTitle")}</h3>
                   <p>{t("pulls:gate.draftHelp")}</p>
@@ -555,7 +555,7 @@ export function PullRequestDetailPage({ organization, repository, handle, pullNu
         </PullRequestConversationTab>
         <aside className="pull-review-sidebar">
           <section className="pull-changeset-summary">
-            <h3><Layers3 size={17} aria-hidden="true"/>{t("pulls:gate.changeset")}</h3>
+            <h3><Octicon name="stack" size={17}/>{t("pulls:gate.changeset")}</h3>
             <Link to={changesetPath(handle, pullNumber)} title={pullNumber}><code>{pullNumber.slice(0, 12)}</code></Link>
             {activeRevision && <dl>
               <div><dt>{t("pulls:gate.currentRevision")}</dt><dd>{t("pulls:gate.revisionNumber", { number: changeset.changeset.revisions.length })}</dd></div>
@@ -573,7 +573,7 @@ export function PullRequestDetailPage({ organization, repository, handle, pullNu
             {reviews.length ? <ul className="pull-review-list">{reviews.map(review => <li className="pull-reviewer-status" key={review.id}>
               <strong>{memberName(review.reviewer)}</strong>
               <span className={review.status === "approved" ? "checks-passed" : undefined}>
-                {review.status === "approved" && <CircleCheck size={15} aria-hidden="true"/>}{reviewLabel(review.status)}
+                {review.status === "approved" && <Octicon name="check-circle" size={15}/>}{reviewLabel(review.status)}
               </span>
             </li>)}</ul> : <p>{t("pulls:sidebar.noReviewers")}</p>}
             {historicalReviews.length > 0 && <details className="pull-gate-history" key={`reviews/${revisionKey}`}>

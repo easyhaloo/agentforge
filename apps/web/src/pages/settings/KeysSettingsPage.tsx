@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useOutletContext } from "react-router-dom";
 import type { TFunction } from "i18next";
-import { Key, Plus } from "lucide-react";
+import { Octicon } from "../../shared/ui/components/Octicon";
 import { ConfirmDialog, Button, Input } from "../../shared/ui/components";
 import { TextArea } from "../../shared/ui/components/form-controls";
 import { settingsAPI, type SSHKey } from "../../shared/api/settings";
@@ -121,7 +121,7 @@ export function KeysSettingsPage() {
             <h2>{t("keys.sshKeys")}</h2>
             {!loading && keys && !showAddForm && (
               <Button size="small" onClick={() => setShowAddForm(true)}>
-                <Plus size={16} aria-hidden="true" /> {t("keys.addSSHKey")}
+                <Octicon name="plus" size={16} /> {t("keys.addSSHKey")}
               </Button>
             )}
           </div>
@@ -186,7 +186,7 @@ export function KeysSettingsPage() {
                 {keys.length === 0 && <li className="settings-box-row settings-note">{t("keys.noKeys")}</li>}
                 {keys.map((key) => (
                   <li key={key.key_id} className="settings-box-row access-row">
-                    <Key className="access-icon" size={20} aria-hidden="true" />
+                    <Octicon name="key" className="access-icon" size={20} />
                     <div className="access-details">
                       <div className="access-title">
                         <strong>{key.title}</strong>

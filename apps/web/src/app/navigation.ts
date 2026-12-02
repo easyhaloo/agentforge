@@ -1,4 +1,4 @@
-import { Bell, ArrowDownUp, Boxes, BrainCircuit, CheckCircle2, Code2, CircleDot, GitBranch, GitCommitHorizontal, GitPullRequest, LayoutDashboard, LockKeyhole, PanelsTopLeft, Settings, ShieldCheck, Terminal, Workflow, Zap, Users, type LucideIcon } from "lucide-react";
+import { type OcticonName } from "../shared/ui/components/Octicon";
 import { flatPaths, orgPath, repositorySections, type OrgSection } from "../shared/routing";
 
 /**
@@ -9,32 +9,32 @@ import { flatPaths, orgPath, repositorySections, type OrgSection } from "../shar
  */
 export type NavigationItem = {
   label: string;
-  icon: LucideIcon;
+  icon: OcticonName;
   group: string;
 } & ({ path: string } | { orgPath: (handle: string) => string });
 
 const inOrganization = (section: OrgSection) => (handle: string) => orgPath(handle, section);
 
 export const navigationItems: readonly NavigationItem[] = [
-  { group: "WORKSPACE", label: "Overview", icon: LayoutDashboard, path: flatPaths.overview },
-  { group: "WORKSPACE", label: "Projects", icon: Boxes, orgPath: inOrganization("projects") },
-  { group: "WORKSPACE", label: "Repositories", icon: Code2, orgPath: inOrganization("repositories") },
-  { group: "WORKSPACE", label: "Issues", icon: CircleDot, orgPath: inOrganization("issues") },
-  { group: "WORKSPACE", label: "Inbox", icon: Bell, orgPath: inOrganization("notifications") },
-  { group: "WORKSPACE", label: "Changesets", icon: GitCommitHorizontal, orgPath: inOrganization("changesets") },
-  { group: "WORKSPACE", label: "Workspaces", icon: Terminal, path: flatPaths.workspaces },
-  { group: "COORDINATION", label: "Trails", icon: Workflow, orgPath: inOrganization("trails") },
-  { group: "COORDINATION", label: "Review", icon: GitPullRequest, orgPath: inOrganization("review") },
-  { group: "COORDINATION", label: "Eval", icon: CheckCircle2, orgPath: inOrganization("eval") },
-  { group: "INTELLIGENCE", label: "Memory", icon: BrainCircuit, path: flatPaths.memory },
-  { group: "INTELLIGENCE", label: "CI / CD", icon: Zap, orgPath: inOrganization("pipelines") },
-  { group: "DEVELOPER", label: "WebIDE", icon: Code2, orgPath: inOrganization("webide") },
-  { group: "DEVELOPER", label: "UI Components", icon: PanelsTopLeft, path: flatPaths.uiComponents },
-  { group: "CONTROL PLANE", label: "Organization", icon: Users, orgPath: inOrganization("settings") },
-  { group: "CONTROL PLANE", label: "Security", icon: ShieldCheck, path: flatPaths.security },
-  { group: "CONTROL PLANE", label: "Governance", icon: LockKeyhole, path: flatPaths.governance },
-  { group: "CONTROL PLANE", label: "Cost & Usage", icon: ArrowDownUp, path: flatPaths.usage },
-  { group: "CONTROL PLANE", label: "Settings", icon: Settings, path: flatPaths.settings },
+  { group: "WORKSPACE", label: "Overview", icon: "dashboard", path: flatPaths.overview },
+  { group: "WORKSPACE", label: "Projects", icon: "table", orgPath: inOrganization("projects") },
+  { group: "WORKSPACE", label: "Repositories", icon: "code", orgPath: inOrganization("repositories") },
+  { group: "WORKSPACE", label: "Issues", icon: "issue-opened", orgPath: inOrganization("issues") },
+  { group: "WORKSPACE", label: "Inbox", icon: "bell", orgPath: inOrganization("notifications") },
+  { group: "WORKSPACE", label: "Changesets", icon: "git-commit", orgPath: inOrganization("changesets") },
+  { group: "WORKSPACE", label: "Workspaces", icon: "terminal", path: flatPaths.workspaces },
+  { group: "COORDINATION", label: "Trails", icon: "workflow", orgPath: inOrganization("trails") },
+  { group: "COORDINATION", label: "Review", icon: "git-pull-request", orgPath: inOrganization("review") },
+  { group: "COORDINATION", label: "Eval", icon: "check-circle", orgPath: inOrganization("eval") },
+  { group: "INTELLIGENCE", label: "Memory", icon: "ai-model", path: flatPaths.memory },
+  { group: "INTELLIGENCE", label: "CI / CD", icon: "zap", orgPath: inOrganization("pipelines") },
+  { group: "DEVELOPER", label: "WebIDE", icon: "code", orgPath: inOrganization("webide") },
+  { group: "DEVELOPER", label: "UI Components", icon: "table", path: flatPaths.uiComponents },
+  { group: "CONTROL PLANE", label: "Organization", icon: "people", orgPath: inOrganization("settings") },
+  { group: "CONTROL PLANE", label: "Security", icon: "shield-check", path: flatPaths.security },
+  { group: "CONTROL PLANE", label: "Governance", icon: "lock", path: flatPaths.governance },
+  { group: "CONTROL PLANE", label: "Cost & Usage", icon: "arrow-switch", path: flatPaths.usage },
+  { group: "CONTROL PLANE", label: "Settings", icon: "gear", path: flatPaths.settings },
 ];
 
 /** Sidebar sections, with settings links reserved for the user menu. */

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useOutletContext } from "react-router-dom";
-import { Building2, Settings } from "lucide-react";
+import { Octicon } from "../../shared/ui/components/Octicon";
 import { Link } from "react-router-dom";
 import { Button } from "../../shared/ui";
 import { organizationLifecycleAPI, type LifecycleStatus } from "../../shared/api/organizationLifecycle";
@@ -58,7 +58,7 @@ export function MyOrganizationsSettingsPage() {
           const statusLabel = t(`settings:statuses.${org.status ?? "active"}`);
           return (
             <li key={org.id} className="org-my-row">
-              <span className="org-my-row__icon" aria-hidden="true"><Building2 size={20} /></span>
+              <span className="org-my-row__icon" aria-hidden="true"><Octicon name="organization" size={20} /></span>
               <div className="org-my-row__copy">
                 <strong>
                   <Link to={orgPath(organizationHandle(org), "settings")}>{org.name}</Link>{" "}
@@ -71,7 +71,7 @@ export function MyOrganizationsSettingsPage() {
                 </strong>
               </div>
               <Link className="af-button af-button--secondary" to={orgPath(organizationHandle(org), "settings")}>
-                <Settings size={14} aria-hidden="true" /> {t("settings:myOrgs.settings")}
+                <Octicon name="gear" size={14} /> {t("settings:myOrgs.settings")}
               </Link>
               {org.status === "pending_deletion" && org.role === "owner" && (
                 <Button size="small" loading={busy === org.id} onClick={() => void cancelDeletion(org.id)}>

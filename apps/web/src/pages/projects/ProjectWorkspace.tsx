@@ -1,4 +1,4 @@
-import { Archive, BarChart3, CalendarRange, Columns3, Download, Ellipsis, Info, ListFilter, Plus, Settings, SlidersHorizontal, Table2 } from "lucide-react";
+import { Octicon } from "../../shared/ui/components/Octicon";
 import { useEffect, useState } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -14,7 +14,7 @@ import { ProjectFieldSettings } from "./ProjectCustomFields";
 import { ProjectFormPage } from "./ProjectForms";
 import { filterProjectItems, groupProjectItems, projectCsv, projectItemSource, sortProjectItems } from "./projectViews";
 
-const layoutIcons = { table: Table2, board: Columns3, roadmap: CalendarRange };
+const layoutIcons = { table: "table", board: "columns", roadmap: "project-roadmap" } as const;
 const primaryLink = "af-button af-button--primary af-button--middle";
 const secondaryLink = "af-button af-button--secondary af-button--middle";
 
@@ -146,21 +146,21 @@ export function ProjectDetailPage({ organization, number }: { organization: Orga
       }} /> : <>
       <header className="projects-heading projects-workspace-heading">
         <div className="projects-workspace-title">
-          <span className="projects-glyph"><Columns3 size={20} aria-hidden /></span>
+          <span className="projects-glyph"><Octicon name="columns" size={20} /></span>
           <div><h1>{page ? <Link to={viewURL}>{project.name}</Link> : project.name} <span className="projects-number">#{project.number}</span></h1>
             {project.description && <p>{project.description}</p>}
             {project.closed && <p>{t("projects.closedNotice")}</p>}
           </div>
         </div>
         <div className="projects-header-actions">
-          <Link className={secondaryLink} to={pageURL("about")} aria-current={page === "about" ? "page" : undefined}><Info size={16} aria-hidden /> {t("projects.details")}</Link>
-          <Link className={secondaryLink} to={pageURL("insights")} aria-current={page === "insights" ? "page" : undefined}><BarChart3 size={16} aria-hidden /> {t("projects.insights")}</Link>
-          <Popover ariaLabel={t("projects.actions")} triggerClassName={secondaryLink} trigger={<><Ellipsis size={16} aria-hidden /> {t("projects.actions")}</>}>
+          <Link className={secondaryLink} to={pageURL("about")} aria-current={page === "about" ? "page" : undefined}><Octicon name="info" size={16} /> {t("projects.details")}</Link>
+          <Link className={secondaryLink} to={pageURL("insights")} aria-current={page === "insights" ? "page" : undefined}><Octicon name="graph-bar-vertical" size={16} /> {t("projects.insights")}</Link>
+          <Popover ariaLabel={t("projects.actions")} triggerClassName={secondaryLink} trigger={<><Octicon name="kebab-horizontal" size={16} /> {t("projects.actions")}</>}>
             {(dismiss) => <div className="projects-menu">
               <Link to={pageURL("updates")} onClick={dismiss} aria-current={page === "updates" ? "page" : undefined}>{t("projects.updates")}</Link>
-              <Link to={pageURL("archive")} onClick={dismiss} aria-current={archived ? "page" : undefined}><Archive size={16} aria-hidden /> {t("projects.archive")}</Link>
+              <Link to={pageURL("archive")} onClick={dismiss} aria-current={archived ? "page" : undefined}><Octicon name="archive" size={16} /> {t("projects.archive")}</Link>
               {admin && <Link to={pageURL("workflows")} onClick={dismiss}>{t("projects.workflows.title")}</Link>}
-              {admin && <Link to={pageURL("settings")} onClick={dismiss}><Settings size={16} aria-hidden /> {t("projects.settings")}</Link>}
+              {admin && <Link to={pageURL("settings")} onClick={dismiss}><Octicon name="gear" size={16} /> {t("projects.settings")}</Link>}
             </div>}
           </Popover>
         </div>
@@ -178,24 +178,24 @@ export function ProjectDetailPage({ organization, number }: { organization: Orga
           <div className="projects-view-bar">
             <nav className="projects-views" aria-label={t("projects.view")}>
               {views.map((candidate) => {
-                const Icon = layoutIcons[candidate.layout];
+                const iconName = layoutIcons[candidate.layout];
                 return <Link key={candidate.id} className="projects-view" to={`${base}?${new URLSearchParams({ view: candidate.id })}`} aria-current={!page && candidate.id === view.id ? "page" : undefined}>
-                  <Icon size={16} aria-hidden /> {candidate.name || t(`projects.${candidate.layout}`)}
+                  <Octicon name={iconName} size={16} /> {candidate.name || t(`projects.${candidate.layout}`)}
                 </Link>;
               })}
-              {editViews && <Link className="projects-view" to={pageURL("view-new")}><Plus size={16} aria-hidden /> {t("projects.newView")}</Link>}
+              {editViews && <Link className="projects-view" to={pageURL("view-new")}><Octicon name="plus" size={16} /> {t("projects.newView")}</Link>}
             </nav>
-            {editViews && <Link className={secondaryLink} to={pageURL("view-edit")}><SlidersHorizontal size={16} aria-hidden /> {t("projects.viewOptions")}</Link>}
+            {editViews && <Link className={secondaryLink} to={pageURL("view-edit")}><Octicon name="sliders" size={16} /> {t("projects.viewOptions")}</Link>}
           </div>
           {currentView && !views.some(({ id }) => id === currentView) && <p role="status">{t("projects.viewUnavailable")}</p>}
           <div className="projects-toolbar projects-workspace-toolbar">
             <div className="projects-search">
-              <ListFilter size={16} aria-hidden />
+              <Octicon name="filter" size={16} />
               <Input type="search" aria-label={t("projects.filter")} placeholder={t("projects.filterHint")} value={search} onChange={(event) => setFilter({ view, value: event.target.value })} />
             </div>
-            <Button disabled={!visible.length || !fields || fieldsFailed} onClick={exportItems}><Download size={16} aria-hidden /> {t("projects.export")}</Button>
+            <Button disabled={!visible.length || !fields || fieldsFailed} onClick={exportItems}><Octicon name="download" size={16} /> {t("projects.export")}</Button>
             {writable && <>
-              <Link className={primaryLink} to={pageURL("add")}><Plus size={16} aria-hidden /> {t("projects.addItems")}</Link>
+              <Link className={primaryLink} to={pageURL("add")}><Octicon name="plus" size={16} /> {t("projects.addItems")}</Link>
               {repository && <Link className={secondaryLink} to={`${issueCreatePath(handle, repository)}?${new URLSearchParams({ projects: `${handle}/${project.number}` })}`}>{t("projects.newIssue")}</Link>}
             </>}
           </div>
@@ -230,7 +230,7 @@ function ProjectUpdates({ orgID, number, latest, publishURL }: { orgID: string; 
   const formatDate = (date: string) => new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", ...(date.length === 10 && { timeZone: "UTC" }) }).format(new Date(date));
   return <section className="projects-updates">
     <div className="projects-toolbar"><h2>{t(latest ? "projects.latestUpdate" : "projects.updates")}</h2>
-      {publishURL && <Link className={primaryLink} to={publishURL}><Plus size={16} aria-hidden /> {t("projects.newUpdate")}</Link>}
+      {publishURL && <Link className={primaryLink} to={publishURL}><Octicon name="plus" size={16} /> {t("projects.newUpdate")}</Link>}
     </div>
     {error ? <div className="projects-message"><p role="alert">{error}</p><Button onClick={() => setAttempt((value) => value + 1)}>{t("issues.composer.retry")}</Button></div>
       : !updates ? <p role="status">{t("common:components.loading")}</p> : !updates.length ? <p>{t("projects.noUpdates")}</p>
@@ -281,7 +281,7 @@ function ProjectItems({ visible, fields, view, handle, archived, writable, pendi
           onChange={(event) => void moveItem(item, event.target.value)} />}
       </li>)}</ul>
       {writable && <Link className="projects-view" to={addItemsURL(group === "priority" ? "priority" : "status", key)}>
-        <Plus size={16} aria-hidden /> {t("projects.addToColumn", { column: fieldLabel(group === "priority" ? "priority" : "status", key) })}
+        <Octicon name="plus" size={16} /> {t("projects.addToColumn", { column: fieldLabel(group === "priority" ? "priority" : "status", key) })}
       </Link>}
     </section>)}
   </div>;

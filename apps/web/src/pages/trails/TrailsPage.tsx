@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from "react";
-import { GitPullRequest, Users } from "lucide-react";
+import { Octicon } from "../../shared/ui/components/Octicon";
 import { Link, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { changesetAPI, organizationAPI, type OrganizationSummary, type StoredChangeset, type MembershipAuditEvent } from "../../shared/api/identity";
@@ -63,7 +63,7 @@ export function TrailsPage({ organization }: { organization: OrganizationSummary
   return <section className="coordination" aria-labelledby={heading}>
     <div className="coordination-toolbar">
       <div><h2 id={heading}>{t("trails:list.title")}</h2><span className="coordination-meta">{t("trails:list.scope", { count: changesetLimit })}</span></div>
-      <Button aria-pressed={showMembership} onClick={() => setShowMembership(value => !value)}><Users size={16} aria-hidden="true" />{t("trails:filters.showMembership")}</Button>
+      <Button aria-pressed={showMembership} onClick={() => setShowMembership(value => !value)}><Octicon name="people" size={16} />{t("trails:filters.showMembership")}</Button>
     </div>
     {error && <div className="coordination-feedback"><p role="alert">{error}</p><Button onClick={() => setRetry(value => value + 1)}>{t("common:actions.retry")}</Button></div>}
     {showMembership && membershipError && <div className="coordination-feedback"><p role="alert">{membershipError}</p><Button onClick={() => setRetryMembership(value => value + 1)}>{t("common:actions.retry")}</Button></div>}
@@ -71,7 +71,7 @@ export function TrailsPage({ organization }: { organization: OrganizationSummary
     {events.length === 0 && changesets && (!showMembership || membership || membershipError) && <Empty title={t("trails:list.empty")} />}
     {events.length > 0 && <ol className="coordination-timeline" aria-labelledby={heading}>
       {events.map(row => {
-        const Icon = row.type === "changeset" ? GitPullRequest : Users;
+        const iconName = row.type === "changeset" ? "git-pull-request" : "people";
         const { event } = row;
         const label = "operation" in event
           ? auditEntryLabel(event.operation, event.outcome, t)
@@ -79,7 +79,7 @@ export function TrailsPage({ organization }: { organization: OrganizationSummary
         const actor = "actor" in event ? event.actor : event.actor_user_id;
         const target = "target_id" in event ? event.target_id : event.target_user_id;
         return <li className="coordination-event" key={`${row.type}:${row.id}`}>
-          <span className="coordination-event-icon"><Icon size={16} aria-hidden="true" /></span>
+          <span className="coordination-event-icon"><Octicon name={iconName} size={16} /></span>
           <div className="coordination-row-text">
             <div className="coordination-event-head"><strong>{label}</strong><time className="coordination-meta" dateTime={row.at}>{formatDateTime(row.at)}</time></div>
             {row.type === "changeset" && <Link to={changesetPath(org, row.changesetId)}>{row.title}</Link>}

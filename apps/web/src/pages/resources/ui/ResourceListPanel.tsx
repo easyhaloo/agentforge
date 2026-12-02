@@ -1,6 +1,6 @@
 import type { FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { Sparkles } from "lucide-react";
+import { Octicon } from "../../../shared/ui/components/Octicon";
 import { Button, DataTable, Input, Select } from "../../../shared/ui";
 import type { PageConfig } from "../data/resourceConfigs";
 import type { ResourceRow } from "../data/resourceRecords";
@@ -38,7 +38,7 @@ export function ResourceListPanel(props: Props) {
         onChange={(event) => onTabChange(event.target.value)}
         options={statuses.map((status) => ({ label: status === "All" ? "All statuses" : status, value: status }))}
       />
-      {config.actionMode !== "none" && <Button variant="primary" size="small" onClick={config.actionMode === "create" ? onShowCreate : onAction}><Sparkles size={14} />{config.actionMode === "create" ? t(config.action) : config.action}</Button>}
+      {config.actionMode !== "none" && <Button variant="primary" size="small" onClick={config.actionMode === "create" ? onShowCreate : onAction}><Octicon name="sparkle" size={14} />{config.actionMode === "create" ? t(config.action) : config.action}</Button>}
     </div>
     {showCreate && <form className="resource-create" onSubmit={onCreate}>
       <Input autoFocus required value={newName} onChange={(event) => onNewNameChange(event.target.value)} placeholder={"Name this " + page.toLowerCase().replace(/s$/, "") + "..."} aria-label={"New " + page + " name"} />

@@ -1,5 +1,4 @@
 import { useId, useState } from "react";
-import { X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import type { RepositoryPreviewRef, RepositoryPreviewRefs } from "../../shared/api/identity";
@@ -44,7 +43,7 @@ export function RefPickerPanel({ refs, selected, dismiss, onSelect, allBranchesH
     <SearchInput type="search" className="repo-ref-picker__search" ariaLabel={searchLabel} placeholder={searchLabel}
       debounceMs={0} value={query} onChange={setQuery}/>
     <Button variant="ghost" size="small" className="repo-ref-picker__close" aria-label={t("preview.close")} onClick={dismiss}>
-      <X size={16} aria-hidden="true"/>
+      <Octicon name="x" size={16}/>
     </Button>
     {!branchesOnly && <Tabs id={id} className="repo-ref-picker__tabs" ariaLabel={t("preview.refAriaLabel")} value={kind}
       onChange={value => setKind(value === "tag" ? "tag" : "branch")}

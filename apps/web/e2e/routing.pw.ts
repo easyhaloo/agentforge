@@ -95,7 +95,7 @@ for (const [path, label] of flatPages) {
     const main = page.getByRole("main", { name: label, exact: true });
     await expect(main).toBeVisible();
     if (label !== "Overview") await expect(main.locator(".page-heading")).toHaveCount(0);
-    if (label === "Projects") await expect(main.getByRole("searchbox", { name: "Search project name or number" })).toBeVisible();
+    if (label === "Projects") await expect(main.getByRole("textbox", { name: "Search project name or number" })).toBeVisible();
     if (label === "Workspaces") {
       await expect(main.getByText(/^Isolated\b/)).toHaveCount(0);
       const create = main.getByRole("button", { name: "New workspace draft" });

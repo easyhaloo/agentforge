@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { GitMerge, GitPullRequest, GitPullRequestClosed, MessageSquare, Plus } from "lucide-react";
+import { Octicon } from "../../shared/ui/components/Octicon";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { changesetAPI, type ChangesetPage, type OrganizationSummary, type StoredChangeset } from "../../shared/api/identity";
@@ -67,12 +67,12 @@ export function PullRequestListPage({ organization, repository, handle }: Props)
         { label: t("pulls:list.assignedToMe"), query: "is:open review:me" },
       ]}
       trailingAction={<Link className="af-button af-button--primary af-button--middle" to={pullRequestComparePath(handle, repository)}>
-        <Plus size={16} aria-hidden="true" /> {t("pulls:list.newPullRequest")}
+        <Octicon name="plus" size={16} /> {t("pulls:list.newPullRequest")}
       </Link>} />
     <BorderBox aria-busy={loading}>
       <ListFilterHeader states={[
-        { key: "open", label: t("common:listSearch.open"), count: page?.open_count, icon: <GitPullRequest size={16} aria-hidden="true" />, active: draftState === "open", onClick: () => search.select("is", "open") },
-        { key: "closed", label: t("common:listSearch.closed"), count: page?.closed_count, icon: <GitPullRequestClosed size={16} aria-hidden="true" />, active: draftState === "closed", onClick: () => search.select("is", "closed") },
+        { key: "open", label: t("common:listSearch.open"), count: page?.open_count, icon: <Octicon name="git-pull-request" size={16} />, active: draftState === "open", onClick: () => search.select("is", "open") },
+        { key: "closed", label: t("common:listSearch.closed"), count: page?.closed_count, icon: <Octicon name="git-pull-request-closed" size={16} />, active: draftState === "closed", onClick: () => search.select("is", "closed") },
       ]} filters={<>
         <FilterMenu label={t("common:listSearch.author")} options={[self, ...authors]} value={draft.author?.at(-1) ?? ""}
           onChange={value => search.select("author", value || null)} searchable clearLabel={t("common:listSearch.clear")} />
@@ -91,7 +91,7 @@ export function PullRequestListPage({ organization, repository, handle }: Props)
         </div>
       ) : items.length === 0 ? (
         <div className="af-pr-list__empty">
-          <GitPullRequest size={24} aria-hidden="true" />
+          <Octicon name="git-pull-request" size={24} />
           <h2>{state === "open" ? t("pulls:list.emptyOpen") : t("pulls:list.emptyClosed")}</h2>
         </div>
       ) : (
@@ -100,7 +100,7 @@ export function PullRequestListPage({ organization, repository, handle }: Props)
             const prData = pr.changeset.pull_request;
             if (!prData) return null;
             const status = pullRequestState(pr);
-            const StateIcon = status === "merged" ? GitMerge : status === "closed" ? GitPullRequestClosed : GitPullRequest;
+            const stateIconName = status === "merged" ? "git-merge" : status === "closed" ? "git-pull-request-closed" : "git-pull-request";
             const { evaluation } = currentChangesetGates(pr.changeset);
             const checks = evaluation?.status === "passed" ? t("pulls:checks.passed") :
               evaluation?.status === "failed" ? t("pulls:checks.failed") :
@@ -108,7 +108,7 @@ export function PullRequestListPage({ organization, repository, handle }: Props)
             const commentCount = prData.comments?.length ?? 0;
             return <li key={pr.changeset.id}>
               <Link className="af-pr-list__row" to={pullRequestPath(handle, repository, pr.changeset.id)}>
-                <StateIcon size={17} className={`af-pr-list__icon af-pr-list__tone--${status}`} role="img" aria-label={t(`pulls:state.${status}`)} />
+                <Octicon name={stateIconName} size={17} className={`af-pr-list__icon af-pr-list__tone--${status}`} label={t(`pulls:state.${status}`)} />
                 <div className="af-pr-list__content">
                   <h3>{pr.changeset.title} {prData.draft && <span className="af-pr-list__draft">{t("pulls:detail.draft")}</span>}</h3>
                   <p className="af-pr-list__meta">
@@ -119,7 +119,7 @@ export function PullRequestListPage({ organization, repository, handle }: Props)
                   {pr.checks && <ChecksBadge summary={pr.checks}/>}
                   <span className={`af-pr-list__state af-pr-list__tone--${status}`}>{t(`pulls:state.${status}`)}</span>
                   <span className="af-pr-list__comments" aria-label={t("pulls:list.comments", { count: commentCount })}>
-                    <MessageSquare size={14} aria-hidden="true" /><CounterLabel aria-hidden="true">{commentCount}</CounterLabel>
+                    <Octicon name="comment" size={14} /><CounterLabel aria-hidden="true">{commentCount}</CounterLabel>
                   </span>
                 </div>
               </Link>
