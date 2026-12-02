@@ -228,6 +228,18 @@ docs(development): add backend development guide
 - Naming: `feature/<desc>`, `fix/<desc>`, `refactor/<desc>`
 - Merge: Squash merge via PR
 
+### Pull Request Auto-Merge
+
+The [PR auto-merge workflow](.github/workflows/pr-auto-merge.yml) enables squash auto-merge for same-repository PRs targeting `main` when opened as non-draft or marked ready for review. Fork PRs require a maintainer to opt in. To enable auto-merge manually, use the PR number or URL:
+
+```bash
+gh pr merge PR_NUMBER --auto --squash
+```
+
+GitHub enforces the `main` ruleset, including all required CI checks and any required reviews. If the PR already meets the merge requirements, the command can merge it immediately.
+
+**Settings → General → Pull Requests → Allow auto-merge** must stay enabled for both the workflow and the manual command.
+
 ### Safety Rules
 
 **NEVER use:**
