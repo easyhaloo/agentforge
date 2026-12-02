@@ -204,6 +204,7 @@ test("keeps project views and project actions usable on a narrow screen", async 
 const origin = process.env.AGENTFORGE_TEST_ORIGIN;
 
 test("persists scoped projects from the issue composer", async ({ page }) => {
+  test.slow();
   test.skip(!origin, "Requires the local Go API and PostgreSQL");
   const password = randomUUID();
   await page.goto(`${origin}/register`);
@@ -232,7 +233,7 @@ test("persists scoped projects from the issue composer", async ({ page }) => {
   const organizationHandle = organization.split("/").at(-1);
   await page.goto(`${origin}${organization}/projects`);
   await page.getByRole("link", { name: "New project", exact: true }).click();
-  await page.getByRole("textbox", { name: "Project name" }).fill(orgProject);
+  await page.getByRole("textbox", { name: "Project name", exact: true }).fill(orgProject);
   await page.getByRole("radio", { name: "Board", exact: true }).check();
   await selectOption(page, page.getByRole("combobox", { name: "Default repository (optional)" }), targetSlug);
   await page.getByRole("button", { name: "New project", exact: true }).click();
@@ -363,7 +364,7 @@ test("imports across repositories and keeps draft identity through conversion, a
   await expect(page).toHaveURL(`${source}/issues/1`);
   await page.goto(`${planning}/projects`);
   await page.getByRole("link", { name: "New project", exact: true }).click();
-  await page.getByRole("textbox", { name: "Project name" }).fill("Release planning");
+  await page.getByRole("textbox", { name: "Project name", exact: true }).fill("Release planning");
   await page.getByRole("radio", { name: "Release plan", exact: true }).check();
   await page.setViewportSize({ width: 320, height: 844 });
   await expect(page.getByRole("combobox", { name: "Default repository (optional)" })).toContainText("project-planning");
@@ -512,7 +513,8 @@ test("imports across repositories and keeps draft identity through conversion, a
   await expect(page.getByText("This project is closed and read-only.")).toBeVisible();
   await expect(page.getByRole("link", { name: "Add items" })).toHaveCount(0);
   await page.goto(`${planning}/projects`);
-  await page.getByRole("button", { name: "Closed", exact: true }).click();
+  const projects = page.getByRole("region", { name: "Project state" });
+  await projects.getByRole("button", { name: "Closed 1", exact: true }).click();
   await page.getByRole("link", { name: "Release planning" }).click();
   await openProjectAction(page, "Project settings");
   await page.getByRole("button", { name: "Reopen project", exact: true }).click();
