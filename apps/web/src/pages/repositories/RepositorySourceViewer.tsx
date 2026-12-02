@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from "react";
-import { Copy, Check } from "lucide-react";
+import { Octicon } from "../../shared/ui/components/Octicon";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../shared/ui";
 import { codeLanguageLabel, detectCodeLanguage } from "../../shared/code/languages";
@@ -75,7 +75,7 @@ export function RepositorySourceViewer({ path, content, activeLine = 0 }: { path
   return <section className="repository-source" aria-label={t("repositories:source.ariaLabel")} data-highlight-engine={syntax ? "shiki" : "plain-text"} data-highlight-failed={highlightFailed || undefined}>
     <header className="repository-source__toolbar">
       <div><strong>{path.split("/").at(-1)}</strong><span>{t("repositories:source.summary", { language, count: lines.length })}</span></div>
-      <Button className="button secondary" onClick={() => void copy()} aria-label={t("repositories:source.copyAriaLabel")}>{copied ? <Check size={13}/> : <Copy size={13}/>} {copied ? t("repositories:source.copied") : t("repositories:source.copy")}</Button>
+      <Button className="button secondary" onClick={() => void copy()} aria-label={t("repositories:source.copyAriaLabel")}>{copied ? <Octicon name="check" size={13}/> : <Octicon name="copy" size={13}/>} {copied ? t("repositories:source.copied") : t("repositories:source.copy")}</Button>
     </header>
     <pre className="repository-source__code"><code>{lines.map((line,index) => <span className={"repository-source__line" + (activeLine === index + 1 ? " repository-source__line--active" : "")} id={"line-" + (index + 1)} key={index}><span className="repository-source__number" aria-hidden="true">{index+1}</span><span className="repository-source__text">{highlight && syntax ? renderTokens(syntax.tokens[index]) ?? line : line}</span></span>)}</code></pre>
   </section>;

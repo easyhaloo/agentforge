@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Octicon } from "./Octicon";
 import { useTranslation } from "react-i18next";
 import "./list-search.css";
 
@@ -26,7 +26,7 @@ export function Pagination({ page, pageSize, total, onPageChange, previousLabel,
 
   return <nav className="af-pagination" aria-label={ariaLabel ?? t("pagination.label")}>
     <button type="button" disabled={current === 1} onClick={() => onPageChange(current - 1)}>
-      <ChevronLeft size={16} aria-hidden="true" />{previousLabel ?? t("actions.previous")}
+      <Octicon name="chevron-left" size={16} />{previousLabel ?? t("actions.previous")}
     </button>
     {pages.map((number, index) => <span key={number} className="af-pagination__page">
       {index > 0 && number - pages[index - 1] > 1 && <span aria-hidden="true">...</span>}
@@ -35,7 +35,7 @@ export function Pagination({ page, pageSize, total, onPageChange, previousLabel,
         onClick={() => { if (current !== number) onPageChange(number); }}>{number}</button>
     </span>)}
     <button type="button" disabled={current === pageCount} onClick={() => onPageChange(current + 1)}>
-      {nextLabel ?? t("actions.next")}<ChevronRight size={16} aria-hidden="true" />
+      {nextLabel ?? t("actions.next")}<Octicon name="chevron-right" size={16} />
     </button>
   </nav>;
 }

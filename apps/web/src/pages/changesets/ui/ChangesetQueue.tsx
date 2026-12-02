@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from "react";
-import { ChevronLeft, ChevronRight, CircleAlert, CircleCheck, Clock3, GitPullRequest } from "lucide-react";
+import { Octicon } from "../../../shared/ui/components/Octicon";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { changesetAPI, repositoryAPI, type ChangesetPage, type ChangesetStatus, type OrganizationSummary, type RepositoryMetadata } from "../../../shared/api/identity";
@@ -80,9 +80,9 @@ export function ChangesetQueue({ organization, kind }: { organization: Organizat
             const revision = changeset.revisions.at(-1);
             const evaluation = revision && changeset.evaluations.filter(item => item.revision_id === revision.id).at(-1);
             const needsAttention = lifecycle === "evaluation_failed" || lifecycle === "changes_requested";
-            const Icon = isReview ? GitPullRequest : needsAttention ? CircleAlert : lifecycle === "evidence_required" ? CircleCheck : Clock3;
+            const iconName = isReview ? "git-pull-request" : needsAttention ? "exclamation" : lifecycle === "evidence_required" ? "check-circle" : "clock";
             return <li className="coordination-row" key={changeset.id}>
-              <Icon size={18} className={needsAttention ? "coordination-danger" : lifecycle === "evidence_required" ? "coordination-success" : "coordination-meta"} aria-hidden="true" />
+              <Octicon name={iconName} size={18} className={needsAttention ? "coordination-danger" : lifecycle === "evidence_required" ? "coordination-success" : "coordination-meta"} />
               <div className="coordination-row-text">
                 <Link to={changesetPath(org, changeset.id, isReview ? "review" : "evaluation")}>{changeset.title || changeset.id}</Link>
                 <div className="coordination-meta">
@@ -95,8 +95,8 @@ export function ChangesetQueue({ organization, kind }: { organization: Organizat
           })}
         </ul>}
       {result && (offset > 0 || offset + limit < result.total) && <nav className="coordination-pagination" aria-label={t("common:pagination.page")}>
-        {offset > 0 && <Link to={pageLink(Math.max(0, offset - limit))}><ChevronLeft size={16} aria-hidden="true" />{t("common:actions.previous")}</Link>}
-        {offset + limit < result.total && <Link to={pageLink(offset + limit)}>{t("common:actions.next")}<ChevronRight size={16} aria-hidden="true" /></Link>}
+        {offset > 0 && <Link to={pageLink(Math.max(0, offset - limit))}><Octicon name="chevron-left" size={16} />{t("common:actions.previous")}</Link>}
+        {offset + limit < result.total && <Link to={pageLink(offset + limit)}>{t("common:actions.next")}<Octicon name="chevron-right" size={16} /></Link>}
       </nav>}
     </div>
   </section>;

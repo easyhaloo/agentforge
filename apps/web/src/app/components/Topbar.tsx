@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { Sparkles } from "lucide-react";
 import { Link } from "react-router-dom";
 import { flatPaths, orgPath } from "../../shared/routing";
 import { useTranslation } from "react-i18next";
@@ -17,13 +16,13 @@ export function Topbar({ focused, label, pageLabelId, onSearch, onSignOut, navig
     <header className="topbar">
       {focused ? (
         <div className="settings-topbar-title">
-          <Link to={flatPaths.overview} aria-label={t("navigation:sidebar.brand")}><Sparkles size={22} /></Link>
+          <Link to={flatPaths.overview} aria-label={t("navigation:sidebar.brand")}><Octicon name="sparkle" size={22} /></Link>
           <strong>{translatedLabel}</strong>
         </div>
       ) : <div className="workspace-brand">
         {navigation}
         <Link to={flatPaths.overview} aria-label={t("navigation:sidebar.brand")}>
-          <span className="brand-mark"><Sparkles size={16} aria-hidden="true" /></span>
+          <span className="brand-mark"><Octicon name="sparkle" size={16} /></span>
         </Link>
         {context ?? <span id={pageLabelId} className="workspace-brand__page">{translatedLabel}</span>}
       </div>}

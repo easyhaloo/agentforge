@@ -1,7 +1,6 @@
 import type { ComponentProps } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Link2 } from "lucide-react";
 import { CommitAuthorByline } from "./CommitAuthorByline";
 import { CommitChecksPopover, type CommitChecksPopoverProps } from "./CommitChecksPopover";
 import type { CommitChecksSummary } from "../../api/identity";
@@ -31,7 +30,7 @@ export function CommitDetailHeader({ sha, title, browseTo, onCopyPermalink, auth
           <Octicon name="code"/>{t("diff.browseFiles")}
         </Link>
         <Button size="small" variant="ghost" className="af-diff-icon" onClick={onCopyPermalink} aria-label={copyLabel} title={copyLabel}>
-          <Link2 size={15} aria-hidden="true"/>
+          <Octicon name="link" size={15}/>
         </Button>
       </div>
     </div>

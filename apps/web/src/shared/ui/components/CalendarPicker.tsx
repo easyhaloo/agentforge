@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Calendar, ChevronLeft, ChevronRight } from "lucide-react";
+import { Octicon } from "./Octicon";
 import { useTranslation } from "react-i18next";
 import { Popover } from "./index";
 
@@ -58,11 +58,11 @@ function CalendarPanel({ value, onChange, weekdayLabels, monthLabels, clearLabel
       </select>
       <button type="button" className="af-picker__action" aria-label={t("common:components.previousMonth")}
         disabled={year === firstYear && month === 0} onClick={() => setView(calendarDate(year, month - 1))}>
-        <ChevronLeft size={16} aria-hidden="true" />
+        <Octicon name="chevron-left" size={16} />
       </button>
       <button type="button" className="af-picker__action" aria-label={t("common:components.nextMonth")}
         disabled={year === lastYear && month === 11} onClick={() => setView(calendarDate(year, month + 1))}>
-        <ChevronRight size={16} aria-hidden="true" />
+        <Octicon name="chevron-right" size={16} />
       </button>
     </div>
     <div className="af-calendar-picker__grid">
@@ -92,7 +92,7 @@ export function CalendarPicker(props: CalendarPickerProps) {
   const { value, selectedLabel, placeholderLabel, ariaLabel, onChange } = props;
   return <Popover className="af-picker af-calendar-picker" triggerClassName="af-button af-button--secondary af-picker__trigger"
     ariaLabel={ariaLabel} triggerAriaLabel={ariaLabel} fitViewport
-    trigger={<><Calendar size={16} className="af-picker__icon" aria-hidden="true" />
+    trigger={<><Octicon name="calendar" size={16} className="af-picker__icon" />
       <span className="af-picker__label">{selectedLabel || value || placeholderLabel}</span></>}>
     {dismiss => <CalendarPanel {...props} onChange={next => { onChange(next); dismiss(); }} />}
   </Popover>;

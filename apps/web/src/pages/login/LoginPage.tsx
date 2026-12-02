@@ -1,4 +1,4 @@
-import { KeyRound } from "lucide-react";
+import { Octicon } from "../../shared/ui/components/Octicon";
 import { authPagePath, authReturnPath } from "../../shared/routing";
 import { Navigate, Link, useSearchParams, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -131,7 +131,7 @@ export function LoginPage() {
         </div>
         {mode === "passkey" && (
           <div className="login-passkey">
-            <KeyRound aria-hidden="true" size={20} />
+            <Octicon name="key" size={20} />
             <div>
               <strong>{t("passkey.preview")}</strong>
               <p>{t("passkey.description")}</p>

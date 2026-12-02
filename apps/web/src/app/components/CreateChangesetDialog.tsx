@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from "react";
-import { Sparkles } from "lucide-react";
+import { Octicon } from "../../shared/ui/components/Octicon";
 import { useTranslation } from "react-i18next";
 import { Form, Input, Modal, Select, TextArea } from "../../shared/ui";
 
@@ -67,6 +67,6 @@ export function CreateChangesetDialog({ open, onClose, onCreate }: Props) {
         rows={3}
       />
     </Form>
-    <p className="mock-note"><Sparkles size={13} /> {t("create.mockNote")}</p>
+    <p className="mock-note"><Octicon name="sparkle" size={13} /> {t("create.mockNote")}</p>
   </Modal>;
 }

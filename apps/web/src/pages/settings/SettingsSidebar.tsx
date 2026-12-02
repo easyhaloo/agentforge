@@ -1,3 +1,4 @@
+import { Octicon } from "../../shared/ui/components/Octicon";
 import { NavLink } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { settingsNavGroups, settingsNavItems } from "./settings-nav";
@@ -10,7 +11,7 @@ export function SettingsSidebar() {
       {/* Personal Settings (no group title) */}
       <nav className="settings-nav-section">
         {settingsNavItems.map((item) => {
-          const Icon = item.icon;
+          const iconName = item.icon;
           return (
             <NavLink
               key={item.to}
@@ -20,7 +21,7 @@ export function SettingsSidebar() {
               }
               end
             >
-              <Icon size={16} />
+              <Octicon name={iconName} size={16} />
               <span>{t(item.labelKey)}</span>
             </NavLink>
           );
@@ -33,7 +34,7 @@ export function SettingsSidebar() {
           <h3 className="settings-nav-group-title">{t(group.titleKey)}</h3>
           <nav className="settings-nav-section">
             {group.items.map((item) => {
-              const Icon = item.icon;
+              const iconName = item.icon;
               return (
                 <NavLink
                   key={item.to}
@@ -43,7 +44,7 @@ export function SettingsSidebar() {
                   }
                   end
                 >
-                  <Icon size={16} />
+                  <Octicon name={iconName} size={16} />
                   <span>{t(item.labelKey)}</span>
                 </NavLink>
               );

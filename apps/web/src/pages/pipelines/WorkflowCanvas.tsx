@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChevronDown, GitBranch, Layers, Workflow } from "lucide-react";
+import { Octicon } from "../../shared/ui/components/Octicon";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import type { Definition, Run } from "../../shared/api/pipelines";
@@ -79,7 +79,7 @@ export function WorkflowCanvas({ definition, run, selection, onSelect, toolbar, 
       onClick={() => onSelect(path)}>{content}</Button> : content;
   }
   return <section className="wf-canvas" aria-label={t(run ? "executionCanvas" : "designCanvas")}>
-    <header><Workflow size={18}/><strong>{t(run ? "executionCanvas" : "designCanvas")}</strong><span>{definition.name}</span>{toolbar}</header>
+    <header><Octicon name="workflow" size={18}/><strong>{t(run ? "executionCanvas" : "designCanvas")}</strong><span>{definition.name}</span>{toolbar}</header>
     {!graph ? <p>{t("invalidGraph")}</p> : <div className="wf-scroll" tabIndex={0}>
       <div ref={board} className="wf-board">
         <svg aria-hidden="true"><defs><marker id={marker} markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6Z" fill="var(--af-color-text-muted)"/></marker></defs>
@@ -87,18 +87,18 @@ export function WorkflowCanvas({ definition, run, selection, onSelect, toolbar, 
         {graph.columns.map((col, c) => <div className="wf-column" key={c}>{col.map(i => {
           const stage = definition.stages[i];
           const stateOf = (id: string) => run?.stepStatuses?.[id] ?? "queued";
-          const heading = <><Layers size={15}/><strong>{stage.id}</strong>{!run && <small>{stage.jobs.reduce((count, job) => count + job.steps.length, 0)}</small>}</>;
+          const heading = <><Octicon name="stack" size={15}/><strong>{stage.id}</strong>{!run && <small>{stage.jobs.reduce((count, job) => count + job.steps.length, 0)}</small>}</>;
           const body = <div className="wf-body">{stage.jobs.map((job, ji) => <div key={job.id}>
             {jobSearch ? <Link className="wf-graph-job" to={{ search: jobSearch(i, ji) }}>
               <PipelineStatus state={stepGroupState(job.steps.map(step => stateOf(step.id)))} />{job.id}
-            </Link> : node([i, ji], t("job", {id:job.id}), <b><GitBranch size={12}/>{job.id}</b>)}
+            </Link> : node([i, ji], t("job", {id:job.id}), <b><Octicon name="git-branch" size={12}/>{job.id}</b>)}
             {!run && job.steps.map((step, pi) => <div key={step.id}>{node([i, ji, pi], t("step", {id:step.id}),
               <span className="wf-step"><span>{step.id}</span><small>{t(step.uses === "control/approval@v1" ? "approval" : step.uses === "container/script@v1" ? "shell" : "container")}</small></span>)}</div>)}
           </div>)}{graph.parents[i].length > 0 && <small className="wf-deps">{t("depends", {id: dependencies(definition.stages, i).join(", ")})}</small>}</div>;
           return onSelect ? <article key={stage.id} data-node={i} className="wf-card">
             {node([i], t("stage", {id:stage.id}), <span className="wf-stage-title">{heading}</span>)}{body}
           </article> : <details open key={stage.id} data-node={i} className="wf-card">
-            <summary>{heading}<ChevronDown size={14}/></summary>{body}
+            <summary>{heading}<Octicon name="chevron-down" size={14}/></summary>{body}
           </details>;
         })}</div>)}
       </div></div>}

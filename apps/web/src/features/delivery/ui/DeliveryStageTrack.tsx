@@ -1,4 +1,4 @@
-import { ArrowRight } from "lucide-react";
+import { Octicon } from "../../../shared/ui/components/Octicon";
 import { useTranslation } from "react-i18next";
 import type { Stage } from "../model";
 
@@ -24,7 +24,7 @@ export function DeliveryStageTrack({ stages, stageIndex, stageState }: Props) {
       >
         <div className="flow-stage-top"><span>{index + 1}</span><b>{copy.label}</b><small>{stageState[index]}</small></div>
         <p>{copy.description}</p>
-        {index < stages.length - 1 && <ArrowRight size={14} />}
+        {index < stages.length - 1 && <Octicon name="arrow-right" size={14} />}
       </div>;
     })}
   </div>;

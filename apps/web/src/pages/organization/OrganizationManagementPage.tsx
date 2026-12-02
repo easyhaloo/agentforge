@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { Ban, Building2, Check, Clipboard, Ellipsis, History, Mail, ShieldCheck, UserMinus, UserPlus, Users, X } from "lucide-react";
+import { Octicon } from "../../shared/ui/components/Octicon";
 import { useTranslation } from "react-i18next";
 import { organizationAPI, type CreatedInvitation, type MembershipAuditEvent, type OrganizationInvitation, type OrganizationMember, type OrganizationSummary } from "../../shared/api/identity";
 import { translateError } from "../../shared/api/errors";
@@ -147,7 +147,7 @@ export function OrganizationManagementPage({ organization, onNotify }: Props) {
 
   return <section className="org-settings" aria-labelledby="org-settings-title">
     <header className="org-admin-summary">
-      <span className="org-admin-summary__icon"><Building2 size={24} aria-hidden="true" /></span>
+      <span className="org-admin-summary__icon"><Octicon name="organization" size={24} /></span>
       <div className="org-admin-summary__identity">
         <div className="org-admin-summary__title">
           <h1 id="org-settings-title">{organization.name}</h1>
@@ -157,7 +157,7 @@ export function OrganizationManagementPage({ organization, onNotify }: Props) {
       </div>
     </header>
     {!canAdmin ? <div className="org-settings-empty">
-      <ShieldCheck size={26} aria-hidden="true" />
+      <Octicon name="shield-check" size={26} />
       <h2>{t("page.restrictedTitle")}</h2>
       <p>{t("page.restrictedDescription", { role: roleLabel(organization.role) })}</p>
     </div> : <>
@@ -168,24 +168,24 @@ export function OrganizationManagementPage({ organization, onNotify }: Props) {
         ariaLabel={t("tabs.ariaLabel")}
         className="org-tabs"
         items={[
-          { key: "members", label: <><Users size={16} aria-hidden="true" /> {t("tabs.members")} {loaded && <span className="org-count">{members.length}</span>}</> },
-          { key: "invitations", label: <><Mail size={16} aria-hidden="true" /> {t("tabs.invitations")} {loaded && <span className="org-count">{invitations.length}</span>}</> },
-          { key: "audit", label: <><History size={16} aria-hidden="true" /> {t("tabs.audit")}</> },
+          { key: "members", label: <><Octicon name="people" size={16} /> {t("tabs.members")} {loaded && <span className="org-count">{members.length}</span>}</> },
+          { key: "invitations", label: <><Octicon name="mail" size={16} /> {t("tabs.invitations")} {loaded && <span className="org-count">{invitations.length}</span>}</> },
+          { key: "audit", label: <><Octicon name="history" size={16} /> {t("tabs.audit")}</> },
         ]}
       />
       {error && <div className="org-settings-error" role="alert">{error}</div>}
       {created && <div className="org-invite-created">
         <div><strong>{t("invitations.created.title")}</strong><p>{t("invitations.created.description")}</p></div>
-        <Button variant="ghost" className="org-icon-action" aria-label={t("invitations.created.dismissAriaLabel")} onClick={() => setCreated(null)}><X size={16} aria-hidden="true" /></Button>
+        <Button variant="ghost" className="org-icon-action" aria-label={t("invitations.created.dismissAriaLabel")} onClick={() => setCreated(null)}><Octicon name="x" size={16} /></Button>
         <code>{created.invitation_url}</code>
-        <Button onClick={() => void copyInvitation()}><Clipboard size={16} aria-hidden="true" /> {t("invitations.created.copyButton")}</Button>
+        <Button onClick={() => void copyInvitation()}><Octicon name="copy" size={16} /> {t("invitations.created.copyButton")}</Button>
       </div>}
       <div className="org-panel" role="tabpanel" id="organization-admin-panel" aria-labelledby={`organization-admin-tab-${tab}`} tabIndex={0} aria-busy={loading}>
         {!loaded ? (loading && <div className="org-settings-loading" role="status">{t("page.loading")}</div>) : tab === "members" ? <>
           <div className="org-panel-head">
             <h2>{t("members.title")}</h2>
             <Button variant="primary" onClick={() => { focusInviteEmail.current = true; setTab("invitations"); }}>
-              <UserPlus size={16} aria-hidden="true" /> {t("members.actions.invite")}
+              <Octicon name="person-add" size={16} /> {t("members.actions.invite")}
             </Button>
           </div>
           <DataTable
@@ -219,20 +219,20 @@ export function OrganizationManagementPage({ organization, onNotify }: Props) {
                 return <Popover
                   ariaLabel={actionLabel}
                   triggerClassName="org-icon-action"
-                  trigger={<><Ellipsis size={16} aria-hidden="true" /><span className="org-sr-only">{actionLabel}</span></>}
+                  trigger={<><Octicon name="kebab-horizontal" size={16} /><span className="org-sr-only">{actionLabel}</span></>}
                 >
                   {(dismiss) => <>
                     <Button variant="ghost" disabled={busyID === member.user_id} onClick={() => {
                       dismiss();
                       void updateMember(member, { status: active ? "suspended" : "active" });
                     }}>
-                      {active ? <Ban size={16} aria-hidden="true" /> : <Check size={16} aria-hidden="true" />}
+                      {active ? <Octicon name="blocked" size={16} /> : <Octicon name="check" size={16} />}
                       {active ? t("members.actions.suspend") : t("members.actions.reactivate")}
                     </Button>
                     <Button variant="ghost" className="org-danger" disabled={busyID === member.user_id} onClick={() => {
                       dismiss();
                       setMemberToRemove(member);
-                    }}><UserMinus size={16} aria-hidden="true" /> {t("members.actions.remove")}</Button>
+                    }}><Octicon name="blocked" size={16} /> {t("members.actions.remove")}</Button>
                   </>}
                 </Popover>;
               } },
@@ -264,7 +264,7 @@ export function OrganizationManagementPage({ organization, onNotify }: Props) {
               { key: "expires_at", title: t("invitations.columns.expires"), render: (_, invitation) => renderDate(invitation.expires_at) },
               { key: "actions", title: t("invitations.columns.actions"), render: (_, invitation) => invitation.status === "pending" ? (
                 <Button className="org-icon-action org-danger" title={t("invitations.actions.revoke")} aria-label={t("invitations.actions.revoke")} disabled={busyID === invitation.id} onClick={() => void revokeInvitation(invitation)}>
-                  <X size={16} aria-hidden="true" />
+                  <Octicon name="x" size={16} />
                 </Button>
               ) : null },
             ]}
@@ -277,7 +277,7 @@ export function OrganizationManagementPage({ organization, onNotify }: Props) {
           <div className="org-panel-head"><div><h2>{t("audit.title")}</h2><p>{t("audit.description")}</p></div></div>
           <div className="org-audit-list">
             {events.map((event) => <article key={event.id}>
-              <span className="org-audit-icon"><History size={16} aria-hidden="true" /></span>
+              <span className="org-audit-icon"><Octicon name="history" size={16} /></span>
               <div>
                 <strong>{auditActionLabel(event.action)}</strong>
                 <p>{t("audit.actor")} <code>{event.actor_user_id}</code> · {t("audit.target")} <code>{event.target_user_id}</code></p>

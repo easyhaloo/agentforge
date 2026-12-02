@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Settings } from "lucide-react";
+import { Octicon } from "../../shared/ui/components/Octicon";
 import { changesetAPI } from "../../shared/api/identity";
 import type { Issue, IssueUpdate } from "../../shared/api/issues";
 import { changesetPath, pullRequestComparePath, pullRequestPath, repositoryPath } from "../../shared/routing";
@@ -33,7 +33,7 @@ export function IssueDetailFields({ issue, editable, busy, error, resetError, sa
       <h3>{label}</h3>
       {editable && <Button variant="ghost" size="small" disabled={busy} aria-label={t("issues.detail.editMetadata", { field: label })}
         onClick={() => { resetError(); setDraft({ rows: entries.length ? entries : [["", ""]], version: issue.updated_at }); }}>
-        <Settings size={15} aria-hidden="true" />
+        <Octicon name="gear" size={15} />
       </Button>}
     </div>
     {entries.length ? <dl className="issue-metadata">{entries.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
@@ -98,7 +98,7 @@ export function IssueDevelopment({ issue, context, editable, busy, error, resetE
       <h3>{label}</h3>
       {editable && <Button variant="ghost" size="small" disabled={busy} aria-label={t("issues.detail.editMetadata", { field: label })}
         onClick={() => { resetError(); setQuery(""); setStatus("loading"); setDraft({ selected: linked, version: issue.updated_at }); }}>
-        <Settings size={15} aria-hidden="true" />
+        <Octicon name="gear" size={15} />
       </Button>}
     </div>
     {linked.length || closing.length ? <ul>

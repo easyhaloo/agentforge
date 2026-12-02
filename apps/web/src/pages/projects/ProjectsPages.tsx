@@ -1,4 +1,4 @@
-import { CalendarRange, CircleDot, CircleX, Columns3, Plus, Search, Table2 } from "lucide-react";
+import { Octicon } from "../../shared/ui/components/Octicon";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -57,22 +57,22 @@ export function ProjectsPage({ organization, repository }: ProjectProps & { repo
     <header className="projects-heading">
       <div><h1>{t(repository ? "projects.repositoryTitle" : "projects.title")}</h1><p>{repository ?? t("projects.subtitle", { organization: organization.name })}</p></div>
       {canManageRepository(organization) && <Link className="af-button af-button--primary af-button--middle" to={`${projectPath(handle, "new")}${repository ? `?${new URLSearchParams({ repository, return: "repository" })}` : ""}`}>
-        <Plus size={16} aria-hidden /> {t("projects.new")}
+        <Octicon name="plus" size={16} /> {t("projects.new")}
       </Link>}
     </header>
     {failed ? <ProjectLoadError retry={retry} /> : !listed ? <p role="status">{t("common:components.loading")}</p> : <>
       <div className="projects-search">
-        <Search size={16} aria-hidden />
+        <Octicon name="search" size={16} />
         <Input type="search" aria-label={t("projects.search")} placeholder={t("projects.search")} value={query} onChange={(event) => setQuery(event.target.value)} />
       </div>
       <div className="projects-directory-panel">
         <div className="projects-directory-header">
           <div className="projects-states" role="group" aria-label={t("projects.state")}>
             <Button size="small" variant="ghost" aria-pressed={!closed} onClick={() => setClosed(false)}>
-              <CircleDot size={16} aria-hidden /> {t("projects.open")} <span aria-hidden>{projectCount - closedCount}</span>
+              <Octicon name="issue-opened" size={16} /> {t("projects.open")} <span aria-hidden>{projectCount - closedCount}</span>
             </Button>
             <Button size="small" variant="ghost" aria-pressed={closed} onClick={() => setClosed(true)}>
-              <CircleX size={16} aria-hidden /> {t("projects.closed")} <span aria-hidden>{closedCount}</span>
+              <Octicon name="x-circle" size={16} /> {t("projects.closed")} <span aria-hidden>{closedCount}</span>
             </Button>
           </div>
           <Select aria-label={t("projects.sort")} value={sort} onChange={(event) => setSort(event.target.value)} options={[
@@ -98,8 +98,8 @@ export function ProjectsPage({ organization, repository }: ProjectProps & { repo
 }
 
 function ProjectLayoutIcon({ layout }: { layout: ProjectLayout }) {
-  const Icon = layout === "board" ? Columns3 : layout === "roadmap" ? CalendarRange : Table2;
-  return <Icon size={18} aria-hidden />;
+  const iconName = layout === "board" ? "columns" : layout === "roadmap" ? "project-roadmap" : "table";
+  return <Octicon name={iconName} size={18} />;
 }
 
 const templates = { team_backlog: "board", release_plan: "roadmap" } as const;

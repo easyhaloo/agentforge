@@ -1,4 +1,4 @@
-import { Check, Clock3, X } from "lucide-react";
+import { Octicon } from "./Octicon";
 import { useTranslation } from "react-i18next";
 import { Link, useInRouterContext } from "react-router-dom";
 import type { CommitCheckRun, CommitChecksSummary } from "../../api/identity";
@@ -12,8 +12,8 @@ type BadgeSummary = Pick<CommitChecksSummary, "status" | "passed" | "total">;
 export function CheckRunStatusIcon({ status }: { status: string }) {
   const state = status === "passed" || status === "succeeded" ? "passed"
     : status === "failed" || status === "cancelled" || status === "timed_out" ? "failed" : "pending";
-  const Icon = state === "passed" ? Check : state === "failed" ? X : Clock3;
-  return <Icon size={16} aria-hidden="true" className={`af-commit-check__icon af-commit-check__icon--${state}`} />;
+  const iconName = state === "passed" ? "check" : state === "failed" ? "x" : "clock";
+  return <Octicon name={iconName} size={16} className={`af-commit-check__icon af-commit-check__icon--${state}`} />;
 }
 
 export function CheckRunTime({ createdAt, completedAt }: { createdAt?: string; completedAt?: string }) {

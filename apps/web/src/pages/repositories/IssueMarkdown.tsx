@@ -1,7 +1,7 @@
+import { Octicon } from "../../shared/ui/components/Octicon";
 import type { Element, ElementContent, Root, Text } from "hast";
 import type { Image, Root as MarkdownRoot, Text as MarkdownText } from "mdast";
 import { useEffect, useId, useMemo, useRef, type ComponentPropsWithoutRef } from "react";
-import { CircleAlert, Info, Lightbulb, OctagonAlert, TriangleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { MarkdownHooks, type Components, type HooksOptions } from "react-markdown";
 import { Link } from "react-router-dom";
@@ -18,11 +18,11 @@ import { githubEmojiURL } from "./githubEmoji";
 
 const videoAttachment = /^\/api\/v1\/organizations\/[^/?#]+\/issue-attachments\/[a-f0-9]{32}\?media=video$/;
 const alerts = {
-  NOTE: { icon: Info, label: "issues.markdown.note" },
-  TIP: { icon: Lightbulb, label: "issues.markdown.tip" },
-  IMPORTANT: { icon: CircleAlert, label: "issues.markdown.important" },
-  WARNING: { icon: TriangleAlert, label: "issues.markdown.warning" },
-  CAUTION: { icon: OctagonAlert, label: "issues.markdown.caution" },
+  NOTE: { icon: "info", label: "issues.markdown.note" },
+  TIP: { icon: "light-bulb", label: "issues.markdown.tip" },
+  IMPORTANT: { icon: "report", label: "issues.markdown.important" },
+  WARNING: { icon: "alert", label: "issues.markdown.warning" },
+  CAUTION: { icon: "stop", label: "issues.markdown.caution" },
 } as const;
 
 function isAlert(value: unknown): value is keyof typeof alerts {
@@ -106,9 +106,9 @@ const components: Components = {
     const { t } = useTranslation("repositories");
     const kind = node?.properties.dataIssueAlert;
     if (!isAlert(kind)) return <blockquote>{children}</blockquote>;
-    const { icon: Icon, label } = alerts[kind];
+    const { icon: iconName, label } = alerts[kind];
     return <div className="issue-markdown__alert" data-kind={kind}>
-      <p className="issue-markdown__alert-title"><Icon size={16} aria-hidden="true" />{t(label)}</p>
+      <p className="issue-markdown__alert-title"><Octicon name={iconName} size={16} />{t(label)}</p>
       {children}
     </div>;
   },

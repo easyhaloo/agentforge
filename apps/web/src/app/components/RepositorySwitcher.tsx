@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { Check, ChevronDown } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { translateError } from "../../shared/api/errors";
@@ -19,7 +18,7 @@ export function RepositorySwitcher({ owner, repo, organizationName, ...context }
       <span className="topbar-repository__owner" title={ownerLabel}>{ownerLabel}</span>
       <span aria-hidden="true">/</span>
       <Link className="topbar-repository__name" to={repositoryPath(context.handle, slug)} title={repo}>{repo}</Link>
-      <Popover ariaLabel={title} trigger={<><ChevronDown size={14} aria-hidden="true" /><span className="topbar-repository__label">{title}</span></>}>
+      <Popover ariaLabel={title} trigger={<><Octicon name="chevron-down" size={14} /><span className="topbar-repository__label">{title}</span></>}>
         <strong>{title}</strong>
         <RepositoryChoices {...context} slug={slug} owner={owner} />
       </Popover>
@@ -58,7 +57,7 @@ function RepositoryChoices({ organizationId, handle, slug, owner, section }: Omi
           const content = <><Octicon name={icon} label={type && t(`repositories:types.${type}`)} /><span>{name}</span></>;
           return <li key={repository}>
             {repository === slug
-              ? <span className="topbar-repository__row" aria-current="true">{content}<Check size={16} aria-hidden="true" className="topbar-repository__check" /></span>
+              ? <span className="topbar-repository__row" aria-current="true">{content}<Octicon name="check" size={16} className="topbar-repository__check" /></span>
               : <Link className="topbar-repository__row af-action-row" to={repositoryPath(handle, repository, section)}>{content}</Link>}
           </li>;
         })}

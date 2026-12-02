@@ -1,3 +1,4 @@
+import { Octicon } from "../../shared/ui/components/Octicon";
 import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { DeliveryFlowDemo } from "@/features/delivery";
@@ -376,7 +377,7 @@ function UIShowcaseContent() {
           onSubmit={setSubmittedFilter}
           placeholder="Filter changesets (e.g. is:open label:ui-system)..."
           ariaLabel="Showcase filter bar"
-          filterPrefix={<Button onClick={() => setFilterQuery("is:changeset is:open")}>Filters ▾</Button>}
+          filterPrefix={<Button onClick={() => setFilterQuery("is:changeset is:open")}>Filters <Octicon name="chevron-down" /></Button>}
           trailingControls={
             <ButtonGroup ariaLabel="Filter presets">
               <Button onClick={() => setFilterQuery("is:open label:ui-system")}>Labels <CounterLabel>12</CounterLabel></Button>
@@ -484,7 +485,7 @@ function UIShowcaseContent() {
             title={t("repositories:browser.parentCommit")} reference="a1b2c3d" branch="main"/>
           <ChangesetHovercard trigger={<Button>#12</Button>} ariaLabel={t("repositories:browser.linkedIssues")}
             title={t("repositories:browser.linkedIssues")} reference="#12" stats={{ additions: 8, deletions: 2 }}/>
-          <ActionMenu ariaLabel={t("components.fileActions")} trigger={`${t("components.fileActions")} ▾`} items={[
+          <ActionMenu ariaLabel={t("components.fileActions")} trigger={<>{t("components.fileActions")} <Octicon name="chevron-down" /></>} items={[
             { id: "preview", label: t("components.previewFile"), onSelect: () => notify({ message: t("components.previewSelected") }) },
             { id: "archive", label: t("components.archiveFile"), disabled: true },
           ]}/>

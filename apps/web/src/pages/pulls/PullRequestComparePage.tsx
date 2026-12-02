@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { AlertTriangle, ArrowLeft, Check, ChevronDown, FileDiff, GitCommitHorizontal } from "lucide-react";
+import { Octicon } from "../../shared/ui/components/Octicon";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { changesetAPI, repositoryPreviewAPI, type OrganizationSummary, type PullRequestComparison, type RepositoryPreviewRef } from "../../shared/api/identity";
@@ -102,7 +102,7 @@ export function PullRequestComparePage({ organization, repository, handle }: Pro
           onChange={e => setBaseBranch(e.target.value)}
           options={branchOptions}
         />
-        <ArrowLeft className="af-pr-compare__direction" size={16} aria-hidden="true"/>
+        <Octicon name="arrow-left" className="af-pr-compare__direction" size={16}/>
         <Select
           label={t("pulls:compare.compareBranch")}
           hint={t("pulls:compare.compareBranchHelp")}
@@ -114,7 +114,7 @@ export function PullRequestComparePage({ organization, repository, handle }: Pro
       </div>
 
       {!canCompare && <div className="af-pr-compare__status af-pr-compare__status--warning" role="status">
-        <AlertTriangle size={16} aria-hidden="true"/>
+        <Octicon name="alert" size={16}/>
         {t("pulls:compare.cannotCompare")}
       </div>}
 
@@ -157,7 +157,7 @@ export function PullRequestComparePage({ organization, repository, handle }: Pro
               ariaLabel={modeMenuLabel}
               triggerClassName="af-button af-button--primary"
               trigger={<>
-                <ChevronDown size={16} aria-hidden="true" />
+                <Octicon name="chevron-down" size={16} />
                 <span className="af-pr-compare__sr-only">{modeMenuLabel}</span>
               </>}
             >
@@ -168,13 +168,13 @@ export function PullRequestComparePage({ organization, repository, handle }: Pro
                 (event.target === readyOption ? draftOption : readyOption).focus();
               }}>
                 <Button className="af-action-row" role="menuitemradio" aria-checked={!draft} onClick={() => { setDraft(false); dismiss(); }}>
-                  <Check size={16} aria-hidden="true" />
+                  <Octicon name="check" size={16} />
                   {readyLabel}
                 </Button>
                 <Button className="af-action-row" role="menuitemradio" aria-checked={draft}
                   aria-labelledby="af-pr-compare-draft-label" aria-describedby="af-pr-compare-draft-help"
                   onClick={() => { setDraft(true); dismiss(); }}>
-                  <Check size={16} aria-hidden="true" />
+                  <Octicon name="check" size={16} />
                   <span>
                     <span id="af-pr-compare-draft-label">{draftLabel}</span>
                     <small id="af-pr-compare-draft-help">{t("pulls:create.draftHelp")}</small>
@@ -188,7 +188,7 @@ export function PullRequestComparePage({ organization, repository, handle }: Pro
         <section className="af-pr-compare__preview" aria-labelledby="af-pr-compare-preview-title">
           <h3 id="af-pr-compare-preview-title">{t("pulls:compare.previewChanges")}</h3>
           <div className="af-pr-compare__commits">
-            <h4><GitCommitHorizontal size={16} aria-hidden="true"/> {t("pulls:compare.commits", { count: currentComparison.commits.length })}</h4>
+            <h4><Octicon name="git-commit" size={16}/> {t("pulls:compare.commits", { count: currentComparison.commits.length })}</h4>
             <ul>
               {currentComparison.commits.slice(0, 10).map(commit => (
                 <li key={commit.sha}>
@@ -200,7 +200,7 @@ export function PullRequestComparePage({ organization, repository, handle }: Pro
             </ul>
           </div>
           <div className="af-pr-compare__diff">
-            <h4><FileDiff size={16} aria-hidden="true"/> {t("pulls:files.title")}</h4>
+            <h4><Octicon name="file-diff" size={16}/> {t("pulls:files.title")}</h4>
             <RepositoryDiffViewer patch={currentComparison.patch}/>
           </div>
         </section>

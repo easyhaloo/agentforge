@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, NavLink, useParams } from "react-router-dom";
-import { CheckCircle2, Code2, FileCheck2, GitBranch, GitMerge, Play, ShieldCheck } from "lucide-react";
+import { Octicon } from "../../shared/ui/components/Octicon";
 import { useTranslation } from "react-i18next";
 import { changesetAPI, listActiveOrganizationMembers, repositoryPreviewAPI, type OrganizationMember, type OrganizationSummary, type RepositoryPreviewRefs, type StoredChangeset } from "../../shared/api/identity";
 import { translateError } from "../../shared/api/errors";
@@ -37,7 +37,7 @@ function WebIDELink({ handle, changeset, revision }: {
     className={webIDELinkClasses}
     to={webIDEPath(handle, { repository: changeset.repository, commit: revision.commit_sha, changeset: changeset.id })}
   >
-    <Code2 size={14}/> {t("changesets:detail.viewFilesInWebIDE")}
+    <Octicon name="code" size={14}/> {t("changesets:detail.viewFilesInWebIDE")}
   </Link>;
 }
 
@@ -186,13 +186,13 @@ export function ChangesetDetailPage({ organization, accountUserID, changesetID, 
             {canAddRevision && refs && !refOptions.length && <p className="changeset-hint">{t("changesets:detail.noRefs")}</p>}
             <Button className="button secondary" type="submit" disabled={busy || !canAddRevision || !revisionRef}>{t("changesets:detail.addRevisionButton")}</Button>
           </form>
-          <div><label><GitBranch size={14}/> {t("changesets:detail.revisionsTitle")}</label><p>{changeset.revisions.length ? changeset.revisions.map(entry => `${entry.ref} · ${entry.commit_sha}`).join(", ") : t("changesets:detail.noRevision")}</p><span className="org-role">{revision ? t("changesets:detail.currentRevisionBadge") : t("changesets:detail.resolveRefToStart")}</span></div>
+          <div><label><Octicon name="git-branch" size={14}/> {t("changesets:detail.revisionsTitle")}</label><p>{changeset.revisions.length ? changeset.revisions.map(entry => `${entry.ref} · ${entry.commit_sha}`).join(", ") : t("changesets:detail.noRevision")}</p><span className="org-role">{revision ? t("changesets:detail.currentRevisionBadge") : t("changesets:detail.resolveRefToStart")}</span></div>
         </div>
       </>}
       {tab === "evaluation" && <>
         <div className="changeset-workflow">
-          <div><label><Play size={14}/> {t("changesets:detail.evaluationTitle")}</label><p>{evaluation ? evaluation.summary : t("changesets:detail.evaluationEmpty")}</p><Button className="button secondary" disabled={busy || !canEvaluate} onClick={() => void run(() => changesetAPI.evaluate(organization.id, changeset.id), t("changesets:notify.evaluationCompleted"))}>{t("changesets:detail.runEvaluationButton")}</Button></div>
-          <div><label><FileCheck2 size={14}/> {t("changesets:detail.evidenceTitle")}</label><p>{evidence.length ? evidence.map(value => value.sha256 || value.uri).join(", ") : t("changesets:detail.evidencePending")}</p><span className="org-role">{evidence.length ? t("changesets:detail.evidenceVerified") : t("changesets:detail.evidenceAwaiting")}</span></div>
+          <div><label><Octicon name="play" size={14}/> {t("changesets:detail.evaluationTitle")}</label><p>{evaluation ? evaluation.summary : t("changesets:detail.evaluationEmpty")}</p><Button className="button secondary" disabled={busy || !canEvaluate} onClick={() => void run(() => changesetAPI.evaluate(organization.id, changeset.id), t("changesets:notify.evaluationCompleted"))}>{t("changesets:detail.runEvaluationButton")}</Button></div>
+          <div><label><Octicon name="file-check" size={14}/> {t("changesets:detail.evidenceTitle")}</label><p>{evidence.length ? evidence.map(value => value.sha256 || value.uri).join(", ") : t("changesets:detail.evidencePending")}</p><span className="org-role">{evidence.length ? t("changesets:detail.evidenceVerified") : t("changesets:detail.evidenceAwaiting")}</span></div>
         </div>
       </>}
       {tab === "review" && <>
@@ -214,7 +214,7 @@ export function ChangesetDetailPage({ organization, accountUserID, changesetID, 
             {canAssignReview && members && !reviewerOptions.length && <p className="changeset-hint">{t("changesets:detail.noEligibleReviewers")}</p>}
           </form>
           <div>
-            <label><ShieldCheck size={14}/> {t("changesets:detail.reviewDecisionTitle")}</label>
+            <label><Octicon name="shield-check" size={14}/> {t("changesets:detail.reviewDecisionTitle")}</label>
             {reviews.length ? <ul>{reviews.map(review => <li key={review.id}>
               {t("changesets:detail.reviewAssigned", { reviewer: members?.find(member => member.user_id === review.reviewer)?.display_name || review.reviewer, status: reviewStatusLabel(review.status, t) })}
               {review.comment && ` · ${review.comment}`}
@@ -242,11 +242,11 @@ export function ChangesetDetailPage({ organization, accountUserID, changesetID, 
       {tab === "merge" && <>
         <div className="changeset-workflow">
           <form onSubmit={event => { event.preventDefault(); if (!canMerge || busy) return; void run(() => changesetAPI.merge(organization.id, changeset.id, targetRef), t("changesets:notify.mergeCompleted")); }}>
-            <div><label><GitMerge size={14}/> {t("changesets:detail.mergeTargetLabel")}</label><Input required value={targetRef} onChange={event => setTargetRef(event.target.value)} placeholder="main"/></div>
+            <div><label><Octicon name="git-merge" size={14}/> {t("changesets:detail.mergeTargetLabel")}</label><Input required value={targetRef} onChange={event => setTargetRef(event.target.value)} placeholder="main"/></div>
             <Button className="button primary" type="submit" disabled={busy || !canMerge}>{t("changesets:detail.mergeButton")}</Button>
           </form>
         </div>
-        {changeset.merge && <div className="changeset-merge-result"><CheckCircle2 size={15}/> {t("changesets:detail.mergedAs", { commit: changeset.merge.commit_sha, ref: changeset.merge.target_ref })}</div>}
+        {changeset.merge && <div className="changeset-merge-result"><Octicon name="check-circle" size={15}/> {t("changesets:detail.mergedAs", { commit: changeset.merge.commit_sha, ref: changeset.merge.target_ref })}</div>}
       </>}
       <Modal open={!!confirmState} title={t(`changesets:state.${stateAction}`)} okText={t(`changesets:state.${stateAction}`)}
         onCancel={() => setConfirmState(undefined)} confirmLoading={busy}
