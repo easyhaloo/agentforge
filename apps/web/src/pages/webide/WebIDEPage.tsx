@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertCircle, ChevronLeft, Code2, FileText, Folder, RefreshCw, Save, Trash2 } from "lucide-react";
+import { Octicon } from "../../shared/ui/components/Octicon";
 import {
   changesetAPI,
   repositoryAPI,
@@ -247,7 +247,7 @@ export function WebIDEPage({ organization, editorAdapter: Editor = TextAreaEdito
 
   return <section className="webide-page">
     <header className="webide-heading">
-      <div><span className="eyebrow">{t("repositories:webide.eyebrow")}</span><h2><Code2 size={20}/> WebIDE</h2><p>{t("repositories:webide.description")}</p></div>
+      <div><span className="eyebrow">{t("repositories:webide.eyebrow")}</span><h2><Octicon name="code" size={20}/> WebIDE</h2><p>{t("repositories:webide.description")}</p></div>
       <span className="webide-mode">{selectedChangeset ? t("repositories:webide.changesetEdit") : t("repositories:webide.readOnly")}</span>
     </header>
     <section className="card webide-toolbar">
@@ -269,25 +269,25 @@ export function WebIDEPage({ organization, editorAdapter: Editor = TextAreaEdito
       }} options={refOptions}/>
       <Button className="button secondary" onClick={() => runIfClean(() => {
         setDirectory(""); setSelectedPath(""); setFile(null);
-      })}><RefreshCw size={14}/> {t("repositories:webide.reset")}</Button>
+      })}><Octicon name="sync" size={14}/> {t("repositories:webide.reset")}</Button>
     </section>
-    {error && <div className={conflict ? "org-error" : "webide-notice"} role={conflict ? "alert" : "status"}>{conflict && <AlertCircle size={14}/>} {error}</div>}
+    {error && <div className={conflict ? "org-error" : "webide-notice"} role={conflict ? "alert" : "status"}>{conflict && <Octicon name="alert" size={14}/>} {error}</div>}
     {loading && <p role="status">{t("repositories:webide.loading")}</p>}
     <ConfirmDialog open={Boolean(pendingNavigation)} title={t("repositories:webide.discardTitle")} description={t("repositories:webide.discardDescription")} confirmText={t("repositories:webide.discardConfirm")} onCancel={() => setPendingNavigation(null)} onConfirm={() => { const action = pendingNavigation; setPendingNavigation(null); action?.(); }}/>
     <div className="webide-layout">
       <aside className="card webide-explorer" aria-label={t("repositories:webide.explorerAriaLabel")}>
         <div className="webide-explorer__title"><strong>{t("repositories:webide.explorer")}</strong><span>{t("repositories:webide.itemCount", { count: entries.length })}</span></div>
         <div className="webide-breadcrumb"><Button className="button link" onClick={() => runIfClean(() => { setDirectory(""); setSelectedPath(""); })}>{t("repositories:webide.root")}</Button>{directory.split("/").filter(Boolean).map((part, index, parts) => <span key={index}> / <Button className="button link" onClick={() => runIfClean(() => { setDirectory(parts.slice(0,index+1).join("/")); setSelectedPath(""); })}>{part}</Button></span>)}</div>
-        {directory && <Button className="button secondary" onClick={() => runIfClean(() => setDirectory(directory.split("/").slice(0,-1).join("/")))}><ChevronLeft size={13}/> {t("repositories:webide.parent")}</Button>}
-        <ul>{entries.map(entry => <li key={entry.path}><Button className="button link" disabled={entry.kind !== "tree" && entry.kind !== "file"} onClick={() => openEntry(entry)}>{entry.kind === "tree" ? <Folder size={14}/> : <FileText size={14}/>} {entry.name}</Button></li>)}</ul>
+        {directory && <Button className="button secondary" onClick={() => runIfClean(() => setDirectory(directory.split("/").slice(0,-1).join("/")))}><Octicon name="chevron-left" size={13}/> {t("repositories:webide.parent")}</Button>}
+        <ul>{entries.map(entry => <li key={entry.path}><Button className="button link" disabled={entry.kind !== "tree" && entry.kind !== "file"} onClick={() => openEntry(entry)}>{entry.kind === "tree" ? <Octicon name="file-directory" size={14}/> : <Octicon name="file" size={14}/>} {entry.name}</Button></li>)}</ul>
       </aside>
       <section className="card webide-editor" aria-label={t("repositories:webide.editorAriaLabel")}>
         {file ? <>
           <div className="webide-editor__title">
             <div><strong>{file.path}</strong><span>{editorLanguage?.label ?? "Plain text"} · {file.commit_sha.slice(0,12)} · blob {file.blob_sha.slice(0,8)}</span></div>
             <div className="webide-editor__actions">
-              <Button className="button secondary" disabled={!dirty || saving} onClick={() => { setDraft(original); setError(""); setConflict(false); }}><Trash2 size={13}/> {t("repositories:webide.discard")}</Button>
-              <Button className="button primary" disabled={!canEdit || !dirty || saving || (requiresSignoff && !signoff)} onClick={() => void save()}>{saving ? <RefreshCw size={13}/> : <Save size={13}/>} {saving ? t("repositories:webide.saving") : t("repositories:webide.saveRevision")}</Button>
+              <Button className="button secondary" disabled={!dirty || saving} onClick={() => { setDraft(original); setError(""); setConflict(false); }}><Octicon name="trash" size={13}/> {t("repositories:webide.discard")}</Button>
+              <Button className="button primary" disabled={!canEdit || !dirty || saving || (requiresSignoff && !signoff)} onClick={() => void save()}>{saving ? <Octicon name="sync" size={13}/> : <Octicon name="file-check" size={13}/>} {saving ? t("repositories:webide.saving") : t("repositories:webide.saveRevision")}</Button>
             </div>
           </div>
           {!selectedChangeset && <p className="webide-hint">{t("repositories:webide.hintSelectChangeset")}</p>}{selectedChangeset && !canEdit && <p className="webide-hint">{t("repositories:webide.hintNeedsRevision")}</p>}
@@ -298,8 +298,8 @@ export function WebIDEPage({ organization, editorAdapter: Editor = TextAreaEdito
           {dirty && <p className="webide-hint">{t("repositories:webide.hintUnsaved")}</p>}
           <Editor path={file.path} languageId={editorLanguage?.monaco ?? "plaintext"} value={draft} onChange={setDraft} readOnly={!canEdit || saving} activeLine={activeLine} onReady={handleEditorReady}/>
           {dirty && <details className="webide-diff"><summary>{t("repositories:webide.reviewChanges", { count: draft.split("\n").length })}</summary><pre>{diffLines.map((line, index) => <span className={"webide-diff__line--" + line.kind} key={index}>{line.kind === "added" ? "+ " : line.kind === "removed" ? "- " : "  "}{line.text}</span>)}</pre></details>}
-          {conflict && <div className="webide-conflict"><AlertCircle size={15}/> {t("repositories:webide.conflictNotice")}</div>}
-        </> : <div className="webide-empty"><Code2 size={28}/><strong>{t("repositories:webide.emptyTitle")}</strong><span>{t("repositories:webide.emptyDescription")}</span></div>}
+          {conflict && <div className="webide-conflict"><Octicon name="alert" size={15}/> {t("repositories:webide.conflictNotice")}</div>}
+        </> : <div className="webide-empty"><Octicon name="code" size={28}/><strong>{t("repositories:webide.emptyTitle")}</strong><span>{t("repositories:webide.emptyDescription")}</span></div>}
       </section>
     </div>
   </section>;

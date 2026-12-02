@@ -44,5 +44,12 @@ export function useListSearch(aliases: Readonly<Record<string, string>> = {}) {
     submit(next, false);
   }
 
-  return { params, setParams, query, draft, setDraft, queryParams, submit, select };
+  function setOffset(offset: number) {
+    const next = new URLSearchParams(params);
+    if (offset > 0) next.set("offset", String(offset));
+    else next.delete("offset");
+    setParams(next, { preventScrollReset: true });
+  }
+
+  return { params, setParams, query, draft, setDraft, queryParams, submit, select, setOffset };
 }

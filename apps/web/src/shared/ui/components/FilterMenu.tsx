@@ -1,5 +1,5 @@
 import { useRef, useState, type KeyboardEvent } from "react";
-import { Check, ChevronDown } from "lucide-react";
+import { Octicon } from "./Octicon";
 import { useTranslation } from "react-i18next";
 import { Popover, SearchInput } from "./index";
 import { CounterLabel } from "./primer";
@@ -33,8 +33,8 @@ export function FilterMenu(props: FilterMenuProps) {
   const selected = props.multiple ? props.value.length > 0 : props.value !== "";
   return (
     <Popover className="af-filter-menu" triggerClassName={`af-filter-menu__trigger${selected ? " is-selected" : ""}`}
-      trigger={<>{label}<ChevronDown size={14} aria-hidden="true" /></>} ariaLabel={title} triggerAriaLabel={title}
-      disabled={disabled} align={align} fitViewport dismissOnBlur>
+      trigger={<>{label}<Octicon name="chevron-down" size={14} /></>} ariaLabel={title} triggerAriaLabel={title}
+      disabled={disabled} align={align} fitViewport topLayer dismissOnBlur>
       {dismiss => <FilterMenuPanel {...props} title={title} dismiss={dismiss} />}
     </Popover>
   );
@@ -88,7 +88,7 @@ function FilterMenuPanel(props: FilterMenuProps & { title: string; dismiss: () =
       <div className="af-filter-menu__options" ref={list}>
         {visible.map(option => (
           <button type="button" key={option.value} className="af-filter-menu__option" aria-pressed={selected(option.value)} onClick={() => choose(option.value)}>
-            <Check size={16} className="af-filter-menu__check" aria-hidden="true" />
+            <Octicon name="check" size={16} className="af-filter-menu__check" />
             {option.color && <span className="af-filter-menu__dot" style={{ backgroundColor: option.color }} aria-hidden="true" />}
             <span className="af-filter-menu__copy">
               {option.label}

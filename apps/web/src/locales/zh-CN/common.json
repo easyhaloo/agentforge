@@ -1,4 +1,9 @@
 {
+  "displayDensity": {
+    "label": "显示密度",
+    "default": "默认显示密度",
+    "compact": "紧凑显示密度"
+  },
   "listSearch": {
     "me": "我",
     "filters": "筛选",
@@ -61,6 +66,11 @@
     "saving": "保存中..."
   },
   "pagination": {
+    "label": "分页",
+    "pageLabel": "第 {{page}} 页",
+    "itemCount_one": "{{count}} 项",
+    "itemCount_other": "{{count}} 项",
+    "demoPage": "第 {{page}} 页，共 {{total}} 页",
     "page": "第",
     "of": "共",
     "items": "条",
@@ -135,6 +145,7 @@
     "selectedCount_one": "已选择 {{count}} 项",
     "selectedCount_other": "已选择 {{count}} 项",
     "itemCount_one": "{{count}} 条",
+    "itemCount_one": "{{count}} 项",
     "itemCount_other": "{{count}} 条",
     "previous": "上一页",
     "next": "下一页",

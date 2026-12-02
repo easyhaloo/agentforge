@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from "react";
-import { Menu } from "lucide-react";
+import { Octicon } from "../shared/ui/components/Octicon";
 import { Navigate, Outlet, useLocation, useMatches, useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { APIError, accountAPI, authAPI, repositoryAPI, type AccountContext } from "../shared/api/identity";
@@ -114,7 +114,7 @@ function App() {
           context={isRepositoryDetail && urlOrganization && owner && repo ? <RepositorySwitcher key={`${urlOrganization.id}:${owner}/${repo}`}
             organizationId={urlOrganization.id} organizationName={urlOrganization.name} handle={linkHandle} owner={owner} repo={repo} section={repositorySection} /> : undefined}
           navigation={<Button variant="ghost" className="workspace-icon" aria-label={t("navigation:sidebar.openNavigation")}
-            aria-haspopup="dialog" aria-expanded={navigationOpen} onClick={() => setNavigationOpen(true)}><Menu size={17} aria-hidden="true" /></Button>}
+            aria-haspopup="dialog" aria-expanded={navigationOpen} onClick={() => setNavigationOpen(true)}><Octicon name="three-bars" size={17} /></Button>}
           organizationHandle={selectedOrganization ? linkHandle : undefined} />
         {isRepositoryDetail && urlOrganization && <RepositoryNavigation organization={urlOrganization} handle={linkHandle} repository={`${owner}/${repo}`} issuesDisabled={issuesDisabled} />}
         <Sidebar open={navigationOpen} linkHandle={linkHandle} onClose={() => setNavigationOpen(false)} />

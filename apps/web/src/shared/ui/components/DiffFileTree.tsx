@@ -1,10 +1,9 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { FileMinus, FilePenLine, FilePlus, FileSymlink } from "lucide-react";
 
 import { Octicon } from "./Octicon";
 
-const statusIcons = { added: FilePlus, deleted: FileMinus, modified: FilePenLine, renamed: FileSymlink };
+const statusIcons = { added: "diff-added", deleted: "diff-removed", modified: "diff-modified", renamed: "diff-renamed" } as const;
 
 export type DiffFileStatus = keyof typeof statusIcons;
 export type DiffFileTreeItem = { path: string; status: DiffFileStatus; id?: string };
@@ -61,7 +60,7 @@ function FileTreeDirectory({ directory, selectedPath, onSelect, statusLabels }: 
       </li>;
     })}
     {directory.files.map(({ file, path, name }) => {
-      const Icon = statusIcons[file.status];
+      const iconName = statusIcons[file.status];
       return <li key={`file:${path}`}>
         <a href={`#${encodeURIComponent(file.id ?? path)}`} title={path} aria-current={selectedPath === path ? "location" : undefined}
           onClick={event => {
@@ -69,7 +68,7 @@ function FileTreeDirectory({ directory, selectedPath, onSelect, statusLabels }: 
             event.preventDefault();
             onSelect(path);
           }}>
-          <Icon size={16} className={`af-diff-file-status--${file.status}`} role="img" aria-label={statusLabels?.[file.status] ?? t(`diff.status.${file.status}`)}/>
+          <Octicon name={iconName} size={16} className={`af-diff-file-status--${file.status}`} label={statusLabels?.[file.status] ?? t(`diff.status.${file.status}`)}/>
           <span className="af-diff-file-tree-name">{name}</span>
         </a>
       </li>;

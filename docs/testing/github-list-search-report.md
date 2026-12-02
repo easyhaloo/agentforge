@@ -1,6 +1,6 @@
 # GitHub 风格列表搜索验收报告
 
-验收日期为 2026 年 11 月 30 日。覆盖仓库 Pull Requests、组织 Changesets 和仓库 Issues 三个列表，以及它们共用的搜索和筛选组件。
+第一阶段于 2026 年 11 月 30 日验收。第二阶段于 2026 年 12 月 1 日复验，覆盖仓库 Pull Requests、组织 Changesets 和仓库 Issues 的分页、筛选浮层和显示密度。
 
 ## 共享组件
 
@@ -10,6 +10,8 @@
 | `FilterMenu` | 复用 `Popover` 和 `SearchInput`，支持单选、多选、清除、搜索为空和禁用状态。用勾标识选中项，可显示色点或计数。方向键、`Home` 和 `End` 移动焦点，`Enter` 或空格选择选项，`Escape` 关闭并把焦点还给触发按钮。 |
 | `ListFilterHeader` | 复用 `BorderBoxHeader` 和 `CounterLabel`。左侧可放 Open / Closed 状态及计数，右侧可放筛选和排序，另有前后插槽。工具栏在窄屏换行。 |
 | `QualifierSearchBar` | 组合可选的 Filters 预设、限定词高亮输入框与主操作插槽。支持防抖、回车和搜索按钮提交，输入法组合期间暂缓提交。 |
+| `Pagination`、`PaginationProps` | 居中排列 32 px 控件，标识当前页，显示页码省略号及禁用状态。窄屏换行。`DataTable` 复用组件，保留服务端总数和原有 `(page, pageSize)` 回调。 |
+| `DisplayDensityToggle` | 默认和紧凑两种图标按钮，提供可读名称、提示和 `aria-pressed`。三个列表均通过 `ListFilterHeader.trailing` 接入。 |
 
 上述导出均通过 `shared/ui/index.ts` 提供，UI Showcase 包含可交互示例。列表搜索相关控件使用主题变量，新增文案覆盖 `en-US` 和 `zh-CN`。
 
@@ -23,7 +25,19 @@
 
 Changeset 列表接口支持 `author` 和 `sort`。`author` 精确匹配关系表的 `created_by`，`me` 解析成当前用户标识。排序支持 `updated-desc`、`created-desc`、`created-asc`，相同时间用 ID 保证顺序稳定。指定 `repository` 时，SQL 使用 `COUNT(*) FILTER` 在同一筛选范围内返回 `open_count` 和 `closed_count`，切换状态时列表总数随之变化。已合并项计入 Closed。OpenAPI 和前端 API 类型已同步。评审筛选与 PR 检查摘要按当前 Revision 读取。
 
-## 验证记录
+## 第二阶段验收
+
+三页分页均写入 URL `offset`，回到第一页时移除该参数，翻页保留现有搜索限定词。紧凑模式在桌面端将标题和元信息排成单行。在 720 px 和 320 px 下，两种密度均无页面横向溢出，Changesets 表格也无需横向滚动。Changesets 的 Reviewer 和 Sort 使用浏览器顶层浮层避开列表裁切，靠近视口边缘时自动调整位置。浏览器测试对浮层四角执行命中测试，并检查按 `Escape` 后焦点返回触发控件。
+
+| 检查 | 结果 |
+| --- | --- |
+| `cd apps/web && npm test` | 66 个测试文件、512 个用例通过。 |
+| `cd apps/web && npm run build` | 通过，包含严格 TypeScript 检查和生产构建。 |
+| Playwright Chromium 定向回归 | 55 个用例通过。覆盖三页翻页、禁用状态、浏览器历史与刷新、密度切换、720 px 与 320 px 布局、浮层防裁切及 UI Showcase。另有 `shared-ui.pw.ts` 的 2 个 Showcase 回归用例通过，覆盖提交浮层的指针和键盘交互。 |
+
+沙箱限制 Vite 绑定本地端口。Chromium 通过 Playwright 请求拦截加载生产构建并使用 API fixtures。本阶段未改动后端。
+
+## 第一阶段验证记录
 
 | 检查 | 结果 |
 | --- | --- |
@@ -73,3 +87,30 @@ GITHUB_LIST_SEARCH_SCREENSHOTS=1 npm run test:e2e -- \
 | Pull Requests | Changesets | Issues |
 | --- | --- | --- |
 | ![Pull Requests 320 px 暗色](screenshots/github-list-search/04-pull-requests-320-dark.png) | ![Changesets 320 px 暗色](screenshots/github-list-search/05-changesets-320-dark.png) | ![Issues 320 px 暗色](screenshots/github-list-search/06-issues-320-dark.png) |
+
+
+### Changesets · Reviewer 浮层
+
+菜单跨出只有一行的列表容器，搜索框与底部清除操作均完整可见。
+
+![Changesets Reviewer 浮层](screenshots/github-list-search/07-changesets-reviewer-unclipped.png)
+
+### 桌面紧凑模式与分页
+
+Changesets 展示页码省略号。Pull Requests 和 Issues 在末页禁用 Next。
+
+| 页面 | Chromium 截图 |
+| --- | --- |
+| Pull Requests | ![Pull Requests 紧凑模式和分页](screenshots/github-list-search/08-compact-pull-requests-pagination.png) |
+| Changesets | ![Changesets 紧凑模式和分页](screenshots/github-list-search/08-compact-changesets-pagination.png) |
+| Issues | ![Issues 紧凑模式和分页](screenshots/github-list-search/08-compact-issues-pagination.png) |
+
+### 320 px 暗色紧凑模式
+
+| Pull Requests | Changesets | Issues |
+| --- | --- | --- |
+| ![Pull Requests 紧凑模式 320 px](screenshots/github-list-search/09-compact-pull-requests-320-dark.png) | ![Changesets 紧凑模式 320 px](screenshots/github-list-search/09-compact-changesets-320-dark.png) | ![Issues 紧凑模式 320 px](screenshots/github-list-search/09-compact-issues-320-dark.png) |
+
+Changesets 的 Sort 浮层在空间不足时向上展开，菜单和换行后的分页控件均可见。
+
+![Changesets Sort 浮层 320 px](screenshots/github-list-search/10-changesets-sort-320-dark.png)

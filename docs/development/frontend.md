@@ -36,7 +36,7 @@ Use the existing stack unless a task explicitly approves a migration:
 - **Vite 6** for build
 - **Vitest 3** for testing
 - **React Router** (`react-router-dom`, data router) for navigation
-- **Lucide React** for icons
+- **GitHub Octicons** for icons
 - **Recharts** for charts
 - **react-i18next** for internationalization
 
@@ -419,7 +419,7 @@ If either cannot be run, state explicitly and explain what remains unverified.
 Use the [GitHub Primer Design System](design-system/README.md) ([colors](design-system/colors.md), [typography](design-system/typography.md), [icons](design-system/icons.md), [states](design-system/states.md), [components](design-system/components.md), [layout](design-system/layout.md)) as the canonical UI specification for `apps/web`, and the [pull request frontend standard](pull-requests.md) for repository change proposal and review screens.
 
 - Reuse existing design tokens, spacing, typography, surfaces, interaction patterns in `styles/index.css`
-- Prefer existing Lucide icons over emoji or hand-drawn substitutes
+- Use the shared `Octicon` component for UI icons
 - Keep responsive behavior intentional across desktop and narrow viewports
 - Keep tables, filters, inspectors, dialogs, empty states consistent across resource workspaces
 - Avoid one-off inline styles when reusable class or design token is appropriate
@@ -468,7 +468,7 @@ Use the shared left `Drawer` and compact action rows for workspace navigation. T
 | --- | --- |
 | Panel | 320 px wide, capped at viewport width minus 32 px so the backdrop remains dismissible. Use a 16 px radius on the exposed edge and a theme surface. |
 | Header | Keep the brand mark and 32 px close target fixed above the scrolling body. Use a 16 px close icon and give the dialog a localized accessible name. |
-| Rows | Use 16 px outer gutters, 32 px minimum height, 8 px icon gap and side padding, 16 px Lucide icons in the secondary text color, and 14 px labels on a 20 px line at weight 400. Let long labels wrap. |
+| Rows | Use 16 px outer gutters, 32 px minimum height, 8 px icon gap and side padding, 16 px Octicons in the secondary text color, and 14 px labels on a 20 px line at weight 400. Let long labels wrap. |
 | Groups | Use localized 12 px labels at weight 600. Separate groups with a 1 px `--af-color-border` line and 8 px on each side. |
 | Current page | Use `aria-current="page"`, weight 600, a neutral row fill, and a 3 px primary-color marker on the leading edge. Preserve the keyboard focus outline. |
 | Backdrop and motion | Use the shared `--af-color-backdrop` token. Pair a 300 ms horizontal slide with a 300 ms opacity transition. Disable both transitions for reduced motion. |

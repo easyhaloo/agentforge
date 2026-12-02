@@ -1,4 +1,3 @@
-import { Ellipsis } from "lucide-react";
 import { useEffect, useId, useRef, useState, type FormEvent, type HTMLAttributes, type KeyboardEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
@@ -605,7 +604,7 @@ function LatestCommitBarContent({ sha, commit, commitTo, historyTo, commitCount,
           <CommitSubjectPreview commit={commit} to={commitTo} time={time}/>
           {body && <button type="button" className="af-commit-bar__pill af-commit-bar__toggle" aria-label={toggleLabel}
             aria-expanded={expanded} aria-controls={bodyId} title={toggleLabel} onClick={() => setExpanded(value => !value)}>
-            <Ellipsis size={16} aria-hidden="true"/>
+            <Octicon name="kebab-horizontal" size={16}/>
           </button>}
           {commit.checks && <CommitChecksPopover {...commit.checks} />}
         </> : fallback}
@@ -763,7 +762,7 @@ export function FilterBar({
               aria-label={clearAriaLabel}
               onClick={handleClear}
             >
-              ×
+              <Octicon name="x" />
             </button>
           )}
         </div>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { GitBranch, KeyRound, Play, Scale, Settings, Tag, Webhook } from "lucide-react";
+import { Octicon } from "../../shared/ui/components/Octicon";
 import { Link, NavLink } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { repositoryAPI, repositoryGitAPI, type GitCredentialSummary, repositoryPreviewAPI, type OrganizationSummary, type RepositoryMergeMessageFormat, type RepositoryMetadata, type RepositoryPreviewRefs } from "../../shared/api/identity";
@@ -38,22 +38,22 @@ export function RepositorySettingsPage({ organization, repository, section }: Pr
   const canManage = canManageRepository(organization);
   return <div className="repo-layout repo-browser repo-settings">
     <nav className="repo-settings-nav" aria-label={t("sections.settingsFor", { repository })}>
-      <NavLink to={path("general")} end><Settings size={16} aria-hidden="true"/>{t("settings.general")}</NavLink>
+      <NavLink to={path("general")} end><Octicon name="gear" size={16}/>{t("settings.general")}</NavLink>
       {refs?.git_credentials_available && <div className="repo-settings-nav-group">
         <p>{t("settings.access")}</p>
-        <NavLink to={path("git-tokens")} end><KeyRound size={16} aria-hidden="true"/>{t("git.tokens")}</NavLink>
+        <NavLink to={path("git-tokens")} end><Octicon name="key" size={16}/>{t("git.tokens")}</NavLink>
       </div>}
       <div className="repo-settings-nav-group">
         <p>{t("settings.sourceControl")}</p>
-        <NavLink to={path("rulesets")} end><Scale size={16} aria-hidden="true"/>{t("settings.rulesets.title")}</NavLink>
-        <NavLink to={path("branches")} end><GitBranch size={16} aria-hidden="true"/>{t("sections.branches")}</NavLink>
-        <NavLink to={path("tags")} end><Tag size={16} aria-hidden="true"/>{t("settings.tags")}</NavLink>
+        <NavLink to={path("rulesets")} end><Octicon name="law" size={16}/>{t("settings.rulesets.title")}</NavLink>
+        <NavLink to={path("branches")} end><Octicon name="git-branch" size={16}/>{t("sections.branches")}</NavLink>
+        <NavLink to={path("tags")} end><Octicon name="tag" size={16}/>{t("settings.tags")}</NavLink>
       </div>
       <div className="repo-settings-nav-group">
-        <NavLink to={path("actions")} end><Play size={16} aria-hidden="true"/>{t("sections.actions")}</NavLink>
+        <NavLink to={path("actions")} end><Octicon name="play" size={16}/>{t("sections.actions")}</NavLink>
       </div>
       {canManage && <div className="repo-settings-nav-group">
-        <NavLink to={path("webhooks")} end><Webhook size={16} aria-hidden="true"/>{t("webhooks.title")}</NavLink>
+        <NavLink to={path("webhooks")} end><Octicon name="webhook" size={16}/>{t("webhooks.title")}</NavLink>
       </div>}
     </nav>
     <section className="repo-settings-content" aria-labelledby="repository-settings-title">
@@ -363,7 +363,7 @@ function DefaultBranchSettings({ organization, repository, refs, onSave }: {
     <h2>{t("sections.defaultBranch")}</h2>
     <p>{t("sections.defaultBranchHelp")}</p>
     <div className="repo-settings-controls">
-      <code className="repo-settings-branch"><GitBranch size={15} aria-hidden="true"/>{refs.default_branch}</code>
+      <code className="repo-settings-branch"><Octicon name="git-branch" size={15}/>{refs.default_branch}</code>
       {hosted && <span className="repo-section-badge">{t("settings.protected")}</span>}
       {canEdit && draft === undefined && branches.some(ref => ref.name !== refs.default_branch) && <Button onClick={() => {
         setDraft(refs.default_branch);
@@ -439,13 +439,13 @@ function RefProtectionSettings({ section, organization, refs, onSave }: {
 function RepositoryRefList({ kind, refs, codePath }: { kind: "branch" | "tag"; refs: RepositoryPreviewRefs; codePath: string }) {
   const { t } = useTranslation("repositories");
   const items = refs.items.filter(ref => ref.kind === kind);
-  const Icon = kind === "branch" ? GitBranch : Tag;
+  const iconName = kind === "branch" ? "git-branch" : "tag";
   const prefix = kind === "branch" ? "refs/heads" : "refs/tags";
   return <div className="repo-settings-card repo-settings-refs">
     {items.length > 0 ? <ul className="repo-section-list">
       {items.map(ref => <li key={ref.name}>
         <Link className="repo-link" to={`${codePath}?${new URLSearchParams({ ref: `${prefix}/${ref.name}` })}`}>
-          <Icon size={16} aria-hidden="true"/>{ref.name}
+          <Octicon name={iconName} size={16}/>{ref.name}
         </Link>
         {kind === "branch" && ref.name === refs.default_branch && <span className="repo-section-badge">{t("sections.default")}</span>}
         <code>{ref.sha.slice(0, 7)}</code>

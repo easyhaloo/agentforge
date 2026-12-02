@@ -1,3 +1,4 @@
+import { Octicon } from "../../../shared/ui/components/Octicon";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Button } from "../../../shared/ui";
@@ -73,7 +74,7 @@ export function AdminIdentityPage() {
       <ul className="org-identity-checks">
         {status.checks.map((check) => (
           <li key={`${check.name}-${check.status}`} className={`org-identity-check org-identity-check--${check.status}`}>
-            <span aria-hidden="true">{check.status === "ok" ? "✓" : check.status === "warn" ? "!" : "×"}</span>
+            <span aria-hidden="true"><Octicon name={check.status === "ok" ? "check" : check.status === "warn" ? "alert" : "x"} /></span>
             <div>
               <strong>{check.name}</strong>
               {check.detail && <p>{check.detail}</p>}

@@ -1,7 +1,7 @@
+import { Octicon } from "../../shared/ui/components/Octicon";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useOutletContext } from "react-router-dom";
-import { Monitor, Smartphone, Tablet } from "lucide-react";
 import { ConfirmDialog, Button } from "../../shared/ui/components";
 import { settingsAPI, type Session } from "../../shared/api/settings";
 import { translateError } from "../../shared/api/errors";
@@ -12,19 +12,19 @@ import type { SettingsOutletContext } from "./SettingsLayout";
 import "./access-settings.css";
 
 const devices = {
-  desktop: [Monitor, "sessions.deviceTypes.desktop"],
-  mobile: [Smartphone, "sessions.deviceTypes.mobile"],
-  tablet: [Tablet, "sessions.deviceTypes.tablet"],
-  unknown: [Monitor, "sessions.deviceTypes.unknown"],
+  desktop: ["device-desktop", "sessions.deviceTypes.desktop"],
+  mobile: ["device-mobile", "sessions.deviceTypes.mobile"],
+  tablet: ["devices", "sessions.deviceTypes.tablet"],
+  unknown: ["device-desktop", "sessions.deviceTypes.unknown"],
 } as const;
 
 function SessionRow({ session, children }: { session: Session; children?: React.ReactNode }) {
   const { t } = useTranslation("settings");
   const { formatDate, formatRelativeTime } = useDateFormatting();
-  const [Icon, deviceLabel] = devices[session.device_type] ?? devices.unknown;
+  const [iconName, deviceLabel] = devices[session.device_type] ?? devices.unknown;
   return (
     <li className="settings-box-row access-row">
-      <Icon className="access-icon" size={20} aria-hidden="true" />
+      <Octicon name={iconName} className="access-icon" size={20} />
       <div className="access-details">
         <div className="access-title">
           <strong>{session.browser} · {session.os}</strong>

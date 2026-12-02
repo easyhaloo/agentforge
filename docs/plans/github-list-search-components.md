@@ -97,3 +97,36 @@
   - `cd backend/api && go test ./... && go build ./cmd/server`（连接隔离测试库）。
   - `cd apps/web && npm test && npm run build` 与 Playwright E2E（含 `pull-requests`、`changesets`、`issues` 与 `320px` 窄屏）。
 - **截图与中文报告**：采集关键页面真实 Chromium 截图至 `docs/testing/screenshots/github-list-search/`，并输出验收报告 `docs/testing/github-list-search-report.md`。
+
+
+---
+
+## 5. 第二阶段补充：GitHub 分页组件与自适应/密度对齐
+
+### 5.1 标准 `Pagination` 组件（`apps/web/src/shared/ui`）
+
+- **导出**：`Pagination`、`PaginationProps`（从 `apps/web/src/shared/ui/index.ts` 导出）。
+- **Props**：
+  - `page: number`（1-based）
+  - `pageSize: number`
+  - `total: number`
+  - `onPageChange: (page: number) => void`
+  - `previousLabel?: string`、`nextLabel?: string`、`ariaLabel?: string`
+  - `hideOnSinglePage?: boolean`（默认 `true`；`DataTable` 内嵌时可按需传 `false`）
+- **视觉与交互规范**：
+  - 居中对齐的 `<nav aria-label=...>`，标准 `32px` 高度、`14px` 字号、`6px` 圆角（`var(--radius-md)`）。
+  - `< Previous` 与 `Next >` 带 `ChevronLeft` / `ChevronRight` 图标；可用时使用强调链接色（`var(--fgColor-accent)`），不可用时使用静默色（`var(--fgColor-muted)`）并设置 `disabled`。
+  - 当前页使用实心强调方块（`var(--bgColor-accent-emphasis)` / `var(--fgColor-onEmphasis)`，`aria-current="page"`）；多页时自动生成带 `…` 省略号的紧凑页码窗口；320px 窄屏下自动换行或收窄窗口，无横向溢出。
+- **业务集成**：
+  - 替换 `DataTable` 内部的旧 `.af-pagination`（`9px` 旧样式）为标准 `Pagination`；
+  - `PullRequestListPage`、`ChangesetsPage` 与 `RepositoryIssues` 统一接入 `Pagination`，翻页同步更新 URL `offset`。
+
+### 5.2 自适应与 `Default / Compact` 密度切换
+
+- **`Popover` / `FilterMenu` 防裁切自适应**：
+  - 修复 `.af-box` / `.changesets-list` / `.af-table-wrap` 对 `FilterMenu` 弹出层的裁切问题，并确保右侧边缘的 `FilterMenu`（如 `Reviewer`、`Sort`）在靠近容器或视口右边界时自动右对齐/贴边不溢出（桌面与 320px 窄屏均完整可见）。
+- **`DisplayDensityToggle`（列表密度切换）**：
+  - 在 `shared/ui` 提供标准双态图标切换控件（`Default display density` / `Compact display density`，带无障碍名称与提示），接入 `ListFilterHeader` 的 `trailing` 插槽。
+  - `PullRequestListPage`、`ChangesetsPage` 与 `RepositoryIssues` 支持 `default` / `compact` 两种展示密度：
+    - `default`：双行卡片行，窄屏自动换行；
+    - `compact`：单行紧凑列表行（对齐参考图），桌面端单行对齐各元信息列，窄屏（`<= 720px` / `320px`）自适应隐藏次要占位列或安全换行，保证零横向页面滚动。

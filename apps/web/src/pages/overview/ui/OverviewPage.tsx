@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { ArrowRight, BookMarked, GitPullRequest, Workflow } from "lucide-react";
+import { Octicon } from "../../../shared/ui/components/Octicon";
 import { Link, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { changesetAPI, repositoryAPI, type ChangesetPage, type OrganizationSummary, type RepositoryMetadata, type StoredChangeset } from "../../../shared/api/identity";
@@ -51,33 +51,33 @@ export function OverviewPage({ organization, userId, displayName }: Props) {
   const rows = (items: StoredChangeset[] | undefined, review = false) => <ul className="workbench-list">
     {items?.map(({ changeset, status }) => <li key={changeset.id}>
       <Link to={changesetPath(handle, changeset.id, review ? "review" : "overview")}>
-        <GitPullRequest size={17} aria-hidden="true" />
+        <Octicon name="git-pull-request" size={17} />
         <span><strong>{changeset.title}</strong><small>{changeset.id} · {changeset.repository} · {t("workbench.revisions", { count: changeset.revisions?.length ?? 0 })}</small></span>
         {!review && <small className="workbench-status">{t(`changesets:status.${status}`)}</small>}
-        <ArrowRight size={14} className="workbench-row-arrow" aria-hidden="true" />
+        <Octicon name="arrow-right" size={14} className="workbench-row-arrow" />
       </Link>
     </li>)}
   </ul>;
 
   return <div className="workbench">
     <aside className="workbench-repositories">
-      <Link className="workbench-quick" to={reviewUrl}><GitPullRequest size={16} />{t("workbench.pending")}{reviews && <span>{reviews.total}</span>}</Link>
+      <Link className="workbench-quick" to={reviewUrl}><Octicon name="git-pull-request" size={16} />{t("workbench.pending")}{reviews && <span>{reviews.total}</span>}</Link>
       <section className="workbench-repo-list" aria-label={t("workbench.repositories")}>
         <h2>{t("workbench.repositories")}</h2>
         {sectionContent("repositories", repositories?.length, t("repositories:empty"), <ul className="workbench-list">
           {repositories?.slice(0, 6).map(repository => <li key={repository.slug}>
             <Link to={`${repositoriesUrl}?${new URLSearchParams({ repository: repository.slug })}`} aria-label={repositoryDisplaySlug(repository.slug, organization)}>
-              <BookMarked size={15} /><strong>{repositoryDisplaySlug(repository.slug, organization)}</strong>
+              <Octicon name="repo" size={15} /><strong>{repositoryDisplaySlug(repository.slug, organization)}</strong>
             </Link>
           </li>)}
         </ul>)}
-        <Link className="workbench-link" to={repositoriesUrl}>{t("workbench.allRepositories")} <ArrowRight size={13} /></Link>
+        <Link className="workbench-link" to={repositoriesUrl}>{t("workbench.allRepositories")} <Octicon name="arrow-right" size={13} /></Link>
       </section>
     </aside>
     <div className="workbench-center">
       <header className="page-heading workbench-heading">
         <div><h1>{t("navigation:routes.overview")}</h1><p>{t("workbench.welcome", { name: displayName })}</p></div>
-        <Link className="button primary" to={reviewUrl}>{t("workbench.openReviews")} <ArrowRight size={15} /></Link>
+        <Link className="button primary" to={reviewUrl}>{t("workbench.openReviews")} <Octicon name="arrow-right" size={15} /></Link>
       </header>
       <section className="workbench-card" aria-label={t("workbench.attention")}>
         <header><h2>{t("workbench.attention")}</h2></header>
@@ -90,16 +90,16 @@ export function OverviewPage({ organization, userId, displayName }: Props) {
           : sectionContent("reviews", reviews?.items?.length, t("workbench.noReviews"), rows(reviews?.items, true))}
       </section>
       <section className="workbench-card" aria-label={t("workbench.recent")}>
-        <header><h2>{t("workbench.recent")}</h2><Link className="workbench-link" to={changesetsUrl}>{t("workbench.allChanges")} <ArrowRight size={13} /></Link></header>
+        <header><h2>{t("workbench.recent")}</h2><Link className="workbench-link" to={changesetsUrl}>{t("workbench.allChanges")} <Octicon name="arrow-right" size={13} /></Link></header>
         {sectionContent("changes", changes?.length, t("changesets:list.emptyDefault"), rows(changes?.slice(0, 5)))}
       </section>
     </div>
     <section className="workbench-card workbench-pipelines" aria-label={t("workbench.pipelines")}>
-      <header><h2>{t("workbench.pipelines")}</h2><Link className="workbench-link" to={pipelinesUrl}>{t("workbench.allPipelines")} <ArrowRight size={13} /></Link></header>
+      <header><h2>{t("workbench.pipelines")}</h2><Link className="workbench-link" to={pipelinesUrl}>{t("workbench.allPipelines")} <Octicon name="arrow-right" size={13} /></Link></header>
       {sectionContent("pipelines", definitions?.length, t("pipelines:empty"), <ul className="workbench-list">
         {definitions?.slice(0, 5).map(pipeline => <li key={pipeline.id}>
           <Link to={pipelineEditPath(handle, pipeline.id)}>
-            <Workflow size={16} /><strong>{pipeline.name}</strong>
+            <Octicon name="workflow" size={16} /><strong>{pipeline.name}</strong>
             <small className={`workbench-status workbench-status--${pipeline.status}`}>{t(`pipelines:${pipeline.status}`)}</small>
           </Link>
         </li>)}

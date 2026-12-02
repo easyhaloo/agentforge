@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ExternalLink } from "lucide-react";
+import { Octicon } from "../../shared/ui/components/Octicon";
 import { APIError, translateError } from "../../shared/api/errors";
 import type { IssueGitHubSource, issueConversationAPI } from "../../shared/api/issue-conversation";
 import { Button, Input, Modal } from "../../shared/ui";
@@ -46,7 +46,7 @@ export function IssueGitHubSourceActions({ api, value, onChange, editable }: {
   if (!editable && !value) return null;
   const editLabel = t(value ? "issues.detail.githubManage" : "issues.detail.githubLink");
   return <div className="issue-sidebar-section">
-    {value && <p><a href={value.url} target="_blank" rel="noreferrer">{t("issues.detail.githubOpen")} <ExternalLink size={12} aria-hidden="true" /></a></p>}
+    {value && <p><a href={value.url} target="_blank" rel="noreferrer">{t("issues.detail.githubOpen")} <Octicon name="link-external" size={12} /></a></p>}
     {editable && <Button variant="ghost" size="small" disabled={loading} onClick={() => void begin()}>{editLabel}</Button>}
     {!draft && error && <p role="alert">{error}</p>}
     {draft && <Modal open title={editLabel} okText={t(draft.url.trim() ? "issues.detail.githubSync" : "issues.detail.githubUnlink")}

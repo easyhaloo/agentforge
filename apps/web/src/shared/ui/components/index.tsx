@@ -18,9 +18,10 @@ import {
   type SelectHTMLAttributes,
   type TableHTMLAttributes,
 } from "react";
-import { Search, X } from "lucide-react";
+import { Octicon, type OcticonName } from "./Octicon";
 import { useTranslation } from "react-i18next";
 import { translateError } from "../../api/errors";
+import { Pagination } from "./Pagination";
 import { searchQualifierTokens } from "./searchQualifiers";
 
 export function getFocusTrapTargetIndex(
@@ -127,7 +128,7 @@ export interface SelectOption {
   label: string;
   value: string;
   disabled?: boolean;
-  icon?: React.ComponentType<{ size?: number }>;
+  icon?: OcticonName;
   title?: string;
 }
 export interface SelectProps extends Pick<React.AriaAttributes, "aria-invalid" | "aria-describedby"> {
@@ -247,7 +248,7 @@ export function Select({ label, options, menuTitle, controlSize = "middle", plac
           onClick={() => setOpen(!open)}
         >
           <span className="af-select-trigger__label">{displayText}</span>
-          <span className="af-select-trigger__icon" aria-hidden="true">{open ? "▲" : "▼"}</span>
+          <Octicon className="af-select-trigger__icon" name={open ? "chevron-up" : "chevron-down"} />
         </button>
         {open && (
           <div ref={menuRef} className="af-select-dropdown" id={`${selectId}-options`} role="listbox"
@@ -265,7 +266,7 @@ export function Select({ label, options, menuTitle, controlSize = "middle", plac
               </button>
             )}
             {options.map((option, index) => {
-              const Icon = option.icon;
+              const iconName = option.icon;
               const isSelected = option.value === currentValue;
               return (
                 <button
@@ -279,9 +280,9 @@ export function Select({ label, options, menuTitle, controlSize = "middle", plac
                   title={option.title}
                   onClick={() => handleSelect(option)}
                 >
-                  {Icon && <Icon size={14} aria-hidden="true" />}
+                  {iconName && <Octicon name={iconName} size={14} />}
                   <span>{option.label}</span>
-                  {isSelected && <span className="af-select-option__check" aria-hidden="true">✓</span>}
+                  {isSelected && <Octicon className="af-select-option__check" name="check" size={12} />}
                 </button>
               );
             })}
@@ -433,7 +434,7 @@ export function SearchInput({
   };
 
   const placeholderText = placeholder ?? t("components.searchPlaceholder");
-  const icon = leadingIcon && <Search size={15} className="af-search__icon" aria-hidden="true" />;
+  const icon = leadingIcon && <Octicon name="search" size={15} className="af-search__icon" />;
   const keyHint = shortcutKey && <kbd className="af-search__kbd" aria-hidden="true">{shortcutKey}</kbd>;
 
   if (mode === "trigger") {
@@ -497,7 +498,7 @@ export function SearchInput({
             inputRef.current?.focus();
           }}
         >
-          <X size={clearButtonStyle === "filled" ? 12 : 16} aria-hidden="true" />
+          <Octicon name="x" size={clearButtonStyle === "filled" ? 12 : 16} />
         </button>
       ) : !value && shortcut?.placement === "trailing" ? keyHint : null}
     </div>
@@ -513,7 +514,7 @@ export function SearchInput({
         disabled={disabled}
         onClick={() => submitImmediately()}
       >
-        <Search size={15} aria-hidden="true" />
+        <Octicon name="search" size={15} />
       </button>
     </div>
   ) : input;
@@ -644,7 +645,7 @@ export function Modal({
       <section ref={dialogRef} tabIndex={-1} className="af-modal" role="dialog" aria-modal="true" aria-labelledby={titleId} style={{ width }}>
         <header className="af-modal__header">
           <h2 id={titleId}>{title}</h2>
-          <button type="button" className="af-modal__close" aria-label={t("common:components.closeDialog")} onClick={requestCancel} disabled={busy}>×</button>
+          <button type="button" className="af-modal__close" aria-label={t("common:components.closeDialog")} onClick={requestCancel} disabled={busy}><Octicon name="x" /></button>
         </header>
         {banner}
         <div className="af-modal__body">
@@ -863,16 +864,10 @@ export function DataTable<T>({
     setSortState(direction ? { key, direction } : null);
     onSort?.(key, direction);
   };
-  const pageCount = pagination ? Math.max(1, Math.ceil(pagination.total / pagination.pageSize)) : 1;
-  const visiblePages = useMemo(() => {
-    if (!pagination) return [];
-    const start = Math.max(1, Math.min(pagination.page - 2, pageCount - 4));
-    return Array.from({ length: Math.min(5, pageCount) }, (_, index) => start + index);
-  }, [pagination, pageCount]);
   const selectionColumnCount = onSelectionChange ? 1 : 0;
   const emptyColumnCount = Math.max(1, visibleColumns.length + selectionColumnCount);
 
-  return (
+  const table = (
     <div className="af-table-wrap">
       {(showColumnVisibility || bulkActions || hasActiveFilters || onFilterChange) && (
         <div className="af-table-toolbar">
@@ -924,18 +919,13 @@ export function DataTable<T>({
               })}</tr>)}
         </tbody>
       </table>
-      {pagination && (
-        <div className="af-pagination">
-          <span>{pagination.total} items</span>
-          <div className="af-pagination__actions">
-            <button type="button" disabled={pagination.page <= 1} onClick={() => onPageChange?.(pagination.page - 1, pagination.pageSize)}>Previous</button>
-            {visiblePages.map((page) => <button type="button" key={page} className={page === pagination.page ? "is-active" : ""} onClick={() => onPageChange?.(page, pagination.pageSize)}>{page}</button>)}
-            <button type="button" disabled={pagination.page >= pageCount} onClick={() => onPageChange?.(pagination.page + 1, pagination.pageSize)}>Next</button>
-          </div>
-        </div>
-      )}
     </div>
   );
+  return pagination ? <div className="af-paginated-table">
+    {table}
+    <p className="af-paginated-table__count">{t("pagination.itemCount", { count: pagination.total })}</p>
+    <Pagination {...pagination} hideOnSinglePage={false} onPageChange={page => onPageChange?.(page, pagination.pageSize)} />
+  </div> : table;
 }
 
 export function DateRangePicker({
@@ -1057,7 +1047,7 @@ export function Drawer({ open, title, hideTitle = false, children, onClose, widt
         <header className="af-drawer__header">
           {hideTitle ? leadingIcon : <h2 id={titleId}>{leadingIcon}{title}</h2>}
           <button type="button" aria-label={t("common:components.closeDrawer")} onClick={() => onCloseRef.current()}>
-            <X size={16} aria-hidden="true" />
+            <Octicon name="x" size={16} />
           </button>
         </header>
         <div className="af-drawer__body">{children}</div>
@@ -1174,20 +1164,26 @@ export function Popover({
     };
     document.addEventListener("pointerdown", onPointerDown);
     window.addEventListener("keydown", onKeyDown);
+    // A manual popover lives in the top layer, outside ancestor overflow and stacking contexts.
     if (floating) content.showPopover?.();
     const constrainToViewport = () => {
       const gap = 8;
       const { clientWidth, clientHeight } = document.documentElement;
       if (floating) {
-        const { left, right, top, bottom } = root.getBoundingClientRect();
+        const anchor = root.firstElementChild ?? root;
+        const { left, right, top, bottom } = anchor.getBoundingClientRect();
+        content.style.maxWidth = `${clientWidth - 2 * gap}px`;
+        content.style.maxHeight = `${clientHeight - 2 * gap}px`;
         const { width, height } = content.getBoundingClientRect();
         const roomAbove = top - gap;
         const roomBelow = clientHeight - gap - bottom;
         const roomPreferred = placement === "top" ? roomAbove : roomBelow;
         const above = height + gap <= roomPreferred ? placement === "top" : roomAbove > roomBelow;
+        const preferredLeft = align === "end" ? right - width : left;
         const preferredTop = above ? top - gap - height : bottom + gap;
-        content.style.left = `${align === "end" ? right - width : left}px`;
+        content.style.left = `${Math.max(gap, Math.min(preferredLeft, clientWidth - width - gap))}px`;
         content.style.top = `${Math.max(gap, Math.min(preferredTop, clientHeight - height - gap))}px`;
+        return;
       }
       content.style.marginLeft = "";
       const { left, right } = content.getBoundingClientRect();
@@ -1199,6 +1195,7 @@ export function Popover({
     }
     const observer = floating && typeof ResizeObserver !== "undefined" ? new ResizeObserver(constrainToViewport) : undefined;
     observer?.observe(content);
+    observer?.observe(root);
     if (floating) window.addEventListener("scroll", constrainToViewport, true);
     if (!hover) {
       const focusable = content.querySelectorAll<HTMLElement>(
@@ -1317,7 +1314,7 @@ export function AsyncSelect({ value, onChange, loadOptions, placeholder, debounc
   return (
     <div className="af-async-select">
       <button type="button" className="af-select af-async-select__control" disabled={disabled} aria-expanded={open} onClick={() => setOpen((current) => !current)}>
-        {selected?.label ?? value ?? (placeholder ?? t("common:components.searchOptionsPlaceholder"))}<span>⌄</span>
+        {selected?.label ?? value ?? (placeholder ?? t("common:components.searchOptionsPlaceholder"))}<Octicon name="chevron-down" />
       </button>
       {open && <div className="af-async-select__menu">
         <input autoFocus value={keyword} placeholder={placeholder ?? t("common:components.searchOptionsPlaceholder")} onChange={(event) => setKeyword(event.target.value)} />

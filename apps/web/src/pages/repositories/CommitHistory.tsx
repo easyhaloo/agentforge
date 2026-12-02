@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { GitCommitHorizontal, Link2, Users } from "lucide-react";
+import { Octicon } from "../../shared/ui/components/Octicon";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { repositoryPreviewAPI, type RepositoryCommit } from "../../shared/api/identity";
@@ -85,7 +85,7 @@ export function CommitHistory({ organizationID, repository, refName, handle, mak
           emptyLabel={t("repositories:history.noAuthors")}
           resetLabel={t("repositories:history.resetAuthor")}
           ariaLabel={t("repositories:browser.filterAuthor")}
-          triggerIcon={<Users size={16} strokeWidth={1.75} aria-hidden="true" />}
+          triggerIcon={<Octicon name="people" size={16} />}
         />
         <CalendarPicker
           value={selectedDay || null} onChange={value => onFilter(author, value ?? "")}
@@ -94,14 +94,14 @@ export function CommitHistory({ organizationID, repository, refName, handle, mak
           clearLabel={t("repositories:history.clearDate")} todayLabel={t("repositories:history.today")}
           ariaLabel={t("repositories:browser.filterDate")}
         />
-        <Button size="small" onClick={() => onCopy(history.commit_sha)} aria-label={t("repositories:preview.copyPermalink")} title={t("repositories:preview.copyPermalink")}><Link2 size={16} strokeWidth={1.75} aria-hidden="true"/></Button>
+        <Button size="small" onClick={() => onCopy(history.commit_sha)} aria-label={t("repositories:preview.copyPermalink")} title={t("repositories:preview.copyPermalink")}><Octicon name="link" size={16}/></Button>
       </div>}
     </div>
     {commits.length === historyLimit && <p className="repo-meta">{t("repositories:browser.historyLimit", { count: historyLimit })}</p>}
     {error ? <p className="org-error" role="alert">{error}</p> : !history ? <p className="repo-empty" role="status">{t("repositories:browser.historyLoading")}</p>
       : groups.size === 0 ? <p className="repo-empty">{t("repositories:browser.historyEmpty")}</p>
       : <div className="repo-timeline">{Array.from(groups, ([date, items]) => <div className="repo-timeline-group" key={date}>
-        <h3><GitCommitHorizontal size={16} strokeWidth={1.75} aria-hidden="true"/>{t("repositories:browser.commitsOn", { date: dates.get(date) })}</h3>
+        <h3><Octicon name="git-commit" size={16}/>{t("repositories:browser.commitsOn", { date: dates.get(date) })}</h3>
         <ol className="repo-panel repo-rows">{items.map(commit => {
           const shortSha = commit.sha.slice(0, 7);
           const detailsHref = makeQuery({ change: commit.sha, author, day });

@@ -1,8 +1,8 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { AlertCircle, CheckCircle2, List, User, MessageSquare } from "lucide-react";
-import { BorderBox, Button, FilterMenu, ListFilterHeader, QualifierSearchBar, parseSearchQuery } from "../../shared/ui";
+import { Octicon } from "../../shared/ui/components/Octicon";
+import { BorderBox, Button, DisplayDensityToggle, FilterMenu, ListFilterHeader, Pagination, QualifierSearchBar, parseSearchQuery, type DisplayDensity } from "../../shared/ui";
 import type { OrganizationSummary } from "../../shared/api/identity";
 import { issuesAPI, type IssueListParams, type IssuePage } from "../../shared/api/issues";
 import { translateError } from "../../shared/api/errors";
@@ -48,6 +48,7 @@ export function RepositoryIssues({ organization, repository, organizationHandle,
   const sortValue = qualifiers.sort?.at(-1);
   const ordering = Object.entries(issueSorts).find(([key]) => key === sortValue)?.[1] ?? issueSorts["updated-desc"];
 
+  const [density, setDensity] = useState<DisplayDensity>("default");
   const [result, setResult] = useState<IssuePage>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -55,12 +56,6 @@ export function RepositoryIssues({ organization, repository, organizationHandle,
   const perPage = 30;
   const requestedOffset = Number(search.params.get("offset"));
   const page = Number.isSafeInteger(requestedOffset) && requestedOffset > 0 ? Math.floor(requestedOffset / perPage) + 1 : 1;
-
-  function setPage(nextPage: number) {
-    const params = new URLSearchParams(search.params);
-    params.set("offset", String((nextPage - 1) * perPage));
-    search.setParams(params);
-  }
 
   useEffect(() => {
     let active = true;
@@ -119,7 +114,7 @@ export function RepositoryIssues({ organization, repository, organizationHandle,
               variant="ghost"
               className="af-action-row issues-nav-item"
             >
-              <List size={16} aria-hidden="true" />
+              <Octicon name="list-unordered" size={16} />
               {t("issues.allIssues")}
             </Button>
             {currentUser && (
@@ -130,7 +125,7 @@ export function RepositoryIssues({ organization, repository, organizationHandle,
                   variant="ghost"
                   className="af-action-row issues-nav-item"
                 >
-                  <User size={16} aria-hidden="true" />
+                  <Octicon name="person" size={16} />
                   <span>{t("issues.assignedToMe")}</span>
                 </Button>
                 <Button
@@ -139,14 +134,14 @@ export function RepositoryIssues({ organization, repository, organizationHandle,
                   variant="ghost"
                   className="af-action-row issues-nav-item"
                 >
-                  <User size={16} aria-hidden="true" />
+                  <Octicon name="person" size={16} />
                   <span>{t("issues.createdByMe")}</span>
                 </Button>
               </>
             )}
           </nav>
         </aside>
-        <div className="issues-main">
+        <div className="issues-main" data-density={density}>
           {repository && <h2 className="issues-heading">{t("sections.issues")}</h2>}
           <QualifierSearchBar value={search.draft} onChange={search.setDraft} onSearch={search.submit}
             placeholder={t("issues.searchPlaceholder")} allowedQualifiers={issueQualifiers}
@@ -156,8 +151,8 @@ export function RepositoryIssues({ organization, repository, organizationHandle,
           <BorderBox className="issues-results" role="region" aria-label={t("issues.results")} aria-busy={loading}>
             <ListFilterHeader states={[
               { key: "all", label: t("issues.allStates"), count: openCount + closedCount, active: draftFilter === "all", onClick: () => changeState("all") },
-              { key: "open", label: t("issues.openIssues"), count: openCount, icon: <AlertCircle size={16} aria-hidden="true" />, active: draftFilter === "open", onClick: () => changeState("open") },
-              { key: "closed", label: t("issues.closedIssues"), count: closedCount, icon: <CheckCircle2 size={16} aria-hidden="true" />, active: draftFilter === "closed", onClick: () => changeState("closed") },
+              { key: "open", label: t("issues.openIssues"), count: openCount, icon: <Octicon name="issue-opened" size={16} />, active: draftFilter === "open", onClick: () => changeState("open") },
+              { key: "closed", label: t("issues.closedIssues"), count: closedCount, icon: <Octicon name="issue-closed" size={16} />, active: draftFilter === "closed", onClick: () => changeState("closed") },
             ]} filters={repository && ([
               { key: "author", label: t("issues.author"), title: t("issues.filterByAuthor"), values: result?.filter_options?.authors, disabled: draftFilter === "created" },
               { key: "label", label: t("issues.label"), title: t("issues.filterByLabel"), values: result?.filter_options?.labels },
@@ -171,7 +166,8 @@ export function RepositoryIssues({ organization, repository, organizationHandle,
             }))} sort={<FilterMenu label={t("common:listSearch.sort")} title={t("issues.sortBy")}
               value={draft.sort?.at(-1) ?? "updated-desc"}
               options={Object.entries(issueSorts).map(([value, option]) => ({ value, label: t(`issues.${option.label}`) }))}
-              onChange={value => search.select("sort", value === "updated-desc" ? null : value)} />} />
+              onChange={value => search.select("sort", value === "updated-desc" ? null : value)} />}
+              trailing={<DisplayDensityToggle value={density} onChange={setDensity} />} />
             {loading ? (
               <p role="status" className="issues-message">{t("common:components.loading")}</p>
             ) : error ? (
@@ -186,9 +182,9 @@ export function RepositoryIssues({ organization, repository, organizationHandle,
                 {issues.map((issue) => (
                   <li key={issue.id} className="issue-list-item">
                     {issue.state === "open" ? (
-                      <AlertCircle size={16} className="issue-icon-open" role="img" aria-label={t("issues.state.open")} aria-hidden={activeFilter === "all"} />
+                      <Octicon name="issue-opened" size={16} className="issue-icon-open" label={activeFilter === "all" ? undefined : t("issues.state.open")} />
                     ) : (
-                      <CheckCircle2 size={16} className="issue-icon-closed" role="img" aria-label={t("issues.state.closed")} aria-hidden={activeFilter === "all"} />
+                      <Octicon name="issue-closed" size={16} className="issue-icon-closed" label={activeFilter === "all" ? undefined : t("issues.state.closed")} />
                     )}
                     <div className="issue-title-cell">
                       <div className="issue-title-row">
@@ -205,14 +201,14 @@ export function RepositoryIssues({ organization, repository, organizationHandle,
                         <time dateTime={issue.updated_at} title={formatDateTime(issue.updated_at)}>{formatRelativeTime(issue.updated_at)}</time>
                         {issue.assignees.length > 0 && (
                           <span className="issue-assignee" title={t("issues.assignees")}>
-                            <User size={14} aria-hidden="true" />
+                            <Octicon name="person" size={14} />
                             {issue.assignees[0].user_id}{issue.assignees.length > 1 && ` +${issue.assignees.length - 1}`}
                           </span>
                         )}
                       </div>
                     </div>
                     <span className="issue-comments" role="img" aria-label={t("issues.detail.commentCount", { count: issue.comments })}>
-                      <MessageSquare size={14} aria-hidden="true" />
+                      <Octicon name="comment" size={14} />
                       {issue.comments}
                     </span>
                   </li>
@@ -220,27 +216,11 @@ export function RepositoryIssues({ organization, repository, organizationHandle,
               </ul>
             )}
           </BorderBox>
-          {!loading && !error && <div className="issues-footer">
-            <span>
-              {t("issues.showingCount", { count: issues.length, total: totalIssues })}
-            </span>
-            {totalIssues > perPage && (
-              <div className="issues-pagination">
-                <Button disabled={page <= 1} onClick={() => setPage(page - 1)}>
-                  {t("common:actions.previous")}
-                </Button>
-                <span>
-                  {t("issues.page", { current: page, total: Math.ceil(totalIssues / perPage) })}
-                </span>
-                <Button
-                  disabled={page >= Math.ceil(totalIssues / perPage)}
-                  onClick={() => setPage(page + 1)}
-                >
-                  {t("common:actions.next")}
-                </Button>
-              </div>
-            )}
-          </div>}
+          {!error && <>
+            {!loading && <div className="issues-footer">{t("issues.showingCount", { count: issues.length, total: totalIssues })}</div>}
+            <Pagination page={page} pageSize={perPage} total={totalIssues}
+              onPageChange={nextPage => search.setOffset((nextPage - 1) * perPage)} />
+          </>}
         </div>
       </div>
     </div>

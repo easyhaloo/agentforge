@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { AlertCircle, ArrowRight, CheckCircle2, Copy, GitBranch, Lock, MessageSquare, Pencil, Settings } from "lucide-react";
+import { Octicon } from "../../shared/ui/components/Octicon";
 import { Button, Input, Modal, Select, TextArea } from "../../shared/ui";
 import { organizationAPI, repositoryAPI, type OrganizationSummary } from "../../shared/api/identity";
 import { issuesAPI, type Issue, type IssueStateReason, type IssueUpdate } from "../../shared/api/issues";
@@ -159,7 +159,7 @@ export function IssueDetailPage({ organization, repository, issueNumber, current
   const metadataHeading = (field: keyof IssueMetadata) => <div className="issue-sidebar-heading">
     <h3>{metadataLabels[field]}</h3>
     {moderator && <Button variant="ghost" size="small" aria-label={t("issues.detail.editMetadata", { field: metadataLabels[field] })}
-      onClick={() => startMetadata(field)} disabled={busy}><Settings size={15} aria-hidden="true" /></Button>}
+      onClick={() => startMetadata(field)} disabled={busy}><Octicon name="gear" size={15} /></Button>}
   </div>;
   const beginTransfer = async () => {
     if (!issue) return;
@@ -390,25 +390,25 @@ export function IssueDetailPage({ organization, repository, issueNumber, current
               {issue.title}{" "}<span className="issue-number">#{issue.number}</span>
             </h2>
             <div className="issue-detail__title-actions">
-              {canEdit && <Button variant="ghost" size="small" aria-label={t("common:actions.edit")} title={t("issues.detail.editTitle")} onClick={() => startEdit("title")} disabled={busy}><Pencil size={16} aria-hidden="true" /></Button>}
+              {canEdit && <Button variant="ghost" size="small" aria-label={t("common:actions.edit")} title={t("issues.detail.editTitle")} onClick={() => startEdit("title")} disabled={busy}><Octicon name="pencil" size={16} /></Button>}
               {canWrite && <Link className="af-button af-button--primary af-button--small" to={issueTemplatePath(handle, repository)}>{t("issues.newIssue")}</Link>}
-              <Button variant="ghost" size="small" aria-label={t("issues.detail.copyIssueLink")} onClick={() => void copy(linkFor())}><Copy size={16} aria-hidden="true" /></Button>
+              <Button variant="ghost" size="small" aria-label={t("issues.detail.copyIssueLink")} onClick={() => void copy(linkFor())}><Octicon name="copy" size={16} /></Button>
             </div>
           </div>
           <div className="issue-detail__meta">
             <span className={`issue-state-badge issue-state-${issue.state}`}>
               {issue.state === "open" ? (
                 <>
-                  <AlertCircle size={14} aria-hidden="true" /> {t("issues.state.open")}
+                  <Octicon name="issue-opened" size={14} /> {t("issues.state.open")}
                 </>
               ) : (
                 <>
-                  <CheckCircle2 size={14} aria-hidden="true" /> {t("issues.state.closed")}
+                  <Octicon name="issue-closed" size={14} /> {t("issues.state.closed")}
                 </>
               )}
             </span>
             <span>{t("issues.detail.commentCount", { count: comments?.length ?? issue.comments })}</span>
-            {issue.locked && <span><Lock size={14} aria-hidden="true" /> {t("issues.detail.locked")}</span>}
+            {issue.locked && <span><Octicon name="lock" size={14} /> {t("issues.detail.locked")}</span>}
             {issue.closed_at && issue.closed_by && (
               <span>
                 {t("issues.detail.closedBy", {
@@ -450,13 +450,13 @@ export function IssueDetailPage({ organization, repository, issueNumber, current
                 if (kind === "github") {
                   const { actor, url, title, number, created_at } = item.entry;
                   return <div className="issue-activity__event" key={`github:${url}:${item.index}`}>
-                    <GitBranch size={16} aria-hidden="true" />
+                    <Octicon name="git-branch" size={16} />
                     <span><strong>{actor || t("issues.detail.github")}</strong> {t("issues.detail.githubMentioned")} <a href={url} target="_blank" rel="noreferrer">{title} #{number}</a></span>
                     <time dateTime={created_at}>{formatDateTime(created_at)}</time>
                   </div>;
                 }
                 return kind === "event" ? <div className="issue-activity__event" key={`event:${entry.id}`}>
-                <GitBranch size={16} aria-hidden="true" />
+                <Octicon name="git-branch" size={16} />
                 <span><strong>{authorName(entry.actor_id)}</strong> {t(`issues.detail.event.${entry.event_type}`, { defaultValue: t("issues.detail.event.updated") })}
                   {entry.metadata?.changeset_id && <> <Link to={changesetPath(handle, entry.metadata.changeset_id)}>
                     {issue.changesets?.find(({ id }) => id === entry.metadata?.changeset_id)?.title ?? t("issues.detail.changeset")}
@@ -482,7 +482,7 @@ export function IssueDetailPage({ organization, repository, issueNumber, current
               })}
             </section>
             {canComment && <form className="issue-add-comment" onSubmit={(event) => { event.preventDefault(); void submitComment(); }}>
-              <h3><MessageSquare size={16} aria-hidden="true" /> {t("issues.detail.addComment")}</h3>
+              <h3><Octicon name="comment" size={16} /> {t("issues.detail.addComment")}</h3>
               <IssueTextEditor context={context} label={t("issues.detail.commentBody")} value={commentDraft} onChange={setCommentDraft} fieldRef={commentField} preview={commentPreview} setPreview={setCommentPreview} busy={busy} />
               {commentError && <p role="alert" className="org-error">{commentError}</p>}
               <div className="issue-detail__actions"><Button type="submit" size="small" disabled={busy || !commentDraft.trim()}>{t("issues.detail.commentAction")}</Button></div>
@@ -582,8 +582,8 @@ export function IssueDetailPage({ organization, repository, issueNumber, current
             </div>
             <IssueGitHubSourceActions key={`${repository}:${issue.id}`} api={api} value={githubSource} onChange={setGitHubSource} editable={moderator} />
             {moderator && <div className="issue-sidebar-section">
-              <Button variant="ghost" size="small" disabled={busy} onClick={() => { setDialogError(""); setLockReason(lockReasons[0]); setLockDialog(true); }}><Lock size={14} aria-hidden="true" /> {lockLabel}</Button>
-              <Button variant="ghost" size="small" disabled={busy} onClick={() => void beginTransfer()}><ArrowRight size={14} aria-hidden="true" /> {t("issues.detail.transfer")}</Button>
+              <Button variant="ghost" size="small" disabled={busy} onClick={() => { setDialogError(""); setLockReason(lockReasons[0]); setLockDialog(true); }}><Octicon name="lock" size={14} /> {lockLabel}</Button>
+              <Button variant="ghost" size="small" disabled={busy} onClick={() => void beginTransfer()}><Octicon name="arrow-right" size={14} /> {t("issues.detail.transfer")}</Button>
 
             </div>}
 

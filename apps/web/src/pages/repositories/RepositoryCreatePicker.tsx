@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
-import { ChevronDown, Check, Search } from "lucide-react";
+import { Octicon } from "../../shared/ui/components/Octicon";
 import { useTranslation } from "react-i18next";
 import { Button, Input } from "../../shared/ui/components";
 import "./RepositoryCreatePicker.css";
@@ -318,10 +318,9 @@ export function RepositoryCreatePicker({
             {selectedOption?.label || label}
           </span>
         </span>
-        <ChevronDown
+        <Octicon name="chevron-down"
           size={14}
           className="repo-create-picker__trigger-chevron"
-          aria-hidden="true"
         />
       </Button>
 
@@ -336,7 +335,7 @@ export function RepositoryCreatePicker({
 
           {hasSearch && (
             <div className="repo-create-picker__search">
-              <Search size={14} className="repo-create-picker__search-icon" aria-hidden="true" />
+              <Octicon name="search" size={14} className="repo-create-picker__search-icon" />
               <Input
                 ref={searchInputRef}
                 type="text"
@@ -388,7 +387,7 @@ export function RepositoryCreatePicker({
                     onMouseDown={handleOptionMouseDown}
                     onClick={() => handleSelect(option)}
                   >
-                    <Check size={14} className="repo-create-picker__option-check" aria-hidden="true" />
+                    <Octicon name="check" size={14} className="repo-create-picker__option-check" />
                     {option.icon && (
                       <span
                         className="repo-create-picker__option-icon"

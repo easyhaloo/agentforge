@@ -7,7 +7,7 @@ import { Button, ConfirmDialog, DataTable, Empty, Input, Modal, RadioGroup } fro
 
 import { Link, useBlocker, useNavigate, useSearchParams } from "react-router-dom";
 import { organizationHandle, orgPath, pipelineEditPath, pipelineRunPath, repositoryActionsBackPath, repositoryActionsContext } from "../../shared/routing";
-import { Play, Plus, Workflow } from "lucide-react";
+import { Octicon } from "../../shared/ui/components/Octicon";
 import { WorkflowCanvas } from "./WorkflowCanvas";
 import { MergeQueuePanel } from "./MergeQueuePanel";
 import { RunDialog } from "./RunPanel";
@@ -62,15 +62,15 @@ export function PipelinesPage({ organization }: { organization: OrganizationSumm
       {queue && <p>{t("chooseQueueWorkflow")}</p>}
       {error && <p className="org-error" role="alert">{error}</p>}
       <header className="wf-list-header">
-        <h2><Workflow size={17} aria-hidden="true" />{t("title")} {!busy && !error && <small>{items.length}</small>}</h2>
+        <h2><Octicon name="workflow" size={17} />{t("title")} {!busy && !error && <small>{items.length}</small>}</h2>
         {organization.role !== "viewer" && <Button variant="primary" disabled={busy || creating} onClick={() => setCreating(true)}>
-          <Plus size={16} aria-hidden="true" /> {t("common:actions.create")}
+          <Octicon name="plus" size={16} /> {t("common:actions.create")}
         </Button>}
       </header>
       <DataTable<Summary> showColumnVisibility={false} aria-label={t("title")} rowKey="id" data={items} loading={busy}
-        emptyText={<Empty icon={<Workflow />} title={t("empty")} description={organization.role !== "viewer" && t("emptyHint")} />}
+        emptyText={<Empty icon={<Octicon name="workflow" />} title={t("empty")} description={organization.role !== "viewer" && t("emptyHint")} />}
         columns={[
-          {key:"name", title:t("workflowName"), render:(_, row) => <Link to={pipelineEditPath(organizationHandle(organization), row.id) + queueSearch}><Workflow size={16} />{row.name}</Link>},
+          {key:"name", title:t("workflowName"), render:(_, row) => <Link to={pipelineEditPath(organizationHandle(organization), row.id) + queueSearch}><Octicon name="workflow" size={16} />{row.name}</Link>},
           {key:"status", title:t("status"), render:(_, row) => <span className="wf-badge" data-state={row.status}>{t(row.status)}</span>},
           {key:"revision", title:t("revisionLabel")}, {key:"version", title:t("version")},
         ]} />
@@ -199,7 +199,7 @@ export function PipelineEditorPage({ organization, id }: { organization: Organiz
         {canPublish && selected.status === "draft" && <Button disabled={busy || dirty} onClick={() => void apply(() => pipelines.transition(org, selected, "publish"))}>{t("publish")}</Button>}
         {canPublish && selected.status !== "archived" && <Button disabled={busy || dirty} onClick={() => setArchiving(true)}>{t("archive")}</Button>}
         {canEdit && <Button variant="secondary" disabled={busy || !canSave || !dirty} onClick={() => void apply(() => pipelines.save(org, selected, draft))}>{t("save")}</Button>}
-        {canEdit && <Button variant="primary" disabled={busy || selected.disabled || (selected.version === 0 && !draftRun?.publish)} onClick={() => setRunDialog(true)}><Play size={14} />{t("runAction")}</Button>}
+        {canEdit && <Button variant="primary" disabled={busy || selected.disabled || (selected.version === 0 && !draftRun?.publish)} onClick={() => setRunDialog(true)}><Octicon name="play" size={14} />{t("runAction")}</Button>}
       </>}
     </header>
     {error && <p className="org-error" role="alert">{error} {!selected && <Button onClick={() => setRetry(n => n + 1)}>{t("common:actions.retry")}</Button>}</p>}

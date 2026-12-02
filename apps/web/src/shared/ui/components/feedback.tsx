@@ -9,7 +9,11 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Octicon, type OcticonName } from "./Octicon";
+
 export type FeedbackStatus = "info" | "success" | "warning" | "error";
+
+const feedbackIcons = { info: "info", success: "check", warning: "alert", error: "x" } satisfies Record<FeedbackStatus, OcticonName>;
 
 export interface AlertProps {
   status?: FeedbackStatus;
@@ -42,12 +46,12 @@ export function Alert({
   const showClose = closable && dismissible;
   return (
     <div className={`af-alert af-alert--${status} ${className}`.trim()} role={status === "error" ? "alert" : "status"}>
-      <span className="af-alert__icon" aria-hidden="true">{status === "success" ? "✓" : status === "warning" ? "!" : status === "error" ? "×" : "i"}</span>
+      <span className="af-alert__icon" aria-hidden="true"><Octicon name={feedbackIcons[status]} /></span>
       <div className="af-alert__content">
         {title && <strong className="af-alert__title">{title}</strong>}
         <div>{children}</div>
       </div>
-      {showClose && <button type="button" className="af-alert__close" aria-label={t("common:components.dismissMessage")} onClick={close}>×</button>}
+      {showClose && <button type="button" className="af-alert__close" aria-label={t("common:components.dismissMessage")} onClick={close}><Octicon name="x" /></button>}
     </div>
   );
 }
@@ -68,7 +72,7 @@ export function Empty({
   const { t } = useTranslation("common");
   return (
     <div className={`af-empty ${className}`.trim()} role="status">
-      <div className="af-empty__icon" aria-hidden="true">{icon ?? "◇"}</div>
+      <div className="af-empty__icon" aria-hidden="true">{icon ?? <Octicon name="inbox" size={24} />}</div>
       <strong className="af-empty__title">{title ?? t("common:components.noData")}</strong>
       {description && <div className="af-empty__description">{description}</div>}
       {action && <div className="af-empty__action">{action}</div>}
@@ -189,12 +193,12 @@ export function NotificationProvider({
       <div className={`af-notification-viewport af-notification-viewport--${placement}`} aria-label={t("common:components.notifications")}>
         {items.map((item) => (
           <div key={item.id} className={`af-notification af-notification--${item.status ?? "info"}`} role={item.status === "error" ? "alert" : "status"}>
-            <span className="af-notification__icon" aria-hidden="true">{item.status === "success" ? "✓" : item.status === "warning" ? "!" : item.status === "error" ? "×" : "i"}</span>
+            <span className="af-notification__icon" aria-hidden="true"><Octicon name={feedbackIcons[item.status ?? "info"]} /></span>
             <div className="af-notification__content">
               {item.title && <strong>{item.title}</strong>}
               <div>{item.message}</div>
             </div>
-            <button type="button" aria-label={t("common:components.dismissNotification")} onClick={() => dismiss(item.id)}>×</button>
+            <button type="button" aria-label={t("common:components.dismissNotification")} onClick={() => dismiss(item.id)}><Octicon name="x" /></button>
           </div>
         ))}
       </div>

@@ -1,4 +1,4 @@
-import { History } from "lucide-react";
+import { Octicon } from "../../shared/ui/components/Octicon";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
@@ -449,7 +449,7 @@ function WorkflowHistory({ orgID, number }: { orgID: string; number: number }) {
       <p className="projects-message">{t("projects.workflows.history.empty")}</p> :
       <ul className="projects-directory">
         {runs.map(({ id, rule, item_count, occurred_at }) => <li key={id}>
-          <span className="projects-glyph"><History size={16} aria-hidden /></span>
+          <span className="projects-glyph"><Octicon name="history" size={16} /></span>
           <strong>{t(`projects.workflows.${rule}`)}</strong>
           <span>{t("projects.workflows.history.itemCount", { count: item_count })}</span>
           <span><time dateTime={occurred_at}>{formatTime.format(new Date(occurred_at))}</time></span>
