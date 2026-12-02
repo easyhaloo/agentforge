@@ -1,0 +1,23 @@
+name: PR auto-merge
+
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, ready_for_review]
+
+permissions: {}
+
+jobs:
+  enable-auto-merge:
+    if: ${{ !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      # Use only PR metadata because this job has write access.
+      - name: Enable squash auto-merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --auto --squash
