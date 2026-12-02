@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode, type Ref } from "react";
 import { useTranslation } from "react-i18next";
-import { Ellipsis, Smile } from "lucide-react";
+import { Octicon } from "../../shared/ui/components/Octicon";
 import { Button, Popover, TextArea } from "../../shared/ui";
 import { translateError } from "../../shared/api/errors";
 import { type issueConversationAPI, type IssueReaction, reactionEmoji, type ReactionContent } from "../../shared/api/issue-conversation";
@@ -28,7 +28,7 @@ export function IssuePostMenu({ copyLink, copyMarkdown, quote, canQuote, childre
 }) {
   const { t } = useTranslation("repositories");
   const [menuVersion, setMenuVersion] = useState(0);
-  return <Popover key={menuVersion} trigger={<><Ellipsis size={19} aria-hidden="true" /><span className="issue-detail__sr-only">{t("issues.detail.postOptions")}</span></>} ariaLabel={t("issues.detail.postOptions")}>
+  return <Popover key={menuVersion} trigger={<><Octicon name="kebab-horizontal" size={19} /><span className="issue-detail__sr-only">{t("issues.detail.postOptions")}</span></>} ariaLabel={t("issues.detail.postOptions")}>
     <div className="issue-detail-menu" onClick={(event) => {
       if (event.target instanceof Element && event.target.closest("button")) setMenuVersion((version) => version + 1);
     }}>
@@ -77,7 +77,7 @@ export function IssueReactions({ api, commentID, user, canReact }: {
   };
 
   return <div className="issue-reactions">
-    {canReact && items && <Popover placement="top" trigger={<><Smile size={16} aria-hidden="true" /><span className="issue-detail__sr-only">{t("issues.detail.addReaction")}</span></>} ariaLabel={t("issues.detail.addReaction")}>
+    {canReact && items && <Popover placement="top" trigger={<><Octicon name="smiley" size={16} /><span className="issue-detail__sr-only">{t("issues.detail.addReaction")}</span></>} ariaLabel={t("issues.detail.addReaction")}>
       <div className="issue-reactions__picker">{reactionTypes.map((type) => <Button key={type} type="button" size="small" variant="ghost"
         aria-label={t(`issues.detail.reaction.${type}`)} disabled={busy} onClick={() => void toggle(type)}>{reactionEmoji[type]}</Button>)}</div>
     </Popover>}

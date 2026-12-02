@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { AlertCircle, CheckCircle2, List, User, MessageSquare } from "lucide-react";
+import { Octicon } from "../../shared/ui/components/Octicon";
 import { BorderBox, Button, DisplayDensityToggle, FilterMenu, ListFilterHeader, Pagination, QualifierSearchBar, parseSearchQuery, type DisplayDensity } from "../../shared/ui";
 import type { OrganizationSummary } from "../../shared/api/identity";
 import { issuesAPI, type IssueListParams, type IssuePage } from "../../shared/api/issues";
@@ -114,7 +114,7 @@ export function RepositoryIssues({ organization, repository, organizationHandle,
               variant="ghost"
               className="af-action-row issues-nav-item"
             >
-              <List size={16} aria-hidden="true" />
+              <Octicon name="list-unordered" size={16} />
               {t("issues.allIssues")}
             </Button>
             {currentUser && (
@@ -125,7 +125,7 @@ export function RepositoryIssues({ organization, repository, organizationHandle,
                   variant="ghost"
                   className="af-action-row issues-nav-item"
                 >
-                  <User size={16} aria-hidden="true" />
+                  <Octicon name="person" size={16} />
                   <span>{t("issues.assignedToMe")}</span>
                 </Button>
                 <Button
@@ -134,7 +134,7 @@ export function RepositoryIssues({ organization, repository, organizationHandle,
                   variant="ghost"
                   className="af-action-row issues-nav-item"
                 >
-                  <User size={16} aria-hidden="true" />
+                  <Octicon name="person" size={16} />
                   <span>{t("issues.createdByMe")}</span>
                 </Button>
               </>
@@ -151,8 +151,8 @@ export function RepositoryIssues({ organization, repository, organizationHandle,
           <BorderBox className="issues-results" role="region" aria-label={t("issues.results")} aria-busy={loading}>
             <ListFilterHeader states={[
               { key: "all", label: t("issues.allStates"), count: openCount + closedCount, active: draftFilter === "all", onClick: () => changeState("all") },
-              { key: "open", label: t("issues.openIssues"), count: openCount, icon: <AlertCircle size={16} aria-hidden="true" />, active: draftFilter === "open", onClick: () => changeState("open") },
-              { key: "closed", label: t("issues.closedIssues"), count: closedCount, icon: <CheckCircle2 size={16} aria-hidden="true" />, active: draftFilter === "closed", onClick: () => changeState("closed") },
+              { key: "open", label: t("issues.openIssues"), count: openCount, icon: <Octicon name="issue-opened" size={16} />, active: draftFilter === "open", onClick: () => changeState("open") },
+              { key: "closed", label: t("issues.closedIssues"), count: closedCount, icon: <Octicon name="issue-closed" size={16} />, active: draftFilter === "closed", onClick: () => changeState("closed") },
             ]} filters={repository && ([
               { key: "author", label: t("issues.author"), title: t("issues.filterByAuthor"), values: result?.filter_options?.authors, disabled: draftFilter === "created" },
               { key: "label", label: t("issues.label"), title: t("issues.filterByLabel"), values: result?.filter_options?.labels },
@@ -182,9 +182,9 @@ export function RepositoryIssues({ organization, repository, organizationHandle,
                 {issues.map((issue) => (
                   <li key={issue.id} className="issue-list-item">
                     {issue.state === "open" ? (
-                      <AlertCircle size={16} className="issue-icon-open" role="img" aria-label={t("issues.state.open")} aria-hidden={activeFilter === "all"} />
+                      <Octicon name="issue-opened" size={16} className="issue-icon-open" label={activeFilter === "all" ? undefined : t("issues.state.open")} />
                     ) : (
-                      <CheckCircle2 size={16} className="issue-icon-closed" role="img" aria-label={t("issues.state.closed")} aria-hidden={activeFilter === "all"} />
+                      <Octicon name="issue-closed" size={16} className="issue-icon-closed" label={activeFilter === "all" ? undefined : t("issues.state.closed")} />
                     )}
                     <div className="issue-title-cell">
                       <div className="issue-title-row">
@@ -201,14 +201,14 @@ export function RepositoryIssues({ organization, repository, organizationHandle,
                         <time dateTime={issue.updated_at} title={formatDateTime(issue.updated_at)}>{formatRelativeTime(issue.updated_at)}</time>
                         {issue.assignees.length > 0 && (
                           <span className="issue-assignee" title={t("issues.assignees")}>
-                            <User size={14} aria-hidden="true" />
+                            <Octicon name="person" size={14} />
                             {issue.assignees[0].user_id}{issue.assignees.length > 1 && ` +${issue.assignees.length - 1}`}
                           </span>
                         )}
                       </div>
                     </div>
                     <span className="issue-comments" role="img" aria-label={t("issues.detail.commentCount", { count: issue.comments })}>
-                      <MessageSquare size={14} aria-hidden="true" />
+                      <Octicon name="comment" size={14} />
                       {issue.comments}
                     </span>
                   </li>

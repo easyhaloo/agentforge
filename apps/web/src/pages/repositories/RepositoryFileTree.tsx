@@ -1,7 +1,6 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { Link } from "react-router-dom";
-import { PanelLeft, Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { translateError } from "../../shared/api/errors";
 import { repositoryPreviewAPI, type RepositoryPreviewEntry } from "../../shared/api/identity";
@@ -40,7 +39,7 @@ export function RepositoryFileTree({ referencePicker, referenceDetails, workspac
 
   return <aside className="repo-file-nav">
     <Button className="repo-file-nav-toggle" variant="secondary" size="small" aria-expanded={open} aria-controls={panelID} onClick={() => setOpen(!open)}>
-      <PanelLeft size={16} aria-hidden="true"/>{t("browser.files")}
+      <Octicon name="split-view" size={16}/>{t("browser.files")}
     </Button>
     <div id={panelID} className="repo-file-nav-panel" data-open={open}>
       <h2>{t("browser.files")}</h2>
@@ -54,7 +53,7 @@ export function RepositoryFileTree({ referencePicker, referenceDetails, workspac
             </Link>}
           </Popover>}
           <Button className="repo-file-nav-action" variant="secondary" size="small" aria-label={goToFile} onClick={focusSearch}>
-            <Search size={16} aria-hidden="true"/>
+            <Octicon name="search" size={16}/>
           </Button>
         </div>
       </div>

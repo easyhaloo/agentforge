@@ -18,7 +18,7 @@ import {
   type SelectHTMLAttributes,
   type TableHTMLAttributes,
 } from "react";
-import { Search, X } from "lucide-react";
+import { Octicon, type OcticonName } from "./Octicon";
 import { useTranslation } from "react-i18next";
 import { translateError } from "../../api/errors";
 import { Pagination } from "./Pagination";
@@ -128,7 +128,7 @@ export interface SelectOption {
   label: string;
   value: string;
   disabled?: boolean;
-  icon?: React.ComponentType<{ size?: number }>;
+  icon?: OcticonName;
   title?: string;
 }
 export interface SelectProps extends Pick<React.AriaAttributes, "aria-invalid" | "aria-describedby"> {
@@ -248,7 +248,7 @@ export function Select({ label, options, menuTitle, controlSize = "middle", plac
           onClick={() => setOpen(!open)}
         >
           <span className="af-select-trigger__label">{displayText}</span>
-          <span className="af-select-trigger__icon" aria-hidden="true">{open ? "▲" : "▼"}</span>
+          <Octicon className="af-select-trigger__icon" name={open ? "chevron-up" : "chevron-down"} />
         </button>
         {open && (
           <div ref={menuRef} className="af-select-dropdown" id={`${selectId}-options`} role="listbox"
@@ -266,7 +266,7 @@ export function Select({ label, options, menuTitle, controlSize = "middle", plac
               </button>
             )}
             {options.map((option, index) => {
-              const Icon = option.icon;
+              const iconName = option.icon;
               const isSelected = option.value === currentValue;
               return (
                 <button
@@ -280,9 +280,9 @@ export function Select({ label, options, menuTitle, controlSize = "middle", plac
                   title={option.title}
                   onClick={() => handleSelect(option)}
                 >
-                  {Icon && <Icon size={14} aria-hidden="true" />}
+                  {iconName && <Octicon name={iconName} size={14} />}
                   <span>{option.label}</span>
-                  {isSelected && <span className="af-select-option__check" aria-hidden="true">✓</span>}
+                  {isSelected && <Octicon className="af-select-option__check" name="check" size={12} />}
                 </button>
               );
             })}
@@ -434,7 +434,7 @@ export function SearchInput({
   };
 
   const placeholderText = placeholder ?? t("components.searchPlaceholder");
-  const icon = leadingIcon && <Search size={15} className="af-search__icon" aria-hidden="true" />;
+  const icon = leadingIcon && <Octicon name="search" size={15} className="af-search__icon" />;
   const keyHint = shortcutKey && <kbd className="af-search__kbd" aria-hidden="true">{shortcutKey}</kbd>;
 
   if (mode === "trigger") {
@@ -498,7 +498,7 @@ export function SearchInput({
             inputRef.current?.focus();
           }}
         >
-          <X size={clearButtonStyle === "filled" ? 12 : 16} aria-hidden="true" />
+          <Octicon name="x" size={clearButtonStyle === "filled" ? 12 : 16} />
         </button>
       ) : !value && shortcut?.placement === "trailing" ? keyHint : null}
     </div>
@@ -514,7 +514,7 @@ export function SearchInput({
         disabled={disabled}
         onClick={() => submitImmediately()}
       >
-        <Search size={15} aria-hidden="true" />
+        <Octicon name="search" size={15} />
       </button>
     </div>
   ) : input;
@@ -645,7 +645,7 @@ export function Modal({
       <section ref={dialogRef} tabIndex={-1} className="af-modal" role="dialog" aria-modal="true" aria-labelledby={titleId} style={{ width }}>
         <header className="af-modal__header">
           <h2 id={titleId}>{title}</h2>
-          <button type="button" className="af-modal__close" aria-label={t("common:components.closeDialog")} onClick={requestCancel} disabled={busy}>×</button>
+          <button type="button" className="af-modal__close" aria-label={t("common:components.closeDialog")} onClick={requestCancel} disabled={busy}><Octicon name="x" /></button>
         </header>
         {banner}
         <div className="af-modal__body">
@@ -1047,7 +1047,7 @@ export function Drawer({ open, title, hideTitle = false, children, onClose, widt
         <header className="af-drawer__header">
           {hideTitle ? leadingIcon : <h2 id={titleId}>{leadingIcon}{title}</h2>}
           <button type="button" aria-label={t("common:components.closeDrawer")} onClick={() => onCloseRef.current()}>
-            <X size={16} aria-hidden="true" />
+            <Octicon name="x" size={16} />
           </button>
         </header>
         <div className="af-drawer__body">{children}</div>
@@ -1314,7 +1314,7 @@ export function AsyncSelect({ value, onChange, loadOptions, placeholder, debounc
   return (
     <div className="af-async-select">
       <button type="button" className="af-select af-async-select__control" disabled={disabled} aria-expanded={open} onClick={() => setOpen((current) => !current)}>
-        {selected?.label ?? value ?? (placeholder ?? t("common:components.searchOptionsPlaceholder"))}<span>⌄</span>
+        {selected?.label ?? value ?? (placeholder ?? t("common:components.searchOptionsPlaceholder"))}<Octicon name="chevron-down" />
       </button>
       {open && <div className="af-async-select__menu">
         <input autoFocus value={keyword} placeholder={placeholder ?? t("common:components.searchOptionsPlaceholder")} onChange={(event) => setKeyword(event.target.value)} />

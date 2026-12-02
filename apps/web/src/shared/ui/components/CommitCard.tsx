@@ -1,5 +1,4 @@
 import { useId, useState, type ComponentPropsWithoutRef } from "react";
-import { Ellipsis, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, useInRouterContext } from "react-router-dom";
 import { CommitAuthorByline, type CommitAuthor } from "./CommitAuthorByline";
@@ -72,7 +71,7 @@ export function CommitCard({
           {subjectHref ? <CardLink href={subjectHref}>{title}</CardLink> : title}
           {description && <button type="button" className="af-commit-card__toggle" aria-label={descriptionLabel}
             title={descriptionLabel} aria-expanded={expanded} aria-controls={descriptionId} onClick={() => setExpanded(value => !value)}>
-            <Ellipsis size={14} aria-hidden="true" />
+            <Octicon name="kebab-horizontal" size={14} />
           </button>}
         </div>
         {description && <pre className="af-commit-card__description" id={descriptionId} hidden={!expanded}>{description}</pre>}
@@ -92,7 +91,7 @@ export function CommitCard({
               <div className="af-commit-card__signature-heading">
                 <strong>{t("repositories:browser.verifiedSignature")}</strong>
                 <button type="button" className="af-commit-card__action af-commit-card__icon-action"
-                  onClick={dismiss} aria-label={t("common:actions.close")}><X size={16} aria-hidden="true" /></button>
+                  onClick={dismiss} aria-label={t("common:actions.close")}><Octicon name="x" size={16} /></button>
               </div>
               {signature.summary && <p>{signature.summary}</p>}
               {(signature.keyId || signature.verifiedAt) && <dl className="af-commit-card__signature-meta">

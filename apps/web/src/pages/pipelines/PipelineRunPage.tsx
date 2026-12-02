@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { LayoutDashboard } from "lucide-react";
+import { Octicon } from "../../shared/ui/components/Octicon";
 import { translateError } from "../../shared/api/errors";
 import type { OrganizationSummary } from "../../shared/api/identity";
 import { useDateFormatting } from "../../shared/i18n/format";
@@ -101,7 +101,7 @@ export function PipelineRunPage({ organization, actorId, runId }: { organization
     {definition && run && <div className="wf-run-layout">
       <nav className="wf-run-navigation" aria-label={t("runNavigation.title")}>
         <Link to={{ search: viewQuery() }} aria-current={!selection ? "page" : undefined}>
-          <LayoutDashboard size={16} aria-hidden="true" />{t("runNavigation.summary")}
+          <Octicon name="dashboard" size={16} />{t("runNavigation.summary")}
         </Link>
         <h2>{t("runNavigation.jobs")}</h2>
         {jobs.map(({ key, stage, job }) => {

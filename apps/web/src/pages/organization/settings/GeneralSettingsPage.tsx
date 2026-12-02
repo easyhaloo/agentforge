@@ -1,3 +1,4 @@
+import { Octicon } from "../../../shared/ui/components/Octicon";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Button, ConfirmDialog, Input, Select } from "../../../shared/ui";
@@ -227,7 +228,7 @@ export function OrganizationGeneralSettingsPage({ lifecycle }: { lifecycle: Orga
         aria-invalid={slugChanged && !slugValid}
         error={slugChanged && !slugValid ? t("settings:lifecycle.general.urlInvalid") : undefined}
       />
-      {slugChanged && slugValid && <p className="org-inline-ok" aria-live="polite">✓ {newSlug}</p>}
+      {slugChanged && slugValid && <p className="org-inline-ok" aria-live="polite"><Octicon name="check" size={12} /> {newSlug}</p>}
     </ConfirmDialog>
 
     <ConfirmDialog

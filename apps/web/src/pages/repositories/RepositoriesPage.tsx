@@ -1,10 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import {
-  ArrowDownWideNarrow, Book, Bookmark, CaseSensitive, CircleX, GitBranch, GitFork, GitPullRequest,
-  History, Lightbulb, Menu, PanelLeftClose, PanelLeftOpen, Plus, Rows2, Search,
-  Settings, Star, UserRound, UsersRound, Workflow, X,
-} from "lucide-react";
+import { Octicon } from "../../shared/ui/components/Octicon";
 import { useTranslation } from "react-i18next";
 import { repositoryAPI, type OrganizationSummary, type RepositorySummary } from "../../shared/api/identity";
 import { translateError } from "../../shared/api/errors";
@@ -137,7 +133,7 @@ export function RepositoriesPage({ organization, userID }: Props) {
   const sidebarLabel = t(collapsed ? "repositories:catalog.expandSidebar" : "repositories:catalog.collapseSidebar");
   const sidebarToggle = <Button variant="ghost" className="repo-catalog-toggle" aria-expanded={!collapsed}
     aria-controls="repository-views" aria-label={sidebarLabel} title={sidebarLabel} onClick={() => setCollapsed(!collapsed)}>
-    {collapsed ? <PanelLeftOpen size={16} aria-hidden="true"/> : <PanelLeftClose size={16} aria-hidden="true"/>}
+    {collapsed ? <Octicon name="sidebar-expand" size={16}/> : <Octicon name="sidebar-collapse" size={16}/>}
     {!collapsed && sidebarLabel}
   </Button>;
 
@@ -146,32 +142,32 @@ export function RepositoriesPage({ organization, userID }: Props) {
       <div id="repository-views" hidden={collapsed}>
         <nav aria-label={t("repositories:catalog.views")}>
           <Button variant="ghost" className="af-action-row" aria-current={!mine && !adminAccess ? "page" : undefined} onClick={() => setScope("")}>
-            <Book size={16} aria-hidden="true"/>{t("repositories:catalog.all")}
+            <Octicon name="repo" size={16}/>{t("repositories:catalog.all")}
           </Button>
           <Button variant="ghost" className="af-action-row" aria-disabled="true" title={t("repositories:catalog.contributionsUnavailable")}>
-            <UsersRound size={16} aria-hidden="true"/>{t("repositories:catalog.contributions")}
+            <Octicon name="people" size={16}/>{t("repositories:catalog.contributions")}
           </Button>
           <Button variant="ghost" className="af-action-row" aria-current={mine ? "page" : undefined} onClick={() => setScope(ownRepositories)}>
-            <UserRound size={16} aria-hidden="true"/>{t("repositories:catalog.mine")}
+            <Octicon name="person" size={16}/>{t("repositories:catalog.mine")}
           </Button>
           <Button variant="ghost" className="af-action-row" aria-disabled="true" title={t("repositories:catalog.forksUnavailable")}>
-            <GitFork size={16} aria-hidden="true"/>{t("repositories:catalog.forks")}
+            <Octicon name="repo-forked" size={16}/>{t("repositories:catalog.forks")}
           </Button>
           <Button variant="ghost" className="af-action-row" aria-current={adminAccess && !mine ? "page" : undefined} onClick={() => setScope(managedRepositories)}>
-            <Settings size={16} aria-hidden="true"/>{t("repositories:catalog.adminAccess")}
+            <Octicon name="gear" size={16}/>{t("repositories:catalog.adminAccess")}
           </Button>
         </nav>
         <section className="repo-catalog-views" aria-labelledby="saved-repository-views">
           <div>
-            <strong id="saved-repository-views"><Bookmark size={16} aria-hidden="true"/>{t("repositories:catalog.savedViews")}</strong>
+            <strong id="saved-repository-views"><Octicon name="bookmark" size={16}/>{t("repositories:catalog.savedViews")}</strong>
             <Button variant="ghost" size="small" aria-label={t("repositories:catalog.saveView")} title={t("repositories:catalog.saveView")}
-              onClick={() => { setViewName(""); setSaveOpen(true); }}><Plus size={16} aria-hidden="true"/></Button>
+              onClick={() => { setViewName(""); setSaveOpen(true); }}><Octicon name="plus" size={16}/></Button>
           </div>
           {views.length ? <ul>{views.map(view => <li className="af-action-row" key={view.name}>
             <Button variant="ghost" aria-pressed={view.filters === filters.toString()} onClick={() => setSearch(view.filters)}>{view.name}</Button>
             <Button variant="ghost" size="small" aria-label={t("repositories:catalog.removeView", { name: view.name })}
               title={t("repositories:catalog.removeView", { name: view.name })}
-              onClick={() => updateViews(views.filter(item => item.name !== view.name))}><X size={14} aria-hidden="true"/></Button>
+              onClick={() => updateViews(views.filter(item => item.name !== view.name))}><Octicon name="x" size={14}/></Button>
           </li>)}</ul> : <p>{t("repositories:catalog.noViews")}</p>}
         </section>
       </div>
@@ -188,10 +184,10 @@ export function RepositoriesPage({ organization, userID }: Props) {
           <Input ref={searchInput} type="text" aria-label={t("repositories:catalog.filter")} placeholder={t("repositories:catalog.filter")}
             value={query} onChange={event => setQuery(event.target.value)} autoComplete="off" spellCheck={false}/>
           {query && <Button variant="ghost" aria-label={t("common:actions.clear")} title={t("common:actions.clear")}
-            onClick={() => { setQuery(""); searchInput.current?.focus(); }}><CircleX size={16} aria-hidden="true"/></Button>}
+            onClick={() => { setQuery(""); searchInput.current?.focus(); }}><Octicon name="x-circle" size={16}/></Button>}
         </div>
         <Button type="submit" aria-label={t("repositories:catalog.search")} title={t("repositories:catalog.search")}>
-          <Search size={16} aria-hidden="true"/>
+          <Octicon name="search" size={16}/>
         </Button>
       </form>
       {error && <p className="org-error" role="alert">{error}</p>}
@@ -200,21 +196,21 @@ export function RepositoriesPage({ organization, userID }: Props) {
           <strong aria-live="polite">{loading || error ? t("repositories:page.title") : t("repositories:catalog.count", { count: filtered.length })}</strong>
           <div className="repo-catalog-controls">
             <div className="repo-catalog-sort">
-              <ArrowDownWideNarrow size={16} aria-hidden="true"/>
+              <Octicon name="sort-desc" size={16}/>
               <Select controlSize="small" aria-label={t("repositories:catalog.sort")} menuTitle={t("repositories:catalog.sortBy")} value={sort}
                 onChange={event => setOption("sort", event.target.value === "relevance" ? "" : event.target.value)}
                 options={[
-                  { value: "relevance", label: t("repositories:catalog.relevance"), icon: UserRound },
-                  { value: "last-commit", label: t("repositories:catalog.lastCommit"), icon: History },
-                  { value: "name", label: t("repositories:catalog.name"), icon: CaseSensitive },
-                  { value: "stars", label: t("repositories:catalog.stars"), icon: Star, disabled: true, title: t("repositories:catalog.starsUnavailable") },
+                  { value: "relevance", label: t("repositories:catalog.relevance"), icon: "person" },
+                  { value: "last-commit", label: t("repositories:catalog.lastCommit"), icon: "history" },
+                  { value: "name", label: t("repositories:catalog.name"), icon: "typography" },
+                  { value: "stars", label: t("repositories:catalog.stars"), icon: "star", disabled: true, title: t("repositories:catalog.starsUnavailable") },
                 ]}/>
             </div>
             <div className="repo-catalog-density" role="group" aria-label={t("repositories:catalog.layout")}>
               <Button size="small" variant="ghost" aria-label={t("repositories:catalog.detailed")} title={t("repositories:catalog.detailed")}
-                aria-pressed={!compact} onClick={() => setOption("layout", "")}><Rows2 size={16} aria-hidden="true"/></Button>
+                aria-pressed={!compact} onClick={() => setOption("layout", "")}><Octicon name="rows" size={16}/></Button>
               <Button size="small" variant="ghost" aria-label={t("repositories:catalog.compact")} title={t("repositories:catalog.compact")}
-                aria-pressed={compact} onClick={() => setOption("layout", "compact")}><Menu size={16} aria-hidden="true"/></Button>
+                aria-pressed={compact} onClick={() => setOption("layout", "compact")}><Octicon name="three-bars" size={16}/></Button>
             </div>
           </div>
         </div>
@@ -235,7 +231,7 @@ export function RepositoriesPage({ organization, userID }: Props) {
               const updatedAt = latestActivity(item);
               const settingsLabel = t("sections.settingsFor", { repository: displaySlug });
               return <li key={item.slug}>
-                <span className="repo-catalog-glyph" aria-hidden="true"><Book size={17}/></span>
+                <span className="repo-catalog-glyph" aria-hidden="true"><Octicon name="repo" size={17}/></span>
                 <div className="repo-catalog-entry">
                   <Link className="repo-link repo-catalog-name" to={repositoryPath(handle, item.slug)} aria-label={displaySlug}>
                     {separator >= 0 ? <><span>{ownerLabel}/</span>{name}</> : name}
@@ -244,19 +240,19 @@ export function RepositoriesPage({ organization, userID }: Props) {
                     {language && <span className="repo-language"><i style={{ backgroundColor: languageColors[language] }} aria-hidden="true"/>{language}</span>}
                     <Link to={repositorySettingsPath(handle, item.slug, "branches")} title={t("sections.branchLabel", { branch: item.default_branch, count: branchCount })}
                       aria-label={t("sections.branchLabel", { branch: item.default_branch, count: branchCount })}>
-                      <GitBranch size={16} aria-hidden="true"/><code>{item.default_branch}</code>{branchCount !== undefined && <span>{branchCount}</span>}
+                      <Octicon name="git-branch" size={16}/><code>{item.default_branch}</code>{branchCount !== undefined && <span>{branchCount}</span>}
                     </Link>
                     <Link to={repositoryChangesetsPath(handle, item.slug)} title={t("sections.pullRequestLabel", { count: pullRequests })}
                       aria-label={t("sections.pullRequestLabel", { count: pullRequests })}>
-                      <GitPullRequest size={16} aria-hidden="true"/>{pullRequests ?? "—"}
+                      <Octicon name="git-pull-request" size={16}/>{pullRequests ?? "—"}
                     </Link>
                     <Link to={repositoryPath(handle, item.slug, "actions")} title={t("sections.actionLabel", { count: actions })}
                       aria-label={t("sections.actionLabel", { count: actions })}>
-                      <Workflow size={16} aria-hidden="true"/>{actions ?? "—"}
+                      <Octicon name="workflow" size={16}/>{actions ?? "—"}
                     </Link>
                     <time dateTime={updatedAt} title={formatDateTime(updatedAt)}>{t(item.git?.last_commit_at ? "catalog.updated" : "catalog.catalogUpdated", { time: formatRelativeTime(updatedAt) })}</time>
                     {canRegister && <Link to={repositoryPath(handle, item.slug, "settings")} title={settingsLabel} aria-label={settingsLabel}>
-                      <Settings size={16} aria-hidden="true"/>
+                      <Octicon name="gear" size={16}/>
                     </Link>}
                   </div>
                 </div>
@@ -265,7 +261,7 @@ export function RepositoriesPage({ organization, userID }: Props) {
           </ul>
         ) : <p className="repo-catalog-empty">{t(query.trim() || mine ? "repositories:catalog.noMatch" : "repositories:empty")}</p>}
       </div>
-      <p className="repo-catalog-tip"><Lightbulb size={16} aria-hidden="true"/>{t("repositories:catalog.filterTip")}</p>
+      <p className="repo-catalog-tip"><Octicon name="light-bulb" size={16}/>{t("repositories:catalog.filterTip")}</p>
       <Modal open={saveOpen} title={t("repositories:catalog.saveView")} onCancel={() => setSaveOpen(false)}
         okText={t("common:actions.save")} okDisabled={!viewName.trim() || views.some(view => view.name === viewName.trim())}
         onOk={() => { updateViews([...views, { name: viewName.trim(), filters: filters.toString() }]); setSaveOpen(false); }}>

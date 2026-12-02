@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
-import { FileCode2, Folder, Save, Search } from "lucide-react";
+import { Octicon } from "../../shared/ui/components/Octicon";
 import { useTranslation } from "react-i18next";
 import { Button, Checkbox, Input, TextArea } from "../../shared/ui";
 import { workspaceAPI, type OrganizationSummary, type Workspace, type WorkspaceTreeEntry, type WorkspaceFile, type WorkspaceDiffEntry } from "../../shared/api/identity";
@@ -163,13 +163,13 @@ export function WorkspaceEditorPage({ organization, onNotify }: Props) {
   const visible = tree.filter(item => item.name.toLowerCase().includes(query.toLowerCase()));
   return <section className="org-admin">
     <div className="org-admin-summary card">
-      <div className="org-admin-summary__icon"><FileCode2 size={19}/></div>
+      <div className="org-admin-summary__icon"><Octicon name="file-code" size={19}/></div>
       <div><h2>{t("repositories:workspace.title")}</h2><p>{t("repositories:workspace.description", { repository })}</p></div>
       <span className="org-role">{workspace ? t(`repositories:${workspaceStatusKey(workspace.status)}`) : t("repositories:workspace.status.notStarted")}</span>
       {!workspace && <Button className="button primary" disabled={loading} onClick={() => void createWorkspace()}>{t("repositories:workspace.create")}</Button>}
       <Button className="button secondary" disabled={!workspace || loading} onClick={() => setShowDiff(value => !value)}> {showDiff ? t("repositories:workspace.hideDiff") : t("repositories:workspace.showDiff")} ({diffItems.length})</Button>
       <Button className="button primary" disabled={!workspace || diffItems.length === 0 || loading || dirty || (requiresSignoff && !signoff)} onClick={() => void createChangeset()}>{t("repositories:workspace.createChangeset")}</Button>
-      <Button className="button secondary" disabled={!selected || !dirty || loading} onClick={() => void save()}><Save size={14}/> {t("repositories:workspace.save")}</Button>
+      <Button className="button secondary" disabled={!selected || !dirty || loading} onClick={() => void save()}><Octicon name="file-check" size={14}/> {t("repositories:workspace.save")}</Button>
     </div>
     {workspace && <p className="changeset-hint">{t("repositories:workspace.summary", { id: workspace.id, base: workspace.base_commit_sha.slice(0, 12), expires: new Date(workspace.expires_at).toLocaleString() })}</p>}
     {requiresSignoff && !dirty && diffItems.length > 0 && <div className="changeset-hint"><Checkbox label={t("webide.signoffConsent")} checked={signoff} disabled={loading}
@@ -188,11 +188,11 @@ export function WorkspaceEditorPage({ organization, onNotify }: Props) {
     {showDiff && <div className="card" style={{padding:12,marginBottom:12}}><h3>{t("repositories:workspace.changesHeading")}</h3>{diffItems.length ? <ul>{diffItems.map(item=><li key={item.path}><code>{item.path}</code> · {t(`repositories:${workspaceDiffStatusKey(item.status)}`)} · v{item.version}</li>)}</ul> : <p className="changeset-hint">{t("repositories:workspace.noChanges")}</p>}</div>}
     <div className="card repo-workspace-grid">
       <aside>
-        <div style={{display:"flex",gap:8,alignItems:"center"}}><Search size={14}/><Input aria-label={t("repositories:workspace.searchLabel")} value={query} onChange={event=>setQuery(event.target.value)} placeholder={t("repositories:workspace.filterPlaceholder")} style={{width:"100%"}}/></div>
+        <div style={{display:"flex",gap:8,alignItems:"center"}}><Octicon name="search" size={14}/><Input aria-label={t("repositories:workspace.searchLabel")} value={query} onChange={event=>setQuery(event.target.value)} placeholder={t("repositories:workspace.filterPlaceholder")} style={{width:"100%"}}/></div>
         <div style={{marginTop:12,display:"grid",gap:4}}>
           {directory && <Button className="button link" disabled={addingFile && (dirty || loading)} onClick={()=>{const parent=directory.split("/").slice(0,-1).join("/");setDirectory(parent);if(workspace)void loadTree(workspace.id,parent);}}>..</Button>}
           {visible.map(item=><Button key={item.path} className="button link" disabled={addingFile && (dirty || loading)} onClick={()=>void openFile(item)} style={{justifyContent:"flex-start",overflowWrap:"anywhere"}}>
-            {item.kind==="tree"?<Folder size={14}/>:<FileCode2 size={14}/>} {item.name}
+            {item.kind==="tree"?<Octicon name="file-directory" size={14}/>:<Octicon name="file-code" size={14}/>} {item.name}
           </Button>)}
           {!visible.length && <p className="changeset-hint">{workspace?t("repositories:workspace.emptyDirectory"):t("repositories:workspace.emptyWorkspace")}</p>}
         </div>

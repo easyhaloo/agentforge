@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Plus, GitCommitHorizontal, GitBranch, AlertTriangle } from "lucide-react";
+import { Octicon } from "../../shared/ui/components/Octicon";
 import { useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { changesetAPI, changesetKinds, changesetStatuses, repositoryAPI, repositoryPreviewAPI, type OrganizationSummary, type RepositoryMetadata, type RepositoryPreviewRefs, type StoredChangeset } from "../../shared/api/identity";
@@ -101,7 +101,7 @@ export function ChangesetsPage({ organization, onNotify }: Props) {
   };
   return <section className="changesets-page">
     <div className="changesets-summary card">
-      <div className="changesets-summary__icon"><GitCommitHorizontal size={20}/></div>
+      <div className="changesets-summary__icon"><Octicon name="git-commit" size={20}/></div>
       <div><b>{t("changesets:page.summary", { count: total })}</b><p>{t("changesets:page.description")}</p></div>
       <span className="org-role">{organization.role}</span>
     </div>
@@ -115,11 +115,11 @@ export function ChangesetsPage({ organization, onNotify }: Props) {
           options={[{ value: "", label: t("changesets:create.noBranch") }, ...(currentRefs?.refs?.items ?? [])
             .filter(ref => ref.kind === "branch").map(ref => ({ value: ref.name, label: ref.name }))]}/>
         <Input label={t("changesets:create.titleLabel")} required maxLength={200} value={title} onChange={event => setTitle(event.target.value)} placeholder={t("changesets:create.titlePlaceholder")}/>
-        <Button className="button primary" type="submit" disabled={busy || !repository}><Plus size={14}/> {t("changesets:create.createButton")}</Button>
+        <Button className="button primary" type="submit" disabled={busy || !repository}><Octicon name="plus" size={14}/> {t("changesets:create.createButton")}</Button>
       </div>
       {currentRefs && !currentRefs.refs && <p className="changeset-hint" role="status">{t("changesets:create.branchesUnavailable")}</p>}
     </form>}
-    {!repositories.length && !loading && <div className="org-admin-empty card"><GitBranch size={22}/><h2>{t("changesets:empty.noRepositories")}</h2><p>{t("changesets:empty.noRepositoriesDescription")}</p></div>}
+    {!repositories.length && !loading && <div className="org-admin-empty card"><Octicon name="git-branch" size={22}/><h2>{t("changesets:empty.noRepositories")}</h2><p>{t("changesets:empty.noRepositoriesDescription")}</p></div>}
     <div className="changesets-list" data-density={density}>
       <div className="changesets-list__head">
         <div><h3>{t("changesets:list.title")}</h3><p>{t("changesets:list.description", { organizationName: organization.name })}</p></div>
@@ -151,7 +151,7 @@ export function ChangesetsPage({ organization, onNotify }: Props) {
         repositories={repositories}
         onOpen={row => navigate(pathFor(row))}
       />}
-      <div className="changesets-list__foot"><span>{t("changesets:list.footer", { count: items.length, total })}</span><span><AlertTriangle size={12}/> {t("changesets:list.dataSource")}</span></div>
+      <div className="changesets-list__foot"><span>{t("changesets:list.footer", { count: items.length, total })}</span><span><Octicon name="alert" size={12}/> {t("changesets:list.dataSource")}</span></div>
       </BorderBox>
       {!error && <Pagination page={page} pageSize={limit} total={total}
         onPageChange={nextPage => search.setOffset((nextPage - 1) * limit)} />}

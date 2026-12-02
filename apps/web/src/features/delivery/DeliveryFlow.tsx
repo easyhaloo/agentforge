@@ -1,4 +1,4 @@
-import { Activity, CircleAlert, CircleCheck, Clock3, FlaskConical, GitCommitHorizontal, Play, Wrench } from "lucide-react";
+import { Octicon } from "../../shared/ui/components/Octicon";
 import { useTranslation } from "react-i18next";
 import { canEditChangeset } from "../../domain/delivery";
 import { Button } from "../../shared/ui";
@@ -17,27 +17,27 @@ export function DeliveryFlowDemo({ onNotify }: Props) {
   const workflow = useDeliveryWorkflow(onNotify);
   const evaluation = workflow.evaluations.find(item => item.revisionId === workflow.currentRevisionId);
   const editable = canEditChangeset(workflow.change.status);
-  const ResultIcon = !evaluation ? Clock3 : evaluation.status === "Passed" ? CircleCheck : CircleAlert;
+  const resultIconName = !evaluation ? "clock" : evaluation.status === "Passed" ? "check-circle" : "exclamation";
   const resultLabel = !evaluation ? t("delivery.healing.pending") : evaluation.status === "Passed" ? t("delivery.evidence.passed") : t("delivery.evidence.failed");
   const resultTone = !evaluation ? "pending" : evaluation.status === "Passed" ? "passed" : "failed";
   const stageIndex = stages.findIndex(stage => stage.id === "Eval");
 
   return <div className="delivery-flow">
     <section className="self-healing" aria-labelledby="repair-heading">
-      <p className="self-healing-notice"><FlaskConical size={16} aria-hidden="true" />{t("delivery.healing.localNotice")}</p>
+      <p className="self-healing-notice"><Octicon name="beaker" size={16} />{t("delivery.healing.localNotice")}</p>
       <div className="self-healing-panel">
         <header>
           <div><h2 id="repair-heading">{workflow.change.title}</h2>
             <p>{workflow.change.id} · {t("delivery.healing.revision", { number: workflow.currentRevisionNumber })}</p>
           </div>
-          <span className={`self-healing-result self-healing-result--${resultTone}`} role="status"><ResultIcon size={16} aria-hidden="true" />{resultLabel}</span>
+          <span className={`self-healing-result self-healing-result--${resultTone}`} role="status"><Octicon name={resultIconName} size={16} />{resultLabel}</span>
         </header>
         <ol className="self-healing-steps">
-          <li><GitCommitHorizontal size={18} aria-hidden="true" /><div><strong>{t("delivery.healing.prepare")}</strong><p>{t("delivery.healing.prepareHint")}</p></div>
-            <Button variant={evaluation ? "primary" : "secondary"} disabled={!editable} onClick={workflow.repair}><Wrench size={15} aria-hidden="true" />{t("delivery.healing.prepareAction")}</Button>
+          <li><Octicon name="git-commit" size={18} /><div><strong>{t("delivery.healing.prepare")}</strong><p>{t("delivery.healing.prepareHint")}</p></div>
+            <Button variant={evaluation ? "primary" : "secondary"} disabled={!editable} onClick={workflow.repair}><Octicon name="tools" size={15} />{t("delivery.healing.prepareAction")}</Button>
           </li>
-          <li><Activity size={18} aria-hidden="true" /><div><strong>{t("delivery.healing.verify")}</strong><p>{t("delivery.healing.verifyHint")}</p></div>
-            <Button variant={evaluation ? "secondary" : "primary"} disabled={!editable} onClick={workflow.runEvaluation}><Play size={15} aria-hidden="true" />{t("delivery.healing.verifyAction")}</Button>
+          <li><Octicon name="pulse" size={18} /><div><strong>{t("delivery.healing.verify")}</strong><p>{t("delivery.healing.verifyHint")}</p></div>
+            <Button variant={evaluation ? "secondary" : "primary"} disabled={!editable} onClick={workflow.runEvaluation}><Octicon name="play" size={15} />{t("delivery.healing.verifyAction")}</Button>
           </li>
         </ol>
         {!editable && <p className="self-healing-closed">{t("delivery.healing.closed")}</p>}

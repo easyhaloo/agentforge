@@ -1,9 +1,9 @@
-import { Building2, GitCommitHorizontal, MapPin, Users } from "lucide-react";
+import { Octicon } from "./Octicon";
 import type { ReactNode } from "react";
 import { Button } from "./index";
 import { AccountAvatar } from "./AccountAvatar";
 
-const metaIcons = { location: MapPin, commit: GitCommitHorizontal, team: Users, org: Building2 };
+const metaIcons = { location: "location", commit: "git-commit", team: "people", org: "organization" } as const;
 
 export type ProfileMetaItem = {
   icon?: keyof typeof metaIcons | ReactNode;
@@ -40,10 +40,10 @@ export function ProfileCard({ name, avatarId = name, avatarUrl, handle, status, 
       {bio && <span className="af-profile-card__bio">{bio}</span>}
       {!!metaItems?.length && <span className="af-profile-card__meta" role="list">
         {metaItems.map(({ icon, text, linkText, href }, index) => {
-          const Icon = typeof icon === "string" && Object.hasOwn(metaIcons, icon) ? metaIcons[icon as keyof typeof metaIcons] : undefined;
+          const iconName = typeof icon === "string" && Object.hasOwn(metaIcons, icon) ? metaIcons[icon as keyof typeof metaIcons] : undefined;
           const url = href && URL.canParse(href, window.location.href) ? new URL(href, window.location.href) : undefined;
           return <span className="af-profile-card__item" role="listitem" key={index}>
-            {icon != null && <span className="af-profile-card__icon" aria-hidden="true">{Icon ? <Icon size={16} /> : icon}</span>}
+            {icon != null && <span className="af-profile-card__icon" aria-hidden="true">{iconName ? <Octicon name={iconName} size={16} /> : icon}</span>}
             <span>{text}{linkText && (url && (url.protocol === "https:" || url.protocol === "http:")
               ? <a href={href}>{linkText}</a> : linkText)}</span>
           </span>;

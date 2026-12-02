@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ExternalLink } from "lucide-react";
+import { Octicon } from "../../shared/ui/components/Octicon";
 import { Button } from "../../shared/ui/components";
 import { settingsAPI, type AuthenticationInfo } from "../../shared/api/settings";
 import { translateError } from "../../shared/api/errors";
@@ -75,7 +75,7 @@ export function AuthenticationSettingsPage() {
               )}
               {canManageAtProvider && (
                 <a className="access-link" href={providerURL} target="_blank" rel="noopener noreferrer">
-                  {t("authentication.manageAtProvider")} <ExternalLink size={14} aria-hidden="true" />
+                  {t("authentication.manageAtProvider")} <Octicon name="link-external" size={14} />
                 </a>
               )}
             </div>

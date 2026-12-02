@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Activity, Clock3, GitBranch, GitCommitHorizontal, Play, Plus, Settings2, Workflow } from "lucide-react";
+import { Octicon } from "../../shared/ui/components/Octicon";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { repositoryAPI, type OrganizationSummary, type RepositoryAction } from "../../shared/api/identity";
@@ -95,15 +95,15 @@ export function RepositoryActions({ organization, repository }: { organization: 
             to={pullRequestPath(handle, repository, run.changeset_id)}>{t("actions.pullRequest", { number: run.pull_number })}</Link>}
           {run.actor && <span>{t("actions.by", { actor: run.actor })}</span>}
           {run.sha && <Link className="repo-link" to={`${codePath}?${new URLSearchParams({ change: run.sha })}`}>
-            <code title={run.sha}><GitCommitHorizontal size={13} aria-hidden="true" />{run.sha.slice(0, 7)}</code>
+            <code title={run.sha}><Octicon name="git-commit" size={13} />{run.sha.slice(0, 7)}</code>
           </Link>}
         </div>
       </div>
       {run.branch && <Link className="repo-actions-branch" to={`${codePath}?${new URLSearchParams({ ref })}`}>
-        <GitBranch size={13} aria-hidden="true" />{run.branch}</Link>}
+        <Octicon name="git-branch" size={13} />{run.branch}</Link>}
       <div className="repo-actions-timing">
         <time dateTime={run.created_at} title={formatDateTime(run.created_at)}>{formatRelativeTime(run.created_at)}</time>
-        {seconds >= 0 && <span><Clock3 size={13} aria-hidden="true" />{seconds >= 60 ? t("actions.duration", { minutes: Math.floor(seconds / 60), seconds: seconds % 60 }) : t("actions.seconds", { seconds })}</span>}
+        {seconds >= 0 && <span><Octicon name="clock" size={13} />{seconds >= 60 ? t("actions.duration", { minutes: Math.floor(seconds / 60), seconds: seconds % 60 }) : t("actions.seconds", { seconds })}</span>}
       </div>
     </li>;
   }
@@ -111,12 +111,12 @@ export function RepositoryActions({ organization, repository }: { organization: 
   return <div className="repo-actions-layout">
     <aside className="repo-actions-rail">
       <header><h2>{t("sections.actions")}</h2>
-        {canWrite && <Button size="small" onClick={() => setCreating(true)}><Plus size={15} aria-hidden="true" />{t("actions.newWorkflow")}</Button>}
+        {canWrite && <Button size="small" onClick={() => setCreating(true)}><Octicon name="plus" size={15} />{t("actions.newWorkflow")}</Button>}
       </header>
       <nav aria-label={t("actions.workflows")}>
-        <Link to={withQuery("workflow", "")} aria-current={!selected ? "page" : undefined}><Activity size={16} aria-hidden="true" />{t("actions.allWorkflows")}</Link>
+        <Link to={withQuery("workflow", "")} aria-current={!selected ? "page" : undefined}><Octicon name="pulse" size={16} />{t("actions.allWorkflows")}</Link>
         {workflows?.items?.map(workflow => <Link key={workflow.id} to={withQuery("workflow", workflow.id)} aria-current={selected === workflow.id ? "page" : undefined}>
-          <Workflow size={16} aria-hidden="true" /><span>{workflow.name}</span>
+          <Octicon name="workflow" size={16} /><span>{workflow.name}</span>
           {workflow.disabled && workflow.status !== "archived" ? <small>{t("pipelines:disabled")}</small> :
             workflow.status !== "published" && <small>{t(`pipelines:${workflow.status}`)}</small>}
         </Link>)}
@@ -128,11 +128,11 @@ export function RepositoryActions({ organization, repository }: { organization: 
         <div><h2 id="repo-actions-title">{current?.name ?? t(selected ? "actions.workflowRuns" : "actions.allWorkflows")}</h2>
           {current && <p>{t("actions.workflowSummary", { status: t(`pipelines:${current.disabled && current.status !== "archived" ? "disabled" : current.status}`), version: current.version })}</p>}</div>
         {current && <div className="repo-actions-controls">
-          <Link className="repo-link" to={pipelineEditPath(handle, current.id) + context}><Settings2 size={15} aria-hidden="true" />{t("actions.workflowSettings")}</Link>
+          <Link className="repo-link" to={pipelineEditPath(handle, current.id) + context}><Octicon name="sliders" size={15} />{t("actions.workflowSettings")}</Link>
           {current.repository === repository && <Button onClick={() => setTriggerSettings(true)}>{t("actions.triggers.title")}</Button>}
           {canManage && canLaunch && <Button onClick={() => setTogglingId(current.id)}>{toggleLabel}</Button>}
           {canWrite && canLaunch && !current.disabled &&
-            <Button variant="primary" onClick={() => setRunning(true)}><Play size={15} aria-hidden="true" />{t("actions.runWorkflow")}</Button>}
+            <Button variant="primary" onClick={() => setRunning(true)}><Octicon name="play" size={15} />{t("actions.runWorkflow")}</Button>}
         </div>}
       </header>
       <form className="repo-actions-filter" key={JSON.stringify([query.get("q"), query.get("branch"), query.get("actor")])} onSubmit={event => {
@@ -163,7 +163,7 @@ export function RepositoryActions({ organization, repository }: { organization: 
         <header><strong>{t("actions.runs")}</strong>{hasFilters && <Link className="repo-link" to={selected ? `?${new URLSearchParams({ workflow: selected })}` : "?"}>{t("actions.clearFilters")}</Link>}</header>
         {runError ? <p className="org-error repo-actions-message" role="alert">{runError} {retryButton}</p> : !result ? <p className="repo-actions-message" role="status">{t("common:components.loading")}</p> : result.items?.length ?
           <ul className="repo-actions-list">{result.items.map(renderRun)}</ul> : <div className="repo-actions-empty">
-            <Workflow size={28} aria-hidden="true" />
+            <Octicon name="workflow" size={28} />
             <h3>{t(hasFilters ? "actions.noMatches" : "sections.noActions")}</h3>
             {!hasFilters && <p>{t(current?.version === 0 ? "actions.draftHint" : "actions.emptyHint")}</p>}
             {canWrite && workflows?.items?.length === 0 && !hasFilters && !selected && <Button variant="primary" onClick={() => setCreating(true)}>{t("actions.newWorkflow")}</Button>}

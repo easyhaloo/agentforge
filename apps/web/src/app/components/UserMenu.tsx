@@ -1,4 +1,4 @@
-import { BookMarked, Building2, Folders, LogOut, Settings, User } from "lucide-react";
+import { Octicon } from "../../shared/ui/components/Octicon";
 import { Link, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { flatPaths, organizationHandle, orgPath } from "../../shared/routing";
@@ -39,25 +39,25 @@ export function UserMenu({ onSignOut }: Props) {
         </div>
         <hr />
         <Link className="user-menu-item" to={flatPaths.overview}>
-          <User aria-hidden="true" />{t("userMenu.profile")}
+          <Octicon name="person" />{t("userMenu.profile")}
         </Link>
         {handle && <Link className="user-menu-item" to={orgPath(handle, "repositories")}>
-          <BookMarked aria-hidden="true" />{t("routes.repositories")}
+          <Octicon name="repo" />{t("routes.repositories")}
         </Link>}
         <Link className="user-menu-item" to={flatPaths.projects}>
-          <Folders aria-hidden="true" />{t("routes.projects")}
+          <Octicon name="library" />{t("routes.projects")}
         </Link>
         <hr />
         <Link className="user-menu-item" to={flatPaths.settings}>
-          <Settings aria-hidden="true" />{t("userMenu.settings")}
+          <Octicon name="gear" />{t("userMenu.settings")}
         </Link>
         {handle && <Link className="user-menu-item" to={orgPath(handle, "settings")}>
-          <Building2 aria-hidden="true" />{t("userMenu.organization")}
+          <Octicon name="organization" />{t("userMenu.organization")}
         </Link>}
         {account && <>
           <hr />
           <Button variant="ghost" className="user-menu-item" onClick={onSignOut}>
-            <LogOut aria-hidden="true" />{t("userMenu.signOut")}
+            <Octicon name="sign-out" />{t("userMenu.signOut")}
           </Button>
         </>}
       </Popover>

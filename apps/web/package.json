@@ -16,6 +16,7 @@
   "dependencies": {
     "@github/markdown-toolbar-element": "2.2.3",
     "@github/paste-markdown": "1.5.3",
+    "@primer/octicons-react": "19.42.0",
     "gemoji": "8.1.0",
     "i18next": "^27.1.5",
     "i18next-browser-languagedetector": "^8.3.1",

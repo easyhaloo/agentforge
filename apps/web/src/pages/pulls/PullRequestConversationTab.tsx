@@ -1,5 +1,5 @@
+import { Octicon } from "../../shared/ui/components/Octicon";
 import { useId, useState, type FormEvent, type ReactNode } from "react";
-import { Activity, GitCommitHorizontal, GitMerge, GitPullRequest, GitPullRequestClosed, ShieldCheck } from "lucide-react";
 import { AccountAvatar } from "../../shared/ui/components/AccountAvatar";
 import { useDateFormatting } from "../../shared/i18n/format";
 import { auditEntryLabel } from "../changesets/changeset-status";
@@ -33,7 +33,7 @@ export function PullRequestConversationTab({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
-  const LifecycleIcon = lifecycleAction === "close" ? GitPullRequestClosed : GitPullRequest;
+  const lifecycleIconName = lifecycleAction === "close" ? "git-pull-request-closed" : "git-pull-request";
   const pr = changeset.changeset.pull_request!;
   const activeRevisionId = changeset.changeset.revisions[changeset.changeset.revisions.length - 1]?.id;
   const items = [
@@ -69,10 +69,10 @@ export function PullRequestConversationTab({
       {items.map(item => {
         if (item.kind === "event") {
           const event = item.event;
-          const Icon = event.operation.startsWith("revision.") ? GitCommitHorizontal : event.operation.startsWith("merge.") ? GitMerge :
-            /^(evaluation|evidence|review)\./.test(event.operation) ? ShieldCheck : Activity;
+          const iconName = event.operation.startsWith("revision.") ? "git-commit" : event.operation.startsWith("merge.") ? "git-merge" :
+            /^(evaluation|evidence|review)\./.test(event.operation) ? "shield-check" : "pulse";
           return <li key={`event-${event.sequence}`} className="pull-timeline-entry pull-activity-event">
-            <span className="pull-timeline-marker pull-event-icon"><Icon size={15} aria-hidden="true"/></span>
+            <span className="pull-timeline-marker pull-event-icon"><Octicon name={iconName} size={15}/></span>
             <div>
               <strong>{auditEntryLabel(event.operation, event.outcome, t)}</strong>{" "}
               <span>{t("changesets:detail.auditEntry", { actor: memberName(event.actor), at: formatDateTime(event.at) })}</span>
@@ -123,7 +123,7 @@ export function PullRequestConversationTab({
           onClick={() => { void onLifecycleAction(lifecycleAction); }}
           disabled={actionBusy || submitting}
         >
-          <LifecycleIcon size={16} aria-hidden="true"/> {t(`pulls:actions.${lifecycleAction}`)}
+          <Octicon name={lifecycleIconName} size={16}/> {t(`pulls:actions.${lifecycleAction}`)}
         </Button>}
         <Button type="submit" variant="primary" disabled={actionBusy || submitting || !comment.trim()}>
           {submitting ? t("pulls:conversation.submitting") : t("pulls:conversation.submitComment")}

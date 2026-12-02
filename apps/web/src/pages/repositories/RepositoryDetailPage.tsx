@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Code2, GitPullRequest, PlayCircle, Package, BookOpen, Settings, Users, AlertCircle, GitMerge, GitBranch, Clock, MessageSquare, CheckCircle2, XCircle, Loader, Timer, StopCircle, Plus, User, Tag, Bell, Webhook, Shield, Scale, Cloud, Key, Bot, FileText, Lock, Boxes, Star, GitFork, Eye } from "lucide-react";
+import { Octicon } from "../../shared/ui/components/Octicon";
 import type { OrganizationSummary, RepositoryPreviewBlob } from "../../shared/api/identity";
 import { repositoryPreviewAPI } from "../../shared/api/identity";
 import { organizationHandle, repositoryPath } from "../../shared/routing";
@@ -27,20 +27,20 @@ export function RepositoryDetailPage({ organization, repositorySlug }: Repositor
   const isOwner = organization.role === "owner";
 
   const tabs: Array<{ id: TabType; label: string; icon: React.ReactNode }> = [
-    { id: "code", label: "Code", icon: <Code2 size={16} /> },
-    { id: "pulls", label: "Pull Requests", icon: <GitPullRequest size={16} /> },
-    { id: "actions", label: "Actions", icon: <PlayCircle size={16} /> },
-    { id: "packages", label: "Packages", icon: <Package size={16} /> },
-    { id: "wiki", label: "Wiki", icon: <BookOpen size={16} /> },
-    ...(isOwner ? [{ id: "settings" as const, label: "Settings", icon: <Settings size={16} /> }] : []),
-    { id: "members", label: "Members", icon: <Users size={16} /> },
+    { id: "code", label: "Code", icon: <Octicon name="code" size={16} /> },
+    { id: "pulls", label: "Pull Requests", icon: <Octicon name="git-pull-request" size={16} /> },
+    { id: "actions", label: "Actions", icon: <Octicon name="triangle-circle" size={16} /> },
+    { id: "packages", label: "Packages", icon: <Octicon name="package" size={16} /> },
+    { id: "wiki", label: "Wiki", icon: <Octicon name="book" size={16} /> },
+    ...(isOwner ? [{ id: "settings" as const, label: "Settings", icon: <Octicon name="gear" size={16} /> }] : []),
+    { id: "members", label: "Members", icon: <Octicon name="people" size={16} /> },
   ];
 
   const statistics = [
-    { label: t("catalog.stars"), count: 128, Icon: Star },
-    { label: t("catalog.forkCount"), count: 24, Icon: GitFork },
-    { label: t("catalog.watchers"), count: 12, Icon: Eye },
-  ];
+    { label: t("catalog.stars"), count: 128, iconName: "star" },
+    { label: t("catalog.forkCount"), count: 24, iconName: "repo-forked" },
+    { label: t("catalog.watchers"), count: 12, iconName: "eye" },
+  ] as const;
 
   return (
     <div className="repository-detail-page">
@@ -57,9 +57,9 @@ export function RepositoryDetailPage({ organization, repositorySlug }: Repositor
             AgentForge API Server - Core backend services for the AgentForge platform
           </p>
           <div className="repository-meta">
-            {statistics.map(({ label, count, Icon }) => (
+            {statistics.map(({ label, count, iconName }) => (
               <span key={label} role="img" aria-label={`${label}: ${count}`}>
-                <Icon size={14} aria-hidden="true" />
+                <Octicon name={iconName} size={14} />
                 {count}
               </span>
             ))}
@@ -67,7 +67,7 @@ export function RepositoryDetailPage({ organization, repositorySlug }: Repositor
         </div>
         <div className="repository-actions">
           <Link className="af-button af-button--secondary af-button--small" to={repositoryPath(organizationHandle(organization), `${organization.slug}/${repositorySlug}`, "issues")}>
-            <AlertCircle size={16} aria-hidden="true"/>{t("sections.issues")}
+            <Octicon name="issue-opened" size={16}/>{t("sections.issues")}
           </Link>
           <Button variant="secondary" size="small">Watch</Button>
           <Button variant="secondary" size="small">Fork</Button>
@@ -237,7 +237,7 @@ function PackagesTabContent() {
                 onClick={() => setSelectedPackage(pkg.id)}
               >
                 <div className="package-list-item-icon">
-                  <Package size={16} />
+                  <Octicon name="package" size={16} />
                 </div>
                 <div className="package-list-item-info">
                   <div className="package-list-item-name">{pkg.name}</div>
@@ -252,7 +252,7 @@ function PackagesTabContent() {
             <>
               <div className="package-header">
                 <div className="package-header-title">
-                  <Package size={24} />
+                  <Octicon name="package" size={24} />
                   <h2>{currentPackage.name}</h2>
                   <span className="package-version-badge">v{currentPackage.version}</span>
                 </div>
@@ -748,7 +748,7 @@ function WikiTabContent() {
                 onClick={() => setSelectedPage(page.id)}
                 className={`wiki-nav-item ${selectedPage === page.id ? "active" : ""}`}
               >
-                <BookOpen size={14} />
+                <Octicon name="book" size={14} />
                 <span>{page.title}</span>
               </Button>
             ))}
@@ -1021,7 +1021,7 @@ function PullRequestsTabContent() {
           <div className="pulls-list">
             {filteredPRs.length === 0 ? (
               <div className="pulls-empty">
-                <GitPullRequest size={48} />
+                <Octicon name="git-pull-request" size={48} />
                 <p>No pull requests found</p>
               </div>
             ) : (
@@ -1044,11 +1044,11 @@ function PullRequestItem({ pr }: PullRequestItemProps) {
   const getStatusIcon = () => {
     switch (pr.status) {
       case "open":
-        return <GitPullRequest size={16} className="pr-status-icon open" />;
+        return <Octicon name="git-pull-request" size={16} className="pr-status-icon open" />;
       case "merged":
-        return <GitMerge size={16} className="pr-status-icon merged" />;
+        return <Octicon name="git-merge" size={16} className="pr-status-icon merged" />;
       case "closed":
-        return <XCircle size={16} className="pr-status-icon closed" />;
+        return <Octicon name="git-pull-request-closed" size={16} className="pr-status-icon closed" />;
     }
   };
 
@@ -1056,11 +1056,11 @@ function PullRequestItem({ pr }: PullRequestItemProps) {
     if (!pr.checksStatus) return null;
     switch (pr.checksStatus) {
       case "passing":
-        return <CheckCircle2 size={14} className="checks-icon passing" />;
+        return <Octicon name="check-circle" size={14} className="checks-icon passing" />;
       case "failing":
-        return <XCircle size={14} className="checks-icon failing" />;
+        return <Octicon name="x-circle" size={14} className="checks-icon failing" />;
       case "pending":
-        return <Clock size={14} className="checks-icon pending" />;
+        return <Octicon name="clock" size={14} className="checks-icon pending" />;
     }
   };
 
@@ -1097,14 +1097,14 @@ function PullRequestItem({ pr }: PullRequestItemProps) {
           <span className="pr-author">opened by {pr.author}</span>
           <span className="pr-timestamp">{formatTimestamp(pr.createdAt)}</span>
           <span className="pr-branch">
-            <GitBranch size={12} />
+            <Octicon name="git-branch" size={12} />
             {pr.sourceBranch} → {pr.targetBranch}
           </span>
         </div>
         <div className="pr-item-stats">
           {pr.commentCount > 0 && (
             <span className="pr-stat">
-              <MessageSquare size={14} />
+              <Octicon name="comment" size={14} />
               {pr.commentCount}
             </span>
           )}
@@ -1254,7 +1254,7 @@ function ActionsTabContent() {
           <div className="workflow-list-header">
             <h3>Workflows</h3>
             <Button variant="primary" size="small">
-              <Plus size={14} />
+              <Octicon name="plus" size={14} />
               New
             </Button>
           </div>
@@ -1264,7 +1264,7 @@ function ActionsTabContent() {
               onClick={() => setSelectedWorkflow("all")}
             >
               <div className="workflow-list-item-icon">
-                <PlayCircle size={16} />
+                <Octicon name="triangle-circle" size={16} />
               </div>
               <div className="workflow-list-item-info">
                 <div className="workflow-list-item-name">All workflows</div>
@@ -1278,7 +1278,7 @@ function ActionsTabContent() {
                 onClick={() => setSelectedWorkflow(workflow.id)}
               >
                 <div className="workflow-list-item-icon">
-                  <PlayCircle size={16} />
+                  <Octicon name="triangle-circle" size={16} />
                 </div>
                 <div className="workflow-list-item-info">
                   <div className="workflow-list-item-name">
@@ -1311,7 +1311,7 @@ function ActionsTabContent() {
                   </div>
                   <div className="workflow-run-meta">
                     <span className="workflow-run-branch">
-                      <GitBranch size={12} />
+                      <Octicon name="git-branch" size={12} />
                       {run.branch}
                     </span>
                     <span className="workflow-run-sha">{run.commitSha}</span>
@@ -1335,19 +1335,19 @@ function ActionsTabContent() {
 function WorkflowRunStatusIcon({ status }: { status: WorkflowRunStatus }) {
   switch (status) {
     case "queued":
-      return <Clock size={16} className="status-icon status-queued" />;
+      return <Octicon name="clock" size={16} className="status-icon status-queued" />;
     case "running":
-      return <Loader size={16} className="status-icon status-running" />;
+      return <Octicon name="sync" size={16} className="status-icon status-running" />;
     case "succeeded":
-      return <CheckCircle2 size={16} className="status-icon status-succeeded" />;
+      return <Octicon name="check-circle" size={16} className="status-icon status-succeeded" />;
     case "failed":
-      return <XCircle size={16} className="status-icon status-failed" />;
+      return <Octicon name="x-circle" size={16} className="status-icon status-failed" />;
     case "cancelled":
-      return <StopCircle size={16} className="status-icon status-cancelled" />;
+      return <Octicon name="circle-slash" size={16} className="status-icon status-cancelled" />;
     case "timed_out":
-      return <Timer size={16} className="status-icon status-timed-out" />;
+      return <Octicon name="stopwatch" size={16} className="status-icon status-timed-out" />;
     default:
-      return <Clock size={16} className="status-icon" />;
+      return <Octicon name="clock" size={16} className="status-icon" />;
   }
 }
 
@@ -1374,20 +1374,20 @@ function SettingsTabContent() {
   const [activeSection, setActiveSection] = useState<SettingsSection>("general");
 
   const settingsNavItems: SettingsNavItem[] = [
-    { id: "general", label: "General", icon: <Settings size={16} /> },
-    { id: "access", label: "Access", icon: <Users size={16} /> },
-    { id: "branches", label: "Branches", icon: <GitBranch size={16} /> },
-    { id: "tags", label: "Tags", icon: <Tag size={16} /> },
-    { id: "notifications", label: "Notifications", icon: <Bell size={16} /> },
-    { id: "webhooks", label: "Webhooks", icon: <Webhook size={16} /> },
-    { id: "moderation", label: "Moderation", icon: <Shield size={16} /> },
-    { id: "rulesets", label: "Rulesets", icon: <Scale size={16} /> },
-    { id: "actions", label: "Actions", icon: <PlayCircle size={16} /> },
-    { id: "environments", label: "Environments", icon: <Cloud size={16} /> },
-    { id: "secrets", label: "Secrets", icon: <Key size={16} /> },
-    { id: "copilot", label: "Copilot", icon: <Bot size={16} /> },
-    { id: "pages", label: "Pages", icon: <FileText size={16} /> },
-    { id: "security", label: "Security", icon: <Lock size={16} /> },
+    { id: "general", label: "General", icon: <Octicon name="gear" size={16} /> },
+    { id: "access", label: "Access", icon: <Octicon name="people" size={16} /> },
+    { id: "branches", label: "Branches", icon: <Octicon name="git-branch" size={16} /> },
+    { id: "tags", label: "Tags", icon: <Octicon name="tag" size={16} /> },
+    { id: "notifications", label: "Notifications", icon: <Octicon name="bell" size={16} /> },
+    { id: "webhooks", label: "Webhooks", icon: <Octicon name="webhook" size={16} /> },
+    { id: "moderation", label: "Moderation", icon: <Octicon name="shield" size={16} /> },
+    { id: "rulesets", label: "Rulesets", icon: <Octicon name="law" size={16} /> },
+    { id: "actions", label: "Actions", icon: <Octicon name="triangle-circle" size={16} /> },
+    { id: "environments", label: "Environments", icon: <Octicon name="cloud" size={16} /> },
+    { id: "secrets", label: "Secrets", icon: <Octicon name="key" size={16} /> },
+    { id: "copilot", label: "Copilot", icon: <Octicon name="agent" size={16} /> },
+    { id: "pages", label: "Pages", icon: <Octicon name="file" size={16} /> },
+    { id: "security", label: "Security", icon: <Octicon name="lock" size={16} /> },
   ];
 
   return (
@@ -1678,7 +1678,7 @@ function MembersTabContent({ organization }: MembersTabContentProps) {
     return (
       <div className="members-tab-content">
         <div className="members-access-denied">
-          <Shield size={48} />
+          <Octicon name="shield" size={48} />
           <h3>Access Restricted</h3>
           <p>Only repository administrators can view the members list.</p>
         </div>
@@ -1805,7 +1805,7 @@ function MembersTabContent({ organization }: MembersTabContentProps) {
               onClick={() => setSelectedFilter("all")}
               className={`members-filter-item ${selectedFilter === "all" ? "active" : ""}`}
             >
-              <Users size={14} />
+              <Octicon name="people" size={14} />
               <span>All Members</span>
               <span className="members-filter-count">{mockMembers.length}</span>
             </Button>
@@ -1813,7 +1813,7 @@ function MembersTabContent({ organization }: MembersTabContentProps) {
               onClick={() => setSelectedFilter("organization")}
               className={`members-filter-item ${selectedFilter === "organization" ? "active" : ""}`}
             >
-              <User size={14} />
+              <Octicon name="person" size={14} />
               <span>Organization Members</span>
               <span className="members-filter-count">{orgMembersCount}</span>
             </Button>
@@ -1821,7 +1821,7 @@ function MembersTabContent({ organization }: MembersTabContentProps) {
               onClick={() => setSelectedFilter("external")}
               className={`members-filter-item ${selectedFilter === "external" ? "active" : ""}`}
             >
-              <Bot size={14} />
+              <Octicon name="agent" size={14} />
               <span>External Collaborators</span>
               <span className="members-filter-count">{externalCount}</span>
             </Button>
@@ -1829,7 +1829,7 @@ function MembersTabContent({ organization }: MembersTabContentProps) {
               onClick={() => setSelectedFilter("pending")}
               className={`members-filter-item ${selectedFilter === "pending" ? "active" : ""}`}
             >
-              <Clock size={14} />
+              <Octicon name="clock" size={14} />
               <span>Pending Invitations</span>
               <span className="members-filter-count">{pendingCount}</span>
             </Button>
@@ -1839,7 +1839,7 @@ function MembersTabContent({ organization }: MembersTabContentProps) {
           <div className="members-header">
             <h2>Repository Members</h2>
             <Button variant="primary" size="small">
-              <Plus size={16} />
+              <Octicon name="plus" size={16} />
               Invite Member
             </Button>
           </div>

@@ -1,4 +1,4 @@
-import { CalendarRange, CircleDot, CircleX, Columns3, Plus, Table2 } from "lucide-react";
+import { Octicon } from "../../shared/ui/components/Octicon";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -65,7 +65,7 @@ export function ProjectsPage({ organization, repository }: ProjectProps & { repo
     <header className="projects-heading">
       <div><h1>{t(repository ? "projects.repositoryTitle" : "projects.title")}</h1><p>{repository ?? t("projects.subtitle", { organization: organization.name })}</p></div>
       {canManageRepository(organization) && <Link className="af-button af-button--primary af-button--middle" to={`${projectPath(handle, "new")}${repository ? `?${new URLSearchParams({ repository, return: "repository" })}` : ""}`}>
-        <Plus size={16} aria-hidden /> {t("projects.new")}
+        <Octicon name="plus" size={16} /> {t("projects.new")}
       </Link>}
     </header>
     {failed ? <ProjectLoadError retry={retry} /> : !listed ? <p role="status">{t("common:components.loading")}</p> : <>
@@ -77,8 +77,8 @@ export function ProjectsPage({ organization, repository }: ProjectProps & { repo
         ]} />
       <BorderBox className="projects-directory-panel" data-density={density} role="region" aria-label={t("projects.state")}>
         <ListFilterHeader states={[
-          { key: "open", label: t("projects.open"), count: openCount, icon: <CircleDot size={16} aria-hidden="true" />, active: !draftClosed, onClick: () => search.select("is", "open") },
-          { key: "closed", label: t("projects.closed"), count: closedCount, icon: <CircleX size={16} aria-hidden="true" />, active: draftClosed, onClick: () => search.select("is", "closed") },
+          { key: "open", label: t("projects.open"), count: openCount, icon: <Octicon name="issue-opened" size={16} />, active: !draftClosed, onClick: () => search.select("is", "open") },
+          { key: "closed", label: t("projects.closed"), count: closedCount, icon: <Octicon name="issue-closed" size={16} />, active: draftClosed, onClick: () => search.select("is", "closed") },
         ]} sort={<FilterMenu label={t("common:listSearch.sort")} title={t("projects.sort")} value={draftSort}
           options={[{ value: "updated", label: t("projects.recentlyUpdated") }, { value: "name", label: t("issues.projects.name") }]}
           onChange={value => search.select("sort", value === "updated" ? null : value)} />}
@@ -102,8 +102,8 @@ export function ProjectsPage({ organization, repository }: ProjectProps & { repo
 }
 
 function ProjectLayoutIcon({ layout }: { layout: ProjectLayout }) {
-  const Icon = layout === "board" ? Columns3 : layout === "roadmap" ? CalendarRange : Table2;
-  return <Icon size={18} aria-hidden />;
+  const iconName = layout === "board" ? "columns" : layout === "roadmap" ? "project-roadmap" : "table";
+  return <Octicon name={iconName} size={18} />;
 }
 
 const templates = { team_backlog: "board", release_plan: "roadmap" } as const;

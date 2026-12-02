@@ -1,6 +1,5 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Ellipsis, GitCommit, KeyRound, Link2, UserRound } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { repositoryPreviewAPI, type OrganizationSummary, type RepositoryBlameLine, type RepositoryCommit, type RepositoryPreviewBlob, type RepositoryPreviewRefs, type RepositoryPreviewTree } from "../../shared/api/identity";
 import { notificationsAPI } from "../../shared/api/notifications";
@@ -160,7 +159,7 @@ export function RepositoryBrowserPage({ organization, repository, onNotify }: Pr
           workspaceHref={workspaceHref}/>}
         <CodeBrowser key={`${refName}:${directory}:${file}`} {...browse} refs={refs} referencePicker={file ? null : referencePicker}
           file={file} directory={directory} handle={handle} onCopy={copyPermalink} toolbarActions={commit => <>{addFileMenu(commit)}{codeMenu}</>} fileActions={file && <Popover
-            trigger={<><Ellipsis size={16} aria-hidden="true"/><span className="repo-file-extra-label">{t("common:components.additionalOptions")}</span></>}
+            trigger={<><Octicon name="kebab-horizontal" size={16}/><span className="repo-file-extra-label">{t("common:components.additionalOptions")}</span></>}
             triggerClassName="af-button repo-file-icon-button">
             {dismiss => <div className="repo-file-extra-actions">
               <Button variant="ghost" disabled={watchPending} loading={watchPending} onClick={() => { dismiss(); void toggleWatch(); }}>{watchLabel}</Button>
@@ -209,7 +208,7 @@ function RepositoryCodePanel({ cloneURL, webIDEHref, onManageCredentials, dismis
       <Link className="af-action-list__item" to={webIDEHref} onClick={dismiss}>
         <span className="af-action-list__lead"><Octicon name="code"/>{t("file.openInWebIDE")}</span>
       </Link>
-      {cloneURL && <ActionListItem leadingIcon={<KeyRound size={16}/>} onClick={onManageCredentials}>{t("clone.manageCredentials")}</ActionListItem>}
+      {cloneURL && <ActionListItem leadingIcon={<Octicon name="key" size={16}/>} onClick={onManageCredentials}>{t("clone.manageCredentials")}</ActionListItem>}
     </ActionList>
   </>;
 }
@@ -353,7 +352,7 @@ function CodeBrowser({ organizationID, repository, refName, makeQuery, directory
       {file ? <div className="repo-toolbar repo-file-pathbar">
         {breadcrumbs}
         <div className="repo-toolbar repo-file-actions">
-          {sha && <Button className="repo-file-icon-button" size="small" onClick={() => onCopy(sha)} aria-label={t("repositories:preview.copyPermalink")} title={t("repositories:preview.copyPermalink")}><Link2 size={16} aria-hidden="true"/></Button>}
+          {sha && <Button className="repo-file-icon-button" size="small" onClick={() => onCopy(sha)} aria-label={t("repositories:preview.copyPermalink")} title={t("repositories:preview.copyPermalink")}><Octicon name="link" size={16}/></Button>}
           {blob && <Link className="af-button af-button--secondary af-button--small" to={webIDEPath(handle, { repository, commit: sha, path: blob.path })}>{t("repositories:file.openInWebIDE")}</Link>}
           {fileActions}
         </div>
@@ -402,7 +401,7 @@ function CodeBrowser({ organizationID, repository, refName, makeQuery, directory
       </ul>
       <div className="repo-toolbar repo-file-list-tools">
         <Select aria-label={t("repositories:browser.sortFiles")} value={sort} onChange={event => setSort(event.target.value)} options={[{ value: "name", label: t("repositories:browser.sortName") }, { value: "size", label: t("repositories:browser.sortSize") }]}/>
-        <Button size="small" aria-label={t("repositories:preview.copyPermalink")} title={t("repositories:preview.copyPermalink")} onClick={() => onCopy(sha)}><Link2 size={16} aria-hidden="true"/></Button>
+        <Button size="small" aria-label={t("repositories:preview.copyPermalink")} title={t("repositories:preview.copyPermalink")} onClick={() => onCopy(sha)}><Octicon name="link" size={16}/></Button>
       </div>
     </section>}
     {readmeError && <p className="repo-meta" role="status">{readmeError}</p>}

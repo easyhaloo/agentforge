@@ -1,4 +1,4 @@
-import { CheckCircle2, XCircle, Clock, AlertTriangle } from "lucide-react";
+import { Octicon } from "../../shared/ui/components/Octicon";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
@@ -39,7 +39,7 @@ function WorkflowRow({ name, status, state, required, run, runHref, onRerun, bus
   const { t } = useTranslation(["common", "pulls"]);
 
   return <li className="pull-workflow-row">
-    {state === "behind" || state === "source_moved" ? <AlertTriangle size={16} className="checks-required" aria-hidden="true"/>
+    {state === "behind" || state === "source_moved" ? <Octicon name="alert" size={16} className="checks-required"/>
       : <CheckRunStatusIcon status={state}/>}
     <div className="pull-workflow-description">
       <div><strong>{name}</strong>{required && <span className="pull-workflow-required">{t("pulls:requiredWorkflows.required")}</span>}</div>
@@ -111,20 +111,20 @@ export function PullRequestChecksTab({ activeRevision, activeEvaluation, activeE
   const allPassed = activeEvaluation?.status === "passed";
   const someFailed = activeEvaluation?.status === "failed";
 
-  let statusIcon = <Clock size={20}/>;
+  let statusIcon = <Octicon name="clock" size={20}/>;
   let statusText = t("pulls:checks.pending");
   let statusClass = "checks-pending";
 
   if (someFailed) {
-    statusIcon = <XCircle size={20}/>;
+    statusIcon = <Octicon name="x-circle" size={20}/>;
     statusText = t("pulls:checks.failed");
     statusClass = "checks-failed";
   } else if (allPassed && activeEvidence.length > 0) {
-    statusIcon = <CheckCircle2 size={20}/>;
+    statusIcon = <Octicon name="check-circle" size={20}/>;
     statusText = t("pulls:checks.passed");
     statusClass = "checks-passed";
   } else if (activeEvaluation && activeEvidence.length === 0) {
-    statusIcon = <AlertTriangle size={20}/>;
+    statusIcon = <Octicon name="alert" size={20}/>;
     statusText = t("pulls:checks.required");
     statusClass = "checks-required";
   }
@@ -138,7 +138,7 @@ export function PullRequestChecksTab({ activeRevision, activeEvaluation, activeE
 
     {!hasChecks ? (
       <div className="checks-empty">
-        <AlertTriangle size={22}/>
+        <Octicon name="alert" size={22}/>
         <p>{t(requiredWorkflows.length || runs.length ? "pulls:checks.noEvaluation" : "pulls:checks.noChecks")}</p>
       </div>
     ) : (
@@ -167,7 +167,7 @@ export function PullRequestChecksTab({ activeRevision, activeEvaluation, activeE
               {activeEvidence.map(e => (
                 <div key={e.id} className="evidence-item">
                   <span className={`evidence-status evidence-status-${e.status}`}>
-                    {e.status === "active" ? <CheckCircle2 size={16}/> : <Clock size={16}/>}
+                    {e.status === "active" ? <Octicon name="check-circle" size={16}/> : <Octicon name="clock" size={16}/>}
                   </span>
                   <span className="evidence-kind">{e.kind}</span>
                   <span className="evidence-uri">{e.uri}</span>

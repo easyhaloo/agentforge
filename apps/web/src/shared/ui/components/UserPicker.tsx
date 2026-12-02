@@ -1,5 +1,4 @@
 import { useState, type ReactNode } from "react";
-import { Users } from "lucide-react";
 import { AccountAvatar } from "./AccountAvatar";
 import { Octicon } from "./Octicon";
 import { Popover, SearchInput } from "./index";
@@ -44,7 +43,7 @@ export function UserPicker(props: UserPickerProps) {
   const { items, value, placeholderLabel, ariaLabel, triggerIcon, onChange } = props;
   return <Popover className="af-picker af-user-picker" triggerClassName="af-button af-button--secondary af-picker__trigger"
     ariaLabel={ariaLabel} triggerAriaLabel={ariaLabel} fitViewport
-    trigger={<><span className="af-picker__icon" aria-hidden="true">{triggerIcon ?? <Users size={16} />}</span>
+    trigger={<><span className="af-picker__icon" aria-hidden="true">{triggerIcon ?? <Octicon name="people" size={16} />}</span>
       <span className="af-picker__label">{items.find(item => item.id === value)?.label ?? placeholderLabel}</span></>}>
     {dismiss => <UserPickerPanel {...props} onChange={next => { onChange(next); dismiss(); }} />}
   </Popover>;

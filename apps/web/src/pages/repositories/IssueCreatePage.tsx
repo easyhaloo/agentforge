@@ -3,7 +3,7 @@ import { subscribe as subscribeMarkdownPaste } from "@github/paste-markdown";
 import { createElement, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useBeforeUnload, useBlocker, useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Bookmark, Bold, Code, Hash, Heading, Italic, Link as LinkIcon, List, ListChecks, ListOrdered, Paperclip, Quote, Strikethrough } from "lucide-react";
+import { Octicon } from "../../shared/ui/components/Octicon";
 import { Button, Checkbox, Input, Modal, Popover, Tabs, TextArea } from "../../shared/ui";
 import { issuesAPI, type Issue, type UploadedIssueAttachment } from "../../shared/api/issues";
 import { APIError, translateError } from "../../shared/api/errors";
@@ -22,16 +22,16 @@ const bodyLimit = 65536;
 const attachmentLimit = 20;
 const emptyMetadata: IssueMetadata = { assignees: [], label_ids: [], milestone_id: "", issue_type: "", project_ids: [] };
 const formats = [
-  { key: "heading", icon: Heading, style: "header-2" },
-  { key: "bold", icon: Bold, style: "bold", shortcut: "b" },
-  { key: "italic", icon: Italic, style: "italic", shortcut: "i" },
-  { key: "strikethrough", icon: Strikethrough, style: "strikethrough" },
-  { key: "quote", icon: Quote, style: "quote", shortcut: "Period" },
-  { key: "code", icon: Code, style: "code", shortcut: "e" },
-  { key: "link", icon: LinkIcon, style: "link", shortcut: "k" },
-  { key: "bullet", icon: List, style: "unordered-list", shortcut: "Digit8" },
-  { key: "ordered", icon: ListOrdered, style: "ordered-list", shortcut: "Digit7" },
-  { key: "task", icon: ListChecks, style: "task-list" },
+  { key: "heading", icon: "heading", style: "header-2" },
+  { key: "bold", icon: "bold", style: "bold", shortcut: "b" },
+  { key: "italic", icon: "italic", style: "italic", shortcut: "i" },
+  { key: "strikethrough", icon: "strikethrough", style: "strikethrough" },
+  { key: "quote", icon: "quote", style: "quote", shortcut: "Period" },
+  { key: "code", icon: "code", style: "code", shortcut: "e" },
+  { key: "link", icon: "link", style: "link", shortcut: "k" },
+  { key: "bullet", icon: "list-unordered", style: "unordered-list", shortcut: "Digit8" },
+  { key: "ordered", icon: "list-ordered", style: "ordered-list", shortcut: "Digit7" },
+  { key: "task", icon: "tasklist", style: "task-list" },
 ] as const;
 
 type EditorTab = "write" | "preview";
@@ -358,21 +358,21 @@ export function IssueCreatePage({ organization, owner, repo, currentUser, onNoti
               className: "issue-composer__formats",
               for: "issue-new-body",
               "aria-label": t("issues.composer.formatting"),
-            }, [...formats.map(({ icon: Icon, key, style }) => (
+            }, [...formats.map(({ icon: iconName, key, style }) => (
               <Button key={key} type="button" variant="ghost" size="small" disabled={submitting || uploading}
                 title={t(`issues.composer.${key}`)} aria-label={t(`issues.composer.${key}`)} data-md-button={style}>
-                <Icon size={16} aria-hidden="true" />
+                <Octicon name={iconName} size={16} />
               </Button>
             )), <Button key="reference" type="button" variant="ghost" size="small" data-md-button="reference" disabled={submitting || uploading}
               title={t("issues.composer.reference")} aria-label={t("issues.composer.reference")}
               onClick={() => { if (bodyRef.current) completion.insertReference(bodyRef.current); }}>
-              <Hash size={16} aria-hidden="true" />
+              <Octicon name="hash" size={16} />
             </Button>])}
               <Button variant="ghost" size="small" disabled={submitting || uploading} aria-haspopup="dialog"
                 title={t("settings:savedReplies.title")} aria-label={t("settings:savedReplies.title")} onClick={() => {
                   const field = bodyRef.current;
                   if (field) setReplySelection({ start: field.selectionStart, end: field.selectionEnd });
-                }}><Bookmark size={16} aria-hidden="true" /></Button>
+                }}><Octicon name="bookmark" size={16} /></Button>
             </div>}
           </div>
           <div ref={panelRef} role="tabpanel" id="issue-composer-panel" aria-labelledby={`issue-composer-tab-${tab}`}
@@ -422,7 +422,7 @@ export function IssueCreatePage({ organization, owner, repo, currentUser, onNoti
             </div>
             <Button type="button" variant="ghost" size="small" disabled={submitting || uploading}
               onClick={() => fileRef.current?.click()}>
-              <Paperclip size={16} aria-hidden="true" /> {t("issues.composer.attachFiles")}
+              <Octicon name="paperclip" size={16} /> {t("issues.composer.attachFiles")}
             </Button></>}
             {uploading && <span role="status">{t("issues.composer.uploading")}</span>}
           </div>
