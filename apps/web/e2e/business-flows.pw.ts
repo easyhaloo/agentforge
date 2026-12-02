@@ -45,7 +45,7 @@ test("the organization project directory searches by name and number", async ({ 
   ] } }));
   await (await openNavigation(page)).getByRole("link", { name: "Projects", exact: true }).click();
   await expect(page).toHaveURL("/orgs/demo/projects");
-  const search = page.getByRole("searchbox", { name: "Search project name or number" });
+  const search = page.getByRole("textbox", { name: "Search project name or number" });
   const commerce = page.getByRole("link", { name: "Commerce", exact: true });
   const platform = page.getByRole("link", { name: "Core Platform", exact: true });
   await expect(commerce).toBeVisible();
@@ -104,5 +104,5 @@ test("application shell remains usable at a mobile viewport", async ({ page }) =
     document: document.documentElement.scrollWidth,
   }));
   expect(dimensions.document).toBeLessThanOrEqual(dimensions.viewport + 1);
-  await expect(page.getByRole("searchbox", { name: "Search project name or number" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Search project name or number" })).toBeVisible();
 });

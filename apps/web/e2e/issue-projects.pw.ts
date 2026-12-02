@@ -1,7 +1,85 @@
 import { randomUUID } from "node:crypto";
+import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { demoOrganization, installApiMocks } from "./support/api-mocks";
 import { selectOption } from "./support/select-option";
+
+for (const repository of [undefined, "easyhaloo/agentforge"]) {
+  test(`syncs ${repository ? "repository" : "organization"} project search, state, sort, and density`, async ({ page }) => {
+    if (repository) {
+      await page.setViewportSize({ width: 320, height: 844 });
+      await page.emulateMedia({ colorScheme: "dark" });
+    }
+    await installApiMocks(page);
+    const org = `/orgs/${demoOrganization.slug}`;
+    const index = repository ? `${org}/repositories/${repository}/projects` : `${org}/projects`;
+    const api = `/api/v1/organizations/${demoOrganization.id}/issue-projects`;
+    const projects = [
+      { id: "z", number: 1, name: "Zebra rollout", updated_at: "2026-12-01T01:00:00Z" },
+      { id: "a", number: 2, name: "Alpha launch", updated_at: "2026-11-30T01:00:00Z" },
+      { id: "r", number: 7, name: "Release roadmap", closed: true },
+    ];
+    await page.route(url => url.pathname === api, route => route.fulfill({ json: { items: projects } }));
+    const request = page.waitForRequest(req => new URL(req.url()).pathname === api);
+    await page.goto(index);
+    expect(new URL((await request).url()).searchParams.get("linked_repository")).toBe(repository ?? null);
+
+    const search = page.getByRole("textbox", { name: "Search project name or number" });
+    const list = page.getByRole("region", { name: "Project state" });
+    const rows = list.getByRole("link");
+    const sort = list.getByRole("button", { name: "Sort projects" });
+    const closed = list.getByRole("button", { name: /Closed/ });
+    await expect(rows).toHaveText(["Zebra rollout", "Alpha launch"]);
+    await expect(closed).toContainText("1");
+    const row = list.getByRole("listitem").first();
+    const compact = list.getByRole("button", { name: "Compact display density" });
+    const defaultDensity = list.getByRole("button", { name: "Default display density" });
+    await expect(defaultDensity).toHaveAttribute("aria-pressed", "true");
+    const defaultHeight = await row.evaluate(element => element.offsetHeight);
+    await compact.click();
+    await expect(compact).toHaveAttribute("aria-pressed", "true");
+    await expect(rows).toHaveText(["Zebra rollout", "Alpha launch"]);
+    expect(await row.evaluate(element => element.offsetHeight)).toBeLessThan(defaultHeight);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(page.viewportSize()?.width);
+    if (process.env.PROJECTS_LIST_SCREENSHOT_DIR) {
+      await page.screenshot({ path: join(process.env.PROJECTS_LIST_SCREENSHOT_DIR, repository ? "projects-repository-mobile-compact.png" : "projects-organization-compact.png"), animations: "disabled" });
+    }
+    await defaultDensity.click();
+    await expect(defaultDensity).toHaveAttribute("aria-pressed", "true");
+    expect(await row.evaluate(element => element.offsetHeight)).toBe(defaultHeight);
+    await sort.click();
+    const menu = page.getByRole("dialog", { name: "Sort projects" });
+    await expect(menu).toBeVisible();
+    if (repository) {
+      const bounds = await menu.boundingBox();
+      expect(bounds?.x).toBeGreaterThanOrEqual(0);
+      expect(bounds && bounds.x + bounds.width).toBeLessThanOrEqual(320);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    }
+    if (process.env.PROJECTS_LIST_SCREENSHOT_DIR) {
+      await page.screenshot({ path: join(process.env.PROJECTS_LIST_SCREENSHOT_DIR, repository ? "projects-repository-mobile.png" : "projects-organization.png"), animations: "disabled" });
+    }
+    await menu.getByRole("button", { name: "Project name", exact: true }).click();
+    await expect(sort).toBeFocused();
+    await expect(search).toHaveValue("sort:name");
+    await expect(rows).toHaveText(["Alpha launch", "Zebra rollout"]);
+
+    await closed.click();
+    await expect(search).toHaveValue("sort:name is:closed");
+    await expect(rows).toHaveText(["Release roadmap"]);
+    await search.fill("#2 is:open sort:name");
+    await expect(list.getByRole("button", { name: /Open/ })).toHaveAttribute("aria-pressed", "true");
+    await expect(rows).toHaveText(["Alpha launch"]);
+    expect(new URL(page.url()).searchParams.get("q")).toBe("#2 is:open sort:name");
+    await page.reload();
+    await expect(search).toHaveValue("#2 is:open sort:name");
+    await expect(rows).toHaveText(["Alpha launch"]);
+    await search.fill("release is:closed");
+    await expect(rows).toHaveText(["Release roadmap"]);
+    await search.fill("missing is:closed");
+    await expect(list.getByRole("status")).toHaveText("No projects match this search.");
+  });
+}
 
 test("opens project creation as a page, cancels, and retries a duplicate name", async ({ page }) => {
   await installApiMocks(page);
@@ -95,12 +173,13 @@ test("keeps project views and project actions usable on a narrow screen", async 
   }));
 
   await page.goto(index);
-  const closed = page.getByRole("button", { name: "Closed", exact: true });
+  const list = page.getByRole("region", { name: "Project state" });
+  const closed = list.getByRole("button", { name: "Closed 1", exact: true });
   await closed.click();
   await expect(closed).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("link", { name: "Last release" })).toBeVisible();
-  await page.getByRole("button", { name: "Open", exact: true }).click();
-  await page.getByRole("searchbox", { name: "Search project name or number" }).fill("#7");
+  await list.getByRole("button", { name: "Open 1", exact: true }).click();
+  await page.getByRole("textbox", { name: "Search project name or number" }).fill("#7");
   await page.getByRole("link", { name: project.name }).click();
 
   const views = page.getByRole("navigation", { name: "Project view" });
