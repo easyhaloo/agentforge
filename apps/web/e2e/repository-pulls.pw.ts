@@ -128,7 +128,7 @@ test("switches the target branch and exposes source branch actions", async ({ pa
   const update = branches.getByRole("button", { name: "Update source branch" });
   await expect(update).toBeEnabled();
   await update.hover();
-  await expect(page.getByRole("tooltip")).toHaveText("Update branch");
+  await expect(page.getByRole("tooltip", { name: "Update branch" })).toHaveText("Update branch");
   await page.screenshot({ path: testInfo.outputPath("branch-update.png"), animations: "disabled" });
   await update.click();
   await expect(page.getByRole("checkbox", { name: /Developer Certificate of Origin/ })).toBeFocused();
