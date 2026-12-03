@@ -14,6 +14,7 @@ Thanks for your interest in contributing! This guide covers the essentials; the 
 
 1. **Branch from `main`** using a descriptive name: `feature/<description>`, `fix/<description>`, or `refactor/<description>`.
 2. **Make focused changes.** Keep every changed line traceable to the task. Do not refactor, reformat, or "improve" unrelated code.
+   - Place new documentation according to the [documentation placement guide](AGENTS.md#documentation-placement-critical).
 3. **Verify before committing.**
    - For documentation-only changes, follow any changed relative links to verify they resolve and run `git diff --check`.
    - Frontend: `npm test` and `npm run build` (run inside `apps/web/`)
