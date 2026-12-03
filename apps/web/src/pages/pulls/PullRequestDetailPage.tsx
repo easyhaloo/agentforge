@@ -16,6 +16,7 @@ import { PullRequestIssueLinks } from "./PullRequestIssueLinks";
 import { PullRequestProjects } from "./PullRequestProjects";
 import { PullRequestFilesTab } from "./PullRequestFilesTab";
 import { PullMergeConfirmation } from "./PullMergeConfirmation";
+import { PullRequestBaseBranch, PullRequestSourceBranch } from "./PullRequestBranches";
 
 type Props = {
   organization: OrganizationSummary;
@@ -71,6 +72,17 @@ export function PullRequestDetailPage({ organization, repository, handle, pullNu
   const [branchDraft, setBranchDraft] = useState<{ revision: string; base: string; method: PullBranchMethod; signoff: boolean }>();
   const [branchError, setBranchError] = useState<{ key: string; message: string }>();
   const [branchUpdating, setBranchUpdating] = useState(false);
+  const branchUpdateRow = useRef<HTMLDivElement>(null);
+  const focusBranchUpdate = useRef(false);
+  const [baseError, setBaseError] = useState("");
+  const revealBranchUpdate = useCallback(() => {
+    const row = branchUpdateRow.current;
+    if (!focusBranchUpdate.current || !row) return;
+    focusBranchUpdate.current = false;
+    row.scrollIntoView({ block: "nearest" });
+    (row.querySelector<HTMLElement>("button:enabled, input:enabled") ?? row).focus({ preventScroll: true });
+  }, []);
+  useEffect(revealBranchUpdate, [tab, mergeConfirmKey, revealBranchUpdate]);
   const [workflowRetry, setWorkflowRetry] = useState(0);
   const current = changeset?.changeset.id === pullNumber && changeset.changeset.repository === repository && changeset.changeset.pull_request
     ? changeset : null;
@@ -235,6 +247,12 @@ export function PullRequestDetailPage({ organization, repository, handle, pullNu
     } finally { setBranchUpdating(false); }
   };
   const canManage = canWrite && (changeset.changeset.created_by === userID || ["owner", "admin"].includes(organization.role));
+  const branchProps = { repository, repositoryHref: repositoryPath(handle, repository) };
+  const switchBase = (branch: string) => {
+    if (actionBusy || !canManage || !activePull || branch === pr.base_branch) return;
+    void run(() => changesetAPI.updatePullRequestBase(organization.id, pullNumber, branch, changeset.version),
+      "pulls:branches.changeFailed", setBaseError, "pulls:branches.changeConflict");
+  };
   const currentTitle = changeset.changeset.title;
   const editedTitle = titleDraft?.value.trim() ?? "";
   const titleTooLong = [...editedTitle].length > 200;
@@ -378,13 +396,22 @@ export function PullRequestDetailPage({ organization, repository, handle, pullNu
         <span ref={stageBadge} tabIndex={-1} className={stateClass}>{stateLabel}</span>
         <span>
           <Trans t={t} i18nKey="pulls:detail.branchSummary" count={currentComparison?.data?.commits_truncated ? undefined : currentComparison?.data?.commits.length}
-            components={{
-              author: <strong>{memberName(changeset.changeset.created_by)}</strong>,
-              source: <code className="pull-branch">{pr.source_branch}</code>,
-              base: <code className="pull-branch">{pr.base_branch}</code>,
-            }}/>
+            components={{ author: <strong>{memberName(changeset.changeset.created_by)}</strong> }}/>
         </span>
+        <div className="pull-branch-pair" role="group" aria-label={t("pulls:branches.mergeDirection")}>
+          <PullRequestBaseBranch {...branchProps} organizationID={organization.id} branch={pr.base_branch} source={pr.source_branch}
+            busy={actionBusy} onSelect={canManage && activePull ? switchBase : undefined}/>
+          <Octicon name="arrow-left" size={16} className="pull-branch-direction" aria-hidden="true"/>
+          <PullRequestSourceBranch key={pr.source_branch} {...branchProps} branch={pr.source_branch} showUpdate={canWrite && activePull}
+            onUpdate={branchMethod && !actionBusy ? () => {
+              focusBranchUpdate.current = true;
+              if (tab !== "conversation") void navigate(pullRequestPath(handle, repository, pullNumber));
+              else if (mergeConfirmKey) setMergeConfirmKey(undefined);
+              else revealBranchUpdate();
+            } : undefined}/>
+        </div>
       </div>
+      {baseError && <p className="org-error" role="alert">{baseError}</p>}
     </header>
 
     {error && <div className="org-error" role="alert">{error}</div>}
@@ -459,7 +486,7 @@ export function PullRequestDetailPage({ organization, repository, handle, pullNu
                 <PullRequestWorkflowRows requiredWorkflows={checks} runs={checkRuns.filter(run => !checks.some(check => check.run_id === run.run_id))} runHref={runHref}/>
               </details>}
             </div>}
-            {branchUpdate && branchMethod && <div className="pull-gate-row">
+            {branchUpdate && branchMethod && <div className="pull-gate-row" ref={branchUpdateRow} tabIndex={-1}>
               <div className="pull-merge-gate-main">
                 <Octicon name="alert" size={20}/>
                 <div>

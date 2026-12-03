@@ -95,9 +95,9 @@
       "checks": "检查",
       "files": "文件变更"
     },
-    "branchSummary": "<author/> 提议将 <source/> 合并到 <base/>",
-    "branchSummary_one": "<author/> 提议将 <source/> 的 {{count}} 个提交合并到 <base/>",
-    "branchSummary_other": "<author/> 提议将 <source/> 的 {{count}} 个提交合并到 <base/>"
+    "branchSummary": "<author/> 发起了合并请求",
+    "branchSummary_one": "<author/> 提议合并 {{count}} 个提交",
+    "branchSummary_other": "<author/> 提议合并 {{count}} 个提交"
   },
   "conversation": {
     "threadResolved": "{{actor}} 于 {{date}} 解决了对话",
@@ -210,6 +210,20 @@
     "approve": "批准",
     "requestChanges": "请求变更",
     "commentOnly": "仅评论"
+  },
+  "branches": {
+    "mergeDirection": "目标分支 ← 源分支",
+    "switch": "切换分支",
+    "search": "查找分支…",
+    "empty": "没有匹配的分支。",
+    "loadFailed": "无法加载分支，请重新打开菜单重试。",
+    "changeFailed": "无法切换目标分支。",
+    "changeConflict": "拉取请求或分支已变更，请刷新后重试。",
+    "copy": "复制分支名",
+    "copied": "已复制分支名",
+    "update": "更新分支",
+    "updateSource": "更新源分支",
+    "updateUnavailable": "当前无法更新分支"
   },
   "branchUpdate": {
     "conflicts": "请在本地解决冲突，然后使用「更新修订」。",

@@ -1120,7 +1120,7 @@ export function Popover({
 }: {
   trigger: ReactNode; children: ReactNode | ((dismiss: () => void) => ReactNode);
   placement?: "bottom" | "top"; ariaLabel?: string; triggerAriaLabel?: string;
-  className?: string; triggerClassName?: string; triggerTitle?: string; role?: "dialog" | "menu" | "region";
+  className?: string; triggerClassName?: string; triggerTitle?: string; role?: "dialog" | "menu" | "region" | "tooltip";
   disabled?: boolean; align?: "start" | "end";
   dismissOnBlur?: boolean; fitViewport?: boolean; topLayer?: boolean; triggerMode?: "click" | "hover"; openDelayMs?: number; closeDelayMs?: number;
 }) {
@@ -1217,9 +1217,10 @@ export function Popover({
   }, [open, close, dismiss, fitViewport, floating, hover, placement, align]);
 
   const triggerAria = {
-    "aria-haspopup": role === "region" ? undefined : role,
-    "aria-controls": open ? contentId : undefined,
-    "aria-expanded": open,
+    "aria-haspopup": role === "region" || role === "tooltip" ? undefined : role,
+    "aria-controls": open && role !== "tooltip" ? contentId : undefined,
+    "aria-describedby": open && role === "tooltip" ? contentId : undefined,
+    "aria-expanded": role === "tooltip" ? undefined : open,
   };
   // Preserve explicit actions on hover triggers. Plain buttons open their card on activation.
   const triggerLabel = triggerAriaLabel ?? (role === "menu" ? ariaLabel : undefined);
@@ -1269,7 +1270,7 @@ export function Popover({
       {triggerElement}
       {open && <Wrapper ref={node => { contentRef.current = node; }} id={contentId} tabIndex={-1}
         className={`af-popover__content af-popover__content--${placement}`} role={role} popover={floating ? "manual" : undefined}
-        aria-label={ariaLabel ?? t("common:components.additionalOptions")}
+        aria-label={role === "tooltip" ? undefined : ariaLabel ?? t("common:components.additionalOptions")}
         onKeyDown={role === "menu" ? event => {
           if (event.key !== "Tab" || !event.shiftKey) return;
           event.preventDefault();

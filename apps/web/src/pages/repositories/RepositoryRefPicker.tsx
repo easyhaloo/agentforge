@@ -28,27 +28,28 @@ export function RepositoryRefPicker(props: Props) {
   </div>;
 }
 
-function RefPickerPanel({ refs, selected, dismiss, onSelect, allBranchesHref, allTagsHref }: Props & { dismiss: () => void }) {
-  const { t } = useTranslation("repositories");
+export function RefPickerPanel({ refs, selected, dismiss, onSelect, allBranchesHref, allTagsHref, branchesOnly = false, status }: Props & { dismiss: () => void; branchesOnly?: boolean; status?: string }) {
+  const { t } = useTranslation(["repositories", "pulls"]);
   const id = useId();
-  const [kind, setKind] = useState<RepositoryPreviewRef["kind"]>(selected?.kind ?? "branch");
+  const [kind, setKind] = useState<RepositoryPreviewRef["kind"]>(branchesOnly ? "branch" : selected?.kind ?? "branch");
   const [query, setQuery] = useState("");
   const search = query.trim().toLowerCase();
   const allHref = kind === "branch" ? allBranchesHref : allTagsHref;
   const matches = refs.items.filter(ref => ref.kind === kind && ref.name.toLowerCase().includes(search));
 
+  const searchLabel = t(branchesOnly ? "pulls:branches.search" : "refPicker.search");
   return <>
-    <h3 className="repo-ref-picker__title">{t("refPicker.title")}</h3>
-    <SearchInput type="search" className="repo-ref-picker__search" ariaLabel={t("refPicker.search")} placeholder={t("refPicker.search")}
+    <h3 className="repo-ref-picker__title">{t(branchesOnly ? "pulls:branches.switch" : "refPicker.title")}</h3>
+    <SearchInput type="search" className="repo-ref-picker__search" ariaLabel={searchLabel} placeholder={searchLabel}
       debounceMs={0} value={query} onChange={setQuery}/>
     <Button variant="ghost" size="small" className="repo-ref-picker__close" aria-label={t("preview.close")} onClick={dismiss}>
       <Octicon name="x" size={16}/>
     </Button>
-    <Tabs id={id} className="repo-ref-picker__tabs" ariaLabel={t("preview.refAriaLabel")} value={kind}
+    {!branchesOnly && <Tabs id={id} className="repo-ref-picker__tabs" ariaLabel={t("preview.refAriaLabel")} value={kind}
       onChange={value => setKind(value === "tag" ? "tag" : "branch")}
-      items={[{ key: "branch", label: t("refPicker.branches") }, { key: "tag", label: t("refPicker.tags") }]}/>
-    <div id={`${id}-panel`} className="repo-ref-picker__results" role="tabpanel" aria-labelledby={`${id}-tab-${kind}`}>
-      {matches.length === 0 ? <p role="status">{t("refPicker.empty")}</p> : <ul>
+      items={[{ key: "branch", label: t("refPicker.branches") }, { key: "tag", label: t("refPicker.tags") }]}/>}
+    <div id={`${id}-panel`} className="repo-ref-picker__results" role={branchesOnly ? undefined : "tabpanel"} aria-labelledby={branchesOnly ? undefined : `${id}-tab-${kind}`}>
+      {status || matches.length === 0 ? <p role="status">{status || t(branchesOnly ? "pulls:branches.empty" : "refPicker.empty")}</p> : <ul>
         {matches.map(ref => <li key={ref.name}>
           <Button variant="ghost" size="small" aria-current={ref.name === selected?.name && ref.kind === selected.kind ? "true" : undefined}
             onClick={() => { dismiss(); onSelect(ref); }}>

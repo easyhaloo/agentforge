@@ -95,9 +95,9 @@
       "checks": "Checks",
       "files": "Files changed"
     },
-    "branchSummary": "<author/> proposes merging <source/> into <base/>",
-    "branchSummary_one": "<author/> proposes merging {{count}} commit from <source/> into <base/>",
-    "branchSummary_other": "<author/> proposes merging {{count}} commits from <source/> into <base/>"
+    "branchSummary": "<author/> proposes a merge",
+    "branchSummary_one": "<author/> proposes merging {{count}} commit",
+    "branchSummary_other": "<author/> proposes merging {{count}} commits"
   },
   "conversation": {
     "threadResolved": "Resolved by {{actor}} on {{date}}",
@@ -210,6 +210,20 @@
     "approve": "Approve",
     "requestChanges": "Request changes",
     "commentOnly": "Comment"
+  },
+  "branches": {
+    "mergeDirection": "Target branch ← Source branch",
+    "switch": "Switch branches",
+    "search": "Find a branch…",
+    "empty": "No matching branches.",
+    "loadFailed": "Could not load branches. Reopen the menu to retry.",
+    "changeFailed": "Could not switch the target branch.",
+    "changeConflict": "The pull request or a branch changed. Reload the pull request and try again.",
+    "copy": "Copy branch name",
+    "copied": "Branch name copied",
+    "update": "Update branch",
+    "updateSource": "Update source branch",
+    "updateUnavailable": "Branch update unavailable"
   },
   "branchUpdate": {
     "conflicts": "Resolve the conflicts locally, then use Update revision.",

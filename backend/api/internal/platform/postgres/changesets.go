@@ -126,7 +126,7 @@ func updateChangeset(ctx context.Context, tx pgx.Tx, org string, c *delivery.Cha
 		($3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,NULLIF($17,''),$18,$19,$20,$21,$22,$23),
 		version=version+1,updated_at=now() WHERE organization_id=$1 AND id=$2
 		AND NOT EXISTS (SELECT 1 FROM delivery_pull_merge_intents WHERE organization_id=$1 AND changeset_id=$2)
-		RETURNING version,created_at,updated_at`, changesetValues(org, c)...).Scan(&stored.Version, &stored.CreatedAt, &stored.UpdatedAt)
+		RETURNING version,created_at,updated_at,pull_number`, changesetValues(org, c)...).Scan(&stored.Version, &stored.CreatedAt, &stored.UpdatedAt, &stored.PullNumber)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return delivery.StoredChangeset{}, ErrVersionConflict
 	}
