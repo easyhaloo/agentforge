@@ -15,7 +15,7 @@ Thanks for your interest in contributing! This guide covers the essentials; the 
 1. **Branch from `main`** using a descriptive name: `feature/<description>`, `fix/<description>`, or `refactor/<description>`.
 2. **Make focused changes.** Keep every changed line traceable to the task. Do not refactor, reformat, or "improve" unrelated code.
 3. **Verify before committing.**
-   - For documentation-only changes, follow any changed relative links to verify they resolve and run `git diff --check`.
+   - For documentation-only changes, follow any changed relative links to verify they resolve and run `git diff --check`. The pre-commit hook [`.husky/check-doc-placement`](.husky/check-doc-placement) enforces the [documentation placement rules](CLAUDE.md#documentation-placement-rules).
    - Frontend: `npm test` and `npm run build` (run inside `apps/web/`)
    - Backend: `go test ./...` and `go build ./cmd/server` (run inside `backend/api/`, needs `DATABASE_URL`)
 4. **Commit** with the format `type(scope): description` — for example, `fix(frontend): correct Revision identity binding in Evidence display`.
