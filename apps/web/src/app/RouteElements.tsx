@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { Link, Navigate, useLocation, useOutletContext, useParams, useRouteError, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { ChangesetCreatePage } from "../pages/changesets/ChangesetCreatePage";
 import { ChangesetDetailPage } from "../pages/changesets/ChangesetDetailPage";
 import { ChangesetsPage } from "../pages/changesets/ChangesetsPage";
 import { ReviewPage } from "../pages/review";
@@ -96,8 +97,14 @@ export function ProjectsRoute({ page }: { page: "list" | "create" | "detail" }) 
 
 export function ChangesetsRoute() {
   const { organization } = useOutletContext<OrganizationOutletContext>();
+  return <ChangesetsPage key={organization.id} organization={organization} />;
+}
+
+export function ChangesetCreateRoute() {
+  const { organization } = useOutletContext<OrganizationOutletContext>();
   const notify = useNotify();
-  return <ChangesetsPage key={organization.id} organization={organization} onNotify={notify} />;
+  const { search } = useLocation();
+  return <ChangesetCreatePage key={`${organization.id}:${search}`} organization={organization} onNotify={notify} />;
 }
 
 export function ChangesetDetailRoute({ tab }: { tab: ChangesetTab }) {

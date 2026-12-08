@@ -1,4 +1,50 @@
 @import "./commit-diff.css";
+.af-notification-viewport {
+  position: fixed;
+  z-index: var(--af-z-toast);
+  display: grid;
+  gap: 8px;
+  width: min(360px, calc(100vw - 32px));
+  pointer-events: none;
+}
+.af-notification-viewport--top-right { top: 16px; right: 16px; }
+.af-notification-viewport--top-left { top: 16px; left: 16px; }
+.af-notification-viewport--bottom-right { bottom: 16px; right: 16px; }
+.af-notification-viewport--bottom-left { bottom: 16px; left: 16px; }
+.af-notification {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-inline-end: 8px;
+  overflow: hidden;
+  border: 1px solid var(--borderColor-default);
+  border-radius: var(--radius-md);
+  background: var(--overlay-bgColor);
+  color: var(--fgColor-default);
+  box-shadow: var(--shadow-floating-medium);
+  font-size: 14px;
+  line-height: 1.5;
+  pointer-events: auto;
+}
+.af-notification--info { --notification-accent: var(--bgColor-accent-emphasis); }
+.af-notification--success { --notification-accent: var(--bgColor-success-emphasis); }
+.af-notification--warning { --notification-accent: var(--bgColor-attention-emphasis); }
+.af-notification--error { --notification-accent: var(--bgColor-danger-emphasis); }
+.af-notification__icon {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  flex: 0 0 40px;
+  background: var(--notification-accent);
+  color: var(--fgColor-onEmphasis);
+}
+.af-notification__content { flex: 1; min-width: 0; padding: 12px 0; overflow-wrap: anywhere; }
+.af-notification__content strong { display: block; font-weight: 600; }
+@media (prefers-reduced-motion: no-preference) {
+  .af-notification { animation: af-notification-in .18s ease-out; }
+  @keyframes af-notification-in { from { opacity: 0; transform: translateY(-5px); } }
+}
+
 .af-ui-root{--af-ui-font:inherit;font-family:var(--af-ui-font)}
 .af-button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:var(--control-md,32px);padding:0 12px;border:1px solid var(--button-default-border,var(--af-color-border));border-radius:var(--radius-md,6px);background:var(--button-default-bg,var(--af-color-surface-raised));color:var(--fgColor-default,var(--af-color-text));font-family:inherit;font-size:14px;font-weight:500;cursor:pointer;transition:background .12s,border-color .12s,opacity .12s}
 .af-button:hover:not(:disabled):where(:not(.af-action-row, .af-action-row > .af-button)){border-color:var(--af-color-primary);background:var(--af-color-surface-raised)}
@@ -11,10 +57,18 @@ a.af-button{text-decoration:none}
 .af-button--inactive{position:relative}
 .af-button--primary{border-color:var(--af-color-primary);background:var(--af-color-primary);color:var(--af-color-background)}
 .af-button--primary:hover:not(:disabled){background:var(--af-color-primary)}
-.af-button--danger{border-color:var(--af-color-border);background:var(--af-color-danger-subtle);color:var(--af-color-danger)}
-.af-button--ghost{border-color:transparent;background:transparent;color:var(--af-color-primary)}
+.af-button--danger:where(:not(.af-button--inactive)) { background: var(--button-default-bg); color: var(--button-danger-fg); }
+.af-button--danger:hover:not(:disabled, [aria-disabled="true"]) { border-color: var(--button-danger-bg-hover); background: var(--button-danger-bg-hover); color: var(--fgColor-onEmphasis); }
+.af-button--ghost:where(:not(.af-button--inactive)) { border-color: transparent; background: transparent; color: var(--fgColor-muted); }
+.af-button--ghost:hover:not(:disabled, [aria-disabled="true"]):where(:not(.af-action-row, .af-action-row > .af-button)) { border-color: transparent; background: var(--control-bg-hover); color: var(--fgColor-default); }
+.af-button--danger-ghost:where(:not(.af-button--inactive)) { border: 0; background: transparent; color: var(--fgColor-danger); box-shadow: none; }
+.af-button--danger-ghost:hover:not(:disabled, [aria-disabled="true"]) { background: var(--bgColor-danger-muted); color: var(--fgColor-danger); }
 .af-button--small{min-height:28px;padding:0 9px;font-size:10px}
 .af-button--large{min-height:40px;padding:0 16px;font-size:12px}
+.af-icon-button { flex: none; width: var(--control-md); padding: 0; }
+.af-icon-button.af-button--small { width: var(--control-sm); }
+.af-icon-button.af-button--large { width: var(--control-lg); }
+.af-icon-button:focus-visible { outline: 2px solid var(--focus-outlineColor); outline-offset: 2px; }
 .af-spinner{width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:af-spin .7s linear infinite}
 @keyframes af-spin{to{transform:rotate(360deg)}}
 .af-field{display:grid;gap:6px;min-width:0;color:var(--af-color-text);font-size:10px}

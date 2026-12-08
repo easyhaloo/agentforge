@@ -53,6 +53,7 @@
   --button-primary-border: rgba(240, 246, 252, 0.1);
   --button-danger-fg: #f85149;
   --button-danger-bg-hover: #da3633;
+  --control-transparent-bgColor-hover: var(--control-bg-hover);
   --control-bg-hover: rgba(101, 108, 118, 0.2);
   --underlineNav-borderColor-active: #f78166;
   --focus-outlineColor: #1f6feb;
@@ -139,7 +140,11 @@
   --af-z-dropdown: 5;
   --af-z-sticky: 6;
   --af-z-overlay: 10;
-  --af-z-toast: 20;
+  --af-z-toast: 70;
+  --overlay-bgColor: var(--bgColor-overlay);
+  --shadow-floating-medium: var(--shadow-overlay);
+  --bgColor-accent-emphasis: var(--borderColor-accent-emphasis);
+  --bgColor-attention-emphasis: #9a6700;
 }
 
 :root[data-theme="dark-dimmed"] {

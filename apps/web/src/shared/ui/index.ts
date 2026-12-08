@@ -1,3 +1,5 @@
+export { SplitButton, type SplitButtonProps } from "./components/SplitButton";
+export { RichPicker, type RichPickerOption, type RichPickerProps } from "./components/RichPicker";
 export { CommitDetailHeader } from "./components/CommitDetailHeader";
 export { CommitMessageCard } from "./components/CommitMessageCard";
 export { DiffExplorer, type DiffViewMode } from "./components/DiffExplorer";
@@ -15,6 +17,7 @@ export { CalendarPicker, type CalendarPickerProps } from "./components/CalendarP
 export { Octicon } from "./components/Octicon";
 export {
   Button,
+  IconButton,
   Input,
   Select,
   DatePicker,
@@ -30,6 +33,7 @@ export {
   Tabs,
   AsyncSelect,
   type ButtonProps,
+  type IconButtonProps,
   type ConfirmDialogProps,
   type TabsProps,
   type TabsItem,
@@ -132,3 +136,4 @@ export { ListFilterHeader, type ListFilterHeaderProps, type ListFilterStateTab }
 export { QualifierSearchBar, type QualifierSearchBarProps } from "./components/QualifierSearchBar";
 export { Pagination, type PaginationProps } from "./components/Pagination";
 export { DisplayDensityToggle, type DisplayDensity, type DisplayDensityToggleProps } from "./components/DisplayDensityToggle";
+export { MarkdownEditor, type MarkdownEditorProps } from "./components/MarkdownEditor";

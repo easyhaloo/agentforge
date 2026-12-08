@@ -375,3 +375,47 @@ func TestPullRequestCandidateCommitMessage(t *testing.T) {
 		})
 	}
 }
+
+// Moving the last base after preflight must not leave the first checkout advanced.
+func TestCoordinatedMergeRestoresEarlierCheckoutAndCanRetry(t *testing.T) {
+	p, git, commit := newCandidateStrategyRepo(t)
+	base := commit("contract", "old", "")
+	git("checkout", "-b", "topic")
+	head := commit("contract", "new", "")
+	git("checkout", "main")
+	repo := filepath.Join(p.Root, "org", "team", "repo")
+	other := filepath.Join(p.Root, "org", "team", "other")
+	git("clone", "--bare", "--local", repo, other)
+	var plans []TargetMergePlan
+	for _, slug := range []string{"team/repo", "team/other"} {
+		plans = append(plans, TargetMergePlan{ChangesetTarget: ChangesetTarget{Repository: slug, BaseBranch: "main", SourceBranch: "topic"}, Snapshot: RevisionTarget{Repository: slug, Ref: "topic", CommitSHA: head, BaseSHA: base}, Strategy: "merge-commit"})
+	}
+	prepare := func() ([]MergeTarget, func() error) {
+		t.Helper()
+		results, advance, err := p.PrepareTargetMerge(t.Context(), "org", plans)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return results, advance
+	}
+	_, advance := prepare()
+	gitTest(t, other, "update-ref", "refs/heads/main", head, base)
+	if err := advance(); !errors.Is(err, ErrWriteConflict) {
+		t.Fatalf("moved second base: %v", err)
+	}
+	if git("rev-parse", "main") != base || git("status", "--porcelain") != "" || git("show", "HEAD:contract") != "old" {
+		t.Fatal("first checkout was not restored cleanly")
+	}
+	if got := strings.TrimSpace(gitTest(t, other, "rev-parse", "main")); got != head {
+		t.Fatalf("overwrote concurrent change: %s", got)
+	}
+	gitTest(t, other, "update-ref", "refs/heads/main", base, head)
+	results, advance := prepare()
+	if err := advance(); err != nil {
+		t.Fatal(err)
+	}
+	retry, advance := prepare()
+	if err := advance(); err != nil || !slices.Equal(retry, results) {
+		t.Fatalf("retry returned %+v, %v; want %+v", retry, err, results)
+	}
+}

@@ -65,13 +65,16 @@ test("Changesets loads organization records, searches and persists a new changes
   await page.getByPlaceholder("Search ID, title or repository").fill("Browser test");
   await expect(baseline).toBeVisible();
   await page.getByPlaceholder("Search ID, title or repository").fill("");
-  // The list carries a repository filter as well, so the create form's select is matched exactly.
-  await selectOption(page, page.getByRole("combobox", { name: "Repository", exact: true }), /^easyhaloo\/agentforge \· main$/);
-  await page.getByRole("textbox", { name: "Title", exact: true }).fill("E2E persisted changeset");
+  await page.getByRole("link", { name: "New changeset" }).click();
+  await expect(page).toHaveURL(/\/orgs\/demo\/changesets\/new$/);
+  await page.getByRole("button", { name: /Source branch/ }).click();
+  await page.getByRole("option", { name: "release" }).click();
+  await page.getByRole("button", { name: "New changeset", exact: true }).click();
+  await page.getByRole("textbox", { name: "Add a title", exact: true }).fill("E2E persisted changeset");
   const createResponse = page.waitForResponse((response) => response.url().includes("/api/v1/organizations/org-demo/changesets") && response.request().method() === "POST");
-  await page.getByRole("button", { name: "New", exact: true }).click();
+  await page.getByRole("button", { name: "New changeset", exact: true }).click();
   expect((await createResponse).status()).toBe(201);
-  await expect(page.getByRole("cell").getByText("E2E persisted changeset")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "E2E persisted changeset" })).toBeVisible();
 });
 
 test("Organization role changes are sent to the API and reflected in the member table", async ({ page }) => {

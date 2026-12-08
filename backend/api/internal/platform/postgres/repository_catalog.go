@@ -133,7 +133,11 @@ const runRepository = `COALESCE(integration->>'repository', trigger_source->>'re
 
 func (s *Store) RepositoryActivities(ctx context.Context, org string) ([]delivery.RepositoryActivity, error) {
 	rows, err := s.pool.Query(ctx, `WITH changes AS (
-		SELECT repository, count(*) AS total FROM delivery_changesets WHERE organization_id=$1 GROUP BY repository
+		SELECT repository, count(*) AS total FROM (
+            SELECT repository, id FROM delivery_changesets WHERE organization_id=$1
+            UNION
+            SELECT repository, changeset_id FROM delivery_changeset_targets WHERE organization_id=$1
+        ) memberships GROUP BY repository
 	), actions AS (
 		SELECT `+runRepository+` AS repository, count(*) AS total FROM pipeline_runs WHERE organization_id=$1 GROUP BY 1
 	)

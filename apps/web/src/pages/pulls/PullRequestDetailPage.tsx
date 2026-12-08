@@ -100,7 +100,7 @@ export function PullRequestDetailPage({ organization, repository, handle, pullNu
     let live = true;
     void changesetAPI.getComparison(organization.id, pullNumber).then(data => {
       if (!live) return;
-      if (data.head_sha !== revisionHead || data.repository !== repository) {
+      if ("targets" in data || data.head_sha !== revisionHead || data.repository !== repository) {
         setComparison({ revisionKey, error: t("pulls:errors.comparisonChanged") });
         return;
       }

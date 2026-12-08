@@ -21,6 +21,7 @@ export const routeKeyByLabel: Record<string, string> = {
   "Pull request": "navigation:routes.pullRequest",
   "New Issue": "repositories:issues.newIssue",
   "Changesets": "navigation:routes.changesets",
+  "New changeset": "changesets:create.title",
   "Changeset": "navigation:routes.changeset",
   "Workspaces": "navigation:routes.workspaces",
   "Trails": "navigation:routes.trails",

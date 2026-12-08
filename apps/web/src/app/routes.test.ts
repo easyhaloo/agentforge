@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { matchPath, matchRoutes, type RouteObject } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import { itemHref, navigationItems } from "./navigation";
-import { repositoryNewPath } from "../shared/routing";
+import { changesetNewPath, repositoryNewPath } from "../shared/routing";
 import { routes } from "./routes";
 
 const sourceRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -129,6 +129,13 @@ describe("route table", () => {
     const legacy = leafOf("/orgs/demo/repositories/repo");
     expect(legacy?.params).toMatchObject({ org: "demo", repositorySlug: "repo" });
     expect(legacy?.route.handle).toEqual({ label: "Repository" });
+  });
+
+  it("matches the new changeset page before the changeset ID route", () => {
+    expect(changesetNewPath("demo team")).toBe("/orgs/demo%20team/changesets/new");
+    const leaf = leafOf(changesetNewPath("demo"));
+    expect(leaf?.params).toEqual({ org: "demo" });
+    expect(leaf?.route.handle).toEqual({ label: "New changeset" });
   });
 
   it("serves the changeset detail page under the organization", () => {

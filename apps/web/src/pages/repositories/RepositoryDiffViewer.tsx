@@ -94,6 +94,8 @@ function RepositoryDiffFileView({ file, id, collapsed, locked, onToggleFile, vie
 }) {
   const { t } = useTranslation("repositories");
   const path = getDiffFilePath(file);
+  const oldPath = file.renameFrom && unquotePath(file.renameFrom);
+  const heading = oldPath && oldPath !== path ? `${oldPath} → ${path}` : path;
   const [expanding, setExpanding] = useState(false);
   const [expandError, setExpandError] = useState(false);
   const displayedHunks = expandedHunks ?? file.hunks;
@@ -148,7 +150,7 @@ function RepositoryDiffFileView({ file, id, collapsed, locked, onToggleFile, vie
       query={query} separateGutters={Boolean(browser)} onExpand={!index && expand ? () => void expand() : undefined} expanding={expanding} expandLabel={t("diff.expandContext", { path })} {...interactions}/>
     : null);
   if (browser) {
-    return <FileDiffCard id={id} path={path} heading={file.renameFrom ? `${unquotePath(file.renameFrom)} → ${path}` : path}
+    return <FileDiffCard id={id} path={path} heading={heading}
       highlightEngine={highlightStatus} collapsed={collapsed} onToggle={() => onToggleFile?.(path)}
       onCopyPath={() => void browser.copyText(path, t("diff.pathCopied"))}
       modeChange={file.oldMode && file.newMode ? `${file.oldMode} → ${file.newMode}` : undefined}
@@ -165,8 +167,8 @@ function RepositoryDiffFileView({ file, id, collapsed, locked, onToggleFile, vie
     {id ? <details open={!collapsed}><summary aria-disabled={locked || undefined} onClick={onToggleFile && (event => {
       event.preventDefault();
       if (!locked) onToggleFile(path);
-    })}>{path}</summary>{hunks}</details> : <>
-      <h4>{file.header.replace(/^diff --git a\//, "").replace(/ b\//, " → ")}</h4>{hunks}
+    })}>{heading}</summary>{hunks}</details> : <>
+      <h4>{heading}</h4>{hunks}
     </>}
   </section>;
 }

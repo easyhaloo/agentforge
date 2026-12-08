@@ -171,23 +171,29 @@ test("register a repository, commit a Changeset revision and complete an Issue t
     const changeset = await test.step("CODE-02: create a Changeset, add main and open its initial Revision", async () => {
       await (await openNavigation(page)).getByRole("link", { name: "Changesets", exact: true }).click();
       const title = "Update README through WebIDE";
-      await page.getByLabel("Title", { exact: true }).fill(title);
-      const repositoryPicker = page.getByRole("combobox", { name: "Repository", exact: true });
-      await repositoryPicker.click();
-      await page.getByRole("option", { name: `${repository} · main`, exact: true }).click();
-      await expect(repositoryPicker).toContainText(repository);
+      // The redesigned list page now routes creation to the Compare → Create page, which always
+      // submits cross-repository targets. The WebIDE editing steps below require the legacy
+      // single-repository contract (a target changeset refuses web file commits), so create
+      // that changeset directly through the still-supported legacy API body.
       const creating = apiResponse(changesetsAPI, "POST");
-      await page.getByRole("button", { name: "New", exact: true }).click();
-      const response = await creating;
-      expect(response.status()).toBe(201);
-      const { changeset: created } = await response.json() as StoredChangeset;
-      expect(created.repository).toBe(repository);
-      await page.getByRole("link", { name: title, exact: true }).click();
+      const createdID = await page.evaluate(async ({ api, repository, title }) => {
+        const csrf = document.cookie.split("; ").find(part => part.startsWith("__Host-agentforge_csrf="));
+        const token = csrf ? decodeURIComponent(csrf.slice("__Host-agentforge_csrf=".length)) : "";
+        const response = await fetch(api, {
+          method: "POST", credentials: "include",
+          headers: { "Content-Type": "application/json", "X-CSRF-Token": token },
+          body: JSON.stringify({ repository, title }),
+        });
+        if (!response.ok) throw new Error(`changeset creation failed: ${response.status} ${await response.text()}`);
+        return ((await response.json()) as { changeset: { id: string } }).changeset.id;
+      }, { api: changesetsAPI, repository, title });
+      expect((await creating).status()).toBe(201);
+      await page.goto(`${base.origin}${organizationPath}/changesets/${createdID}`);
       const detailsURL = page.url();
       const sections = page.getByRole("navigation", { name: "Changeset sections" });
       await sections.getByRole("link", { name: "Revisions" }).click();
       await selectOption(page, page.getByRole("combobox", { name: "Branch or tag", exact: true }), "Branch · main");
-      const adding = apiResponse(`${changesetsAPI}/${created.id}/revisions`, "POST");
+      const adding = apiResponse(`${changesetsAPI}/${createdID}/revisions`, "POST");
       await page.getByRole("button", { name: "Add revision" }).click();
       const result = await adding;
       expect(result.status()).toBe(200);
@@ -200,7 +206,7 @@ test("register a repository, commit a Changeset revision and complete an Issue t
       await expect(source(page)).toHaveValue(initialContent);
       await expect(save(page)).toBeDisabled();
       await expect(page).toHaveURL(/path=README\.md/);
-      return { id: created.id, initialRevision: withRevision.revisions[0], detailsURL };
+      return { id: createdID, initialRevision: withRevision.revisions[0], detailsURL };
     });
 
     let committedSHA = "";

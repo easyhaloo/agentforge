@@ -85,6 +85,54 @@ describe("changeset API", () => {
     expect(fetchMock.mock.calls[0][0]).toBe("/api/v1/organizations/org-1/changesets?limit=20&offset=0");
   });
 
+  it("preserves the four-argument create body with a source branch", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response("{}", { status: 201 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await changesetAPI.create("org-1", "platform/api", "Harden sessions", "feature");
+
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+      repository: "platform/api", title: "Harden sessions", source_branch: "feature",
+    });
+  });
+
+  it.each([false, true])("sends only description and draft from options when draft is %s", async (draft) => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response("{}", { status: 201 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const options = { description: "Session fixes", draft, base_branch: "main", title: "Override" };
+
+    await changesetAPI.create("org-1", "platform/api", "Harden sessions", "feature", options);
+
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+      repository: "platform/api", title: "Harden sessions", source_branch: "feature", description: "Session fixes", draft,
+    });
+  });
+
+  it("keeps cross-repository creation, revision refresh, comparison and coordinated merge on their respective wire contracts", async () => {
+    const targets = [
+      { repository: "team/api", base_branch: "main", source_branch: "fix", expected_head_sha: "a".repeat(40) },
+      { repository: "team/web", base_branch: "stable", source_branch: "ui" },
+    ];
+    const body = { title: "Session fixes", targets, draft: true, description: "Both clients" };
+    const pins = targets.map(target => ({ repository: target.repository, ref: target.source_branch }));
+    const comparison = { targets: targets.map(target => ({ ...target, base_sha: "b".repeat(40), head_sha: "a".repeat(40), patch: "", commits: [], commits_truncated: false })) };
+    const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(Response.json(comparison)));
+    vi.stubGlobal("fetch", fetchMock);
+    await changesetAPI.create("org", body);
+    await changesetAPI.addRevision("org", "id", pins);
+    await changesetAPI.addRevision("org", "id", "fix");
+    await expect(changesetAPI.getComparison("org", "id")).resolves.toEqual(comparison);
+    await changesetAPI.previewTarget("org", targets[1], new AbortController().signal);
+    await changesetAPI.merge("org", "id");
+    const root = "/api/v1/organizations/org/changesets";
+    expect(fetchMock.mock.calls.map(([url, init]) => [url, init.method ?? "GET", init.body && JSON.parse(init.body)])).toEqual([
+      [root, "POST", body], [`${root}/id/revisions`, "POST", { targets: pins }],
+      [`${root}/id/revisions`, "POST", { ref: "fix" }], [`${root}/id/comparison`, "GET", undefined],
+      ["/api/v1/organizations/org/merge-preview", "POST", { repository: "team/web", target: "stable", sources: ["ui"] }],
+      [`${root}/id/merge`, "POST", {}],
+    ]);
+  });
+
   it("scopes list and create operations to the selected organization", async () => {
     const created = { changeset: { id: "cs-1", title: "Harden sessions", repository: "platform/api" }, status: "draft", version: 1 };
     const fetchMock = vi.fn()

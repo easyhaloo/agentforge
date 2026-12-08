@@ -42,12 +42,13 @@ var (
 )
 
 type Revision struct {
-	ID        ID        `json:"id"`
-	Ref       string    `json:"ref"`
-	CommitSHA string    `json:"commit_sha"`
-	ParentSHA string    `json:"parent_sha,omitempty"`
-	BaseSHA   string    `json:"base_sha,omitempty"`
-	CreatedAt time.Time `json:"created_at"`
+	Targets   []RevisionTarget `json:"targets,omitempty"`
+	ID        ID               `json:"id"`
+	Ref       string           `json:"ref"`
+	CommitSHA string           `json:"commit_sha"`
+	ParentSHA string           `json:"parent_sha,omitempty"`
+	BaseSHA   string           `json:"base_sha,omitempty"`
+	CreatedAt time.Time        `json:"created_at"`
 }
 
 type Evaluation struct {
@@ -81,12 +82,13 @@ type Review struct {
 }
 
 type Merge struct {
-	ID         ID        `json:"id"`
-	RevisionID ID        `json:"revision_id"`
-	Actor      string    `json:"actor"`
-	TargetRef  string    `json:"target_ref"`
-	CommitSHA  string    `json:"commit_sha"`
-	CreatedAt  time.Time `json:"created_at"`
+	Targets    []MergeTarget `json:"targets,omitempty"`
+	ID         ID            `json:"id"`
+	RevisionID ID            `json:"revision_id"`
+	Actor      string        `json:"actor"`
+	TargetRef  string        `json:"target_ref"`
+	CommitSHA  string        `json:"commit_sha"`
+	CreatedAt  time.Time     `json:"created_at"`
 }
 
 type PRComment struct {
@@ -121,22 +123,25 @@ type AuditEvent struct {
 }
 
 type Changeset struct {
-	ID                ID           `json:"id"`
-	CreatedBy         string       `json:"created_by"`
-	Repository        string       `json:"repository"`
-	Title             string       `json:"title"`
-	SourceBranch      string       `json:"source_branch,omitempty"`
-	Closed            bool         `json:"closed,omitempty"`
-	ClosedAt          *time.Time   `json:"closed_at,omitempty"`
-	ClosedBy          string       `json:"closed_by,omitempty"`
-	RequiredApprovals int          `json:"required_approvals,omitempty"`
-	Revisions         []Revision   `json:"revisions"`
-	Evaluations       []Evaluation `json:"evaluations"`
-	Evidence          []Evidence   `json:"evidence"`
-	Reviews           []Review     `json:"reviews"`
-	Merge             *Merge       `json:"merge,omitempty"`
-	PullRequest       *PullRequest `json:"pull_request,omitempty"`
-	Audit             []AuditEvent `json:"audit"`
+	Targets           []ChangesetTarget `json:"targets"`
+	Description       string            `json:"description"`
+	Draft             bool              `json:"draft"`
+	ID                ID                `json:"id"`
+	CreatedBy         string            `json:"created_by"`
+	Repository        string            `json:"repository"`
+	Title             string            `json:"title"`
+	SourceBranch      string            `json:"source_branch,omitempty"`
+	Closed            bool              `json:"closed,omitempty"`
+	ClosedAt          *time.Time        `json:"closed_at,omitempty"`
+	ClosedBy          string            `json:"closed_by,omitempty"`
+	RequiredApprovals int               `json:"required_approvals,omitempty"`
+	Revisions         []Revision        `json:"revisions"`
+	Evaluations       []Evaluation      `json:"evaluations"`
+	Evidence          []Evidence        `json:"evidence"`
+	Reviews           []Review          `json:"reviews"`
+	Merge             *Merge            `json:"merge,omitempty"`
+	PullRequest       *PullRequest      `json:"pull_request,omitempty"`
+	Audit             []AuditEvent      `json:"audit"`
 }
 
 func NewChangeset(id ID, repository, title, actor string, now time.Time) (*Changeset, error) {
@@ -160,6 +165,9 @@ func (c *Changeset) AddRevision(id ID, ref, actor string, now time.Time) error {
 }
 
 func (c *Changeset) AddGitRevision(id ID, ref, commitSHA, parentSHA, actor string, now time.Time) error {
+	if c == nil || len(c.Targets) != 0 {
+		return ErrInvalidInput
+	}
 	return c.addGitRevision(id, ref, commitSHA, parentSHA, actor, now, false)
 }
 
@@ -167,6 +175,9 @@ func (c *Changeset) AddGitRevision(id ID, ref, commitSHA, parentSHA, actor strin
 // An event-derived ID and the current SHA make journal replay idempotent.
 // A legacy PR whose target disappeared may have no base to pin.
 func (c *Changeset) ApplyPushedRevision(id ID, branch string, source GitRevision, baseSHA, actor string, now time.Time) error {
+	if c == nil || len(c.Targets) != 0 {
+		return ErrInvalidInput
+	}
 	if current, ok := c.CurrentRevision(); ok && current.CommitSHA == source.CommitSHA {
 		return nil
 	}
@@ -323,10 +334,8 @@ func (c *Changeset) AssignReview(id, revisionID ID, reviewer, actor, comment str
 	if c == nil || id == "" || reviewer == "" || actor == "" || reviewer == c.CreatedBy {
 		return ErrInvalidInput
 	}
-	if c.PullRequest != nil {
-		if c.PullRequest.Draft {
-			return ErrDraftPullRequest
-		}
+	if c.isDraft() {
+		return ErrDraftPullRequest
 	}
 	if err := c.closedError(); err != nil {
 		return err
@@ -377,6 +386,9 @@ func (c *Changeset) DecideReview(id ID, approved bool, reviewer, comment string,
 			return ErrReviewForbidden
 		}
 		if approved {
+			if c.isDraft() {
+				return ErrDraftPullRequest
+			}
 			if !c.hasPassedEvaluation(review.RevisionID) {
 				return ErrEvaluationRequired
 			}
@@ -395,16 +407,22 @@ func (c *Changeset) DecideReview(id ID, approved bool, reviewer, comment string,
 }
 
 func (c *Changeset) CompleteMerge(id ID, actor, targetRef, commitSHA string, now time.Time) error {
-	if c == nil || id == "" || actor == "" || targetRef == "" || commitSHA == "" {
+	if c == nil || len(c.Targets) != 0 || id == "" || actor == "" || targetRef == "" || commitSHA == "" {
 		return ErrInvalidInput
 	}
 	if err := c.ValidateMerge(); err != nil {
 		return err
 	}
-	revisionID := c.currentRevisionID()
-	c.Merge = &Merge{ID: id, RevisionID: revisionID, Actor: actor, TargetRef: targetRef, CommitSHA: commitSHA, CreatedAt: now}
-	c.record(actor, "merge.completed", id, "succeeded", now)
+	c.completeMerge(id, actor, targetRef, commitSHA, nil, now)
 	return nil
+}
+
+func (c *Changeset) completeMerge(id ID, actor, targetRef, commitSHA string, targets []MergeTarget, now time.Time) {
+	c.Merge = &Merge{ID: id, RevisionID: c.currentRevisionID(), Actor: actor, TargetRef: targetRef, CommitSHA: commitSHA, Targets: targets, CreatedAt: now}
+	for _, target := range targets {
+		c.record(actor, "merge.target_completed", ID(target.Repository), target.MergeCommitSHA, now)
+	}
+	c.record(actor, "merge.completed", id, "succeeded", now)
 }
 
 func (c *Changeset) requireCurrent(revisionID ID) error {
@@ -498,18 +516,23 @@ func (c *Changeset) ValidateMerge() error {
 	if c.Merge != nil {
 		return ErrAlreadyMerged
 	}
-	if c.PullRequest != nil {
-		if c.PullRequest.Draft {
-			return ErrDraftPullRequest
-		}
+	if c.isDraft() {
+		return ErrDraftPullRequest
 	}
 	if err := c.closedError(); err != nil {
 		return err
 	}
-	revisionID := c.currentRevisionID()
-	if revisionID == "" {
+	revision, ok := c.CurrentRevision()
+	if !ok || revision.ID == "" || len(revision.Targets) != len(c.Targets) {
 		return ErrRevisionNotCurrent
 	}
+	for i, target := range c.Targets {
+		pin := revision.Targets[i]
+		if pin.Repository != target.Repository || strings.TrimPrefix(pin.Ref, "refs/heads/") != target.SourceBranch {
+			return ErrRevisionNotCurrent
+		}
+	}
+	revisionID := revision.ID
 	if !c.hasPassedEvaluation(revisionID) {
 		return ErrEvaluationRequired
 	}
@@ -538,35 +561,41 @@ func (c *Changeset) SetPullRequestTitle(title, actor string, now time.Time) erro
 	return nil
 }
 
-// SetDraftState marks a pull request as draft. Only the author, owner or admin can transition.
-func (c *Changeset) SetDraftState(actor string, now time.Time) error {
-	if c == nil || c.PullRequest == nil {
-		return ErrInvalidInput
+func (c *Changeset) isDraft() bool {
+	if c.PullRequest != nil {
+		return c.PullRequest.Draft
 	}
-	if c.Merge != nil {
-		return ErrAlreadyMerged
-	}
-	if c.PullRequest.Draft {
-		return nil // already draft, no-op
-	}
-	c.PullRequest.Draft = true
-	c.record(actor, "pull_request.draft", c.ID, "succeeded", now)
-	return nil
+	return c.Draft
 }
 
-// SetReadyState marks a pull request as ready (not draft). Only the author, owner or admin can transition.
+func (c *Changeset) SetDraftState(actor string, now time.Time) error {
+	return c.setDraft(true, actor, now)
+}
+
 func (c *Changeset) SetReadyState(actor string, now time.Time) error {
-	if c == nil || c.PullRequest == nil {
+	return c.setDraft(false, actor, now)
+}
+
+func (c *Changeset) setDraft(draft bool, actor string, now time.Time) error {
+	if c == nil || actor == "" {
 		return ErrInvalidInput
 	}
 	if c.Merge != nil {
 		return ErrAlreadyMerged
 	}
-	if !c.PullRequest.Draft {
-		return nil // already ready, no-op
+	if c.isDraft() == draft {
+		return nil
 	}
-	c.PullRequest.Draft = false
-	c.record(actor, "pull_request.ready", c.ID, "succeeded", now)
+	kind, action := "changeset", "ready"
+	if draft {
+		action = "draft"
+	}
+	if c.PullRequest != nil {
+		kind = "pull_request"
+		c.PullRequest.Draft = draft
+	}
+	c.Draft = draft
+	c.record(actor, kind+"."+action, c.ID, "succeeded", now)
 	return nil
 }
 

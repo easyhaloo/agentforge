@@ -5,8 +5,8 @@ import { useTranslation } from "react-i18next";
 import { repositoryAPI, type AccountContext, type OrganizationSummary, type RepositoryVisibility } from "../../shared/api/identity";
 import { APIError, translateError } from "../../shared/api/errors";
 import { organizationHandle, orgPath, repositoryPath } from "../../shared/routing";
-import { Button, Checkbox, Input, Select, Switch } from "../../shared/ui";
-import { RepositoryCreatePicker } from "./RepositoryCreatePicker";
+import { Button, Checkbox, Input, RichPicker, Select, Switch } from "../../shared/ui";
+import "../../styles/create-form.css";
 import { canManageRepository } from "./repositoryPermissions";
 import "./repositories.css";
 
@@ -112,7 +112,7 @@ export function RepositoryCreatePage({ organization, account, onNotify }: Props)
                 {registering ? <Input label={t("create.ownerLabel")} aria-label={t("create.ownerLabel")} value={namespace} autoComplete="off" required
                   onChange={event => setNamespace(event.target.value)} error={attempted && !namespaceValid ? t("create.ownerError") : ""} /> :
                   <div className="af-field repo-create-owner"><span className="af-field__label" aria-hidden="true">{t("create.ownerLabel")}</span>
-                  <RepositoryCreatePicker label={t("create.ownerLabel")} value={owner?.id ?? ""} onChange={setOwnerID}
+                  <RichPicker label={t("create.ownerLabel")} value={owner?.id ?? ""} onChange={setOwnerID}
                     heading={t("create.chooseOwner")} searchLabel={t("create.searchOwners")} emptyLabel={t("create.noOwners")}
                     options={owners.map(item => ({ value: item.id, label: item.personal ? account.display_name : item.name,
                       description: t(item.personal ? "create.personalAccount" : "create.organizationAccount"),
@@ -148,7 +148,7 @@ export function RepositoryCreatePage({ organization, account, onNotify }: Props)
                 <div className="repo-create-configuration">
                   <div className="repo-create-option repo-create-visibility">
                     <div><strong>{t("create.visibilityLabel")}</strong><p>{t("create.visibilityHelp")}</p></div>
-                    <RepositoryCreatePicker align="end" label={t("create.visibilityLabel")} value="private" onChange={() => {}} heading={t("create.chooseVisibility")}
+                    <RichPicker align="end" label={t("create.visibilityLabel")} value="private" onChange={() => {}} heading={t("create.chooseVisibility")}
                       options={[
                         { value: "private", label: t("create.private"), icon: <Octicon name="lock" size={16}/>, description: t("create.privateHelp") },
                         { value: "public", label: t("create.public"), icon: <Octicon name="globe" size={16}/>, description: t("create.publicUnavailable"), disabled: true },
@@ -167,14 +167,14 @@ export function RepositoryCreatePage({ organization, account, onNotify }: Props)
                       checked={readme} onChange={event => setReadme(event.target.checked)} />
                     <div className="repo-create-option">
                       <div><strong>{t("create.gitignoreLabel")}</strong><p>{t("create.gitignoreHelp")}</p></div>
-                      <RepositoryCreatePicker align="end" label={t("create.gitignoreLabel")} value={gitignore} onChange={setGitignore}
+                      <RichPicker align="end" label={t("create.gitignoreLabel")} value={gitignore} onChange={setGitignore}
                         searchLabel={t("create.searchTemplates")} emptyLabel={t("create.noTemplates")} options={[
                           { value: "", label: t("create.noGitignore") }, { value: "node", label: "Node" }, { value: "python", label: "Python" }, { value: "go", label: "Go" },
                         ]} />
                     </div>
                     <div className="repo-create-option">
                       <div><strong>{t("create.licenseLabel")}</strong><p>{t("create.licenseHelp")}</p></div>
-                      <RepositoryCreatePicker align="end" label={t("create.licenseLabel")} value={license} onChange={setLicense}
+                      <RichPicker align="end" label={t("create.licenseLabel")} value={license} onChange={setLicense}
                         options={[{ value: "", label: t("create.noLicense") }, { value: "mit", label: "MIT" }]} />
                     </div>
                   </div>}

@@ -110,6 +110,7 @@
 | Saved replies | `/settings/saved-replies` | Account-scoped saved replies (live API) |
 | UI Components | `/dev/ui` | UI showcase, including the browser-local Self-healing delivery demo |
 | Changesets | `/orgs/:org/changesets` | Changeset workspace (live API) |
+| | `/orgs/:org/changesets/new` | Create a Changeset for a registered repository |
 | | `/orgs/:org/changesets/:id/files` | Read-only diff for the active Changeset revision |
 | Trails | `/orgs/:org/trails` | Changeset workspace (alias) |
 | Review | `/orgs/:org/review` | Changeset workspace (alias) |

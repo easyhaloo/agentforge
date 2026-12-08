@@ -31,6 +31,33 @@ describe("changeset list table", () => {
     expect(html).toContain("CS-1");
   });
 
+  it("shortens the ID, formats the revision in monospace, and hides its internal ref", () => {
+    const id = "12345678abcdef9012345678abcdef90";
+    const item = stored(id, "Tracked change");
+    const ref = `refs/agentforge/changesets/${id}/a`.padEnd(105, "a");
+    item.changeset.revisions.push({ id: "r1", ref, commit_sha: "0123456789ab".padEnd(40, "c"), created_at: item.created_at });
+
+    const html = renderTable([item]);
+    expect(html).toContain(`<small class="mono" title="${id}">12345678</small>`);
+    expect(html).toContain('<span class="mono">0123456789ab</span>');
+    expect(html).not.toContain(ref);
+    expect(changesetRows([item])[0]?.source).toBeUndefined();
+    item.changeset.source_branch = "release";
+    expect(changesetRows([item])[0]?.source).toBe("release");
+  });
+
+  it("shows the primary target, a repository count, branch pairs and the current joint revision", () => {
+    const item = stored("CS-1", "Ship both");
+    item.changeset.targets = [{ repository: "team/repo", base_branch: "stable", source_branch: "fix" }];
+    item.changeset.revisions.push({ id: "r1", ref: "fix", commit_sha: "a".repeat(40), created_at: item.created_at });
+    expect(renderTable([item])).not.toContain("+1 repo");
+    item.changeset.targets.push({ repository: "team/web", base_branch: "main", source_branch: "client" });
+    const html = renderTable([item]);
+    expect(html).toContain("+1 repo");
+    expect(html).toContain('title="team/repo: stable ← fix\nteam/web: main ← client"');
+    expect(html).toContain("r1 · aaaaaaaaaaaa");
+  });
+
   it("does not filter the rows in the browser: the server decides what a list contains", () => {
     const items = [stored("CS-1", "Row the server sent"), stored("CS-2", "Another row")];
     expect(changesetRows(items)).toHaveLength(items.length);
@@ -43,7 +70,7 @@ describe("changeset list table", () => {
 
     const html = renderTable([item]);
 
-    expect(html).toContain('<span class="status muted">Draft</span>');
+    expect(html).toContain('<span class="af-label">Draft</span>');
     expect(html).not.toContain("Merged");
   });
 });

@@ -1,0 +1,9 @@
+.af-split-button { max-width: 100%; }
+.af-split-button > .af-button { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.af-split-button .af-popover__trigger {
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  border-inline-start-color: color-mix(in srgb, white 32%, var(--af-color-action));
+  padding-inline: 8px;
+}
+.af-split-button .af-popover__content { inset-inline: auto 0; min-width: 0; width: min(16rem, calc(100vw - 32px)); padding: 4px; }
+.af-split-button [aria-checked="false"] .af-action-list__icon { visibility: hidden; }

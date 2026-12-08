@@ -246,14 +246,14 @@ func (d DeliveryDependencies) updatePullRequestBranch(w http.ResponseWriter, r *
 		return
 	}
 	writer, ok := d.Repository.(interface {
-		UpdatePullSource(context.Context, string, *delivery.Changeset, int64, func() error) (delivery.StoredChangeset, error)
+		UpdateWithGitAdvance(context.Context, string, *delivery.Changeset, int64, func() error) (delivery.StoredChangeset, error)
 	})
 	if !ok {
 		writeProblem(w, 503, "Branch update unavailable", "The changeset store cannot coordinate branch updates")
 		return
 	}
 	advanced := false
-	updated, err := writer.UpdatePullSource(ctx, org, c, stored.Version, func() error {
+	updated, err := writer.UpdateWithGitAdvance(ctx, org, c, stored.Version, func() error {
 		err := git.UpdatePullSource(ctx, org, repo, delivery.PinnedRef{Ref: pull.SourceBranch, SHA: source.CommitSHA}, delivery.PinnedRef{Ref: pull.BaseBranch, SHA: base.CommitSHA}, next.CommitSHA)
 		advanced = err == nil
 		return err

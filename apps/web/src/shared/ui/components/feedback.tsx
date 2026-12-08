@@ -9,6 +9,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 
+import { IconButton } from "./index";
 import { Octicon, type OcticonName } from "./Octicon";
 
 export type FeedbackStatus = "info" | "success" | "warning" | "error";
@@ -190,7 +191,7 @@ export function NotificationProvider({
   return (
     <NotificationContext.Provider value={{ notify, dismiss }}>
       {children}
-      <div className={`af-notification-viewport af-notification-viewport--${placement}`} aria-label={t("common:components.notifications")}>
+      <div className={`af-notification-viewport af-notification-viewport--${placement}`} role="region" aria-label={t("common:components.notifications")}>
         {items.map((item) => (
           <div key={item.id} className={`af-notification af-notification--${item.status ?? "info"}`} role={item.status === "error" ? "alert" : "status"}>
             <span className="af-notification__icon" aria-hidden="true"><Octicon name={feedbackIcons[item.status ?? "info"]} /></span>
@@ -198,7 +199,7 @@ export function NotificationProvider({
               {item.title && <strong>{item.title}</strong>}
               <div>{item.message}</div>
             </div>
-            <button type="button" aria-label={t("common:components.dismissNotification")} onClick={() => dismiss(item.id)}><Octicon name="x" /></button>
+            <IconButton icon="x" size="small" aria-label={t("common:components.dismissNotification")} onClick={() => dismiss(item.id)} />
           </div>
         ))}
       </div>

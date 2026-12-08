@@ -15,6 +15,7 @@ import {
   BranchChip,
   Button,
   ButtonGroup,
+  SplitButton,
   Checkbox,
   ChangesetHovercard,
   ChecksBadge,
@@ -43,11 +44,14 @@ import {
   ListFilterHeader,
   Pagination,
   QualifierSearchBar,
+  RichPicker,
+  MarkdownEditor,
   parseSearchQuery,
   setSearchQualifier,
   Form,
   FormItem,
   Input,
+  IconButton,
   Label,
   LatestCommitBar,
   Loading,
@@ -112,6 +116,8 @@ export function UIShowcasePage() {
 }
 
 function UIShowcaseContent() {
+  const [draft, setDraft] = useState(false);
+  const [markdown, setMarkdown] = useState("");
   const [demoDiffCollapsed, setDemoDiffCollapsed] = useState(false);
   const { t } = useTranslation();
   const { notify } = useNotification();
@@ -133,6 +139,7 @@ function UIShowcaseContent() {
   const [diffViewMode, setDiffViewMode] = useState<"unified" | "split">("unified");
 
   const [inputValue, setInputValue] = useState("agentforge-core");
+  const [branch, setBranch] = useState("main");
   const [environment, setEnvironment] = useState("staging");
   const [date, setDate] = useState("2026-11-17");
   const [dateRange, setDateRange] = useState({ start: "2026-11-01", end: "2026-11-17" });
@@ -328,7 +335,7 @@ function UIShowcaseContent() {
               </BorderBoxHeader>
               <BorderBoxRow style={{ justifyContent: "space-between" }}>
                 <span>Archive or permanently delete this workspace</span>
-                <Button size="small" variant="danger" onClick={() => setConfirmOpen(true)}>Delete</Button>
+                <Button size="small" variant="danger" onClick={() => setConfirmOpen(true)}>{t("common:actions.delete")}</Button>
               </BorderBoxRow>
             </BorderBox>
           </div>
@@ -413,7 +420,13 @@ function UIShowcaseContent() {
 
       <section className="af-showcase-section">
         <div className="af-showcase-section__heading"><div><h3>Actions</h3><p>Consistent button hierarchy and feedback states.</p></div></div>
-        <div className="af-showcase-row"><Button variant="primary">Primary action</Button><Button>Secondary</Button><Button variant="ghost">Ghost</Button><Button variant="danger">Danger</Button><Button loading>Saving</Button><Button disabled>Disabled</Button></div>
+        <div className="af-showcase-row"><Button variant="primary">Primary action</Button><Button>Secondary</Button><Button variant="ghost">Ghost</Button><IconButton variant="danger-ghost" icon="trash" aria-label={t("common:actions.delete")} onClick={() => setConfirmOpen(true)} /><Button loading>Saving</Button><Button disabled>Disabled</Button></div>
+        <form onSubmit={event => { event.preventDefault(); notify({ message: t(draft ? "changesets:create.draft" : "changesets:create.title") }); }}>
+          <SplitButton ariaLabel={t("changesets:create.mode")} value={draft} onChange={setDraft} options={[
+            { value: false, label: t("changesets:create.title") },
+            { value: true, label: t("changesets:create.draft"), description: t("changesets:create.draftHelp") },
+          ]} />
+        </form>
       </section>
 
       <section className="af-showcase-section">
@@ -423,6 +436,8 @@ function UIShowcaseContent() {
             <FormItem><Input label="Workspace name" value={inputValue} onChange={(event) => setInputValue(event.target.value)} hint="Unique name within your organization" /></FormItem>
             <FormItem><Input label="Invalid example" value="bad value" readOnly error="Only letters, numbers and hyphens are allowed" /></FormItem>
             <FormItem><Select label="Environment" value={environment} onChange={(event) => setEnvironment(event.target.value)} options={environmentOptions} /></FormItem>
+            <FormItem><RichPicker label={t("changesets:create.branchLabel")} searchLabel={t("changesets:create.searchBranches")}
+              value={branch} onChange={setBranch} options={["main", "release"].map(value => ({ value, label: value, icon: <Octicon name="git-branch" /> }))} /></FormItem>
             <FormItem><DatePicker label="Release date" value={date} onChange={(event) => setDate(event.target.value)} /></FormItem>
             <FormItem><DateRangePicker start={dateRange.start} end={dateRange.end} onChange={setDateRange} /></FormItem>
             <FormItem><AsyncSelect value={team} onChange={setTeam} loadOptions={loadTeamOptions} placeholder="Find a team..." /></FormItem>
@@ -450,6 +465,7 @@ function UIShowcaseContent() {
         <div className="af-showcase-section__heading"><div><h3>Extended form controls</h3><p>Accessible password, numeric, multiline, choice and toggle inputs.</p></div></div>
         <div className="af-showcase-grid">
           <Form>
+            <FormItem><MarkdownEditor label={t("changesets:composer.descriptionLabel")} value={markdown} onChange={setMarkdown} /></FormItem>
             <FormItem><TextArea label="Description" rows={3} defaultValue="A reusable workspace for agent-driven development." hint="Keep descriptions concise and actionable." /></FormItem>
             <FormItem><PasswordInput label="API token" value={password} onChange={(event) => setPassword(event.target.value)} hint="Visibility can be toggled without changing the value." autoComplete="new-password" /></FormItem>
             <FormItem><NumberInput label="Worker replicas" min={1} max={20} step={1} value={replicas} onChange={(event) => setReplicas(Number(event.target.value))} /></FormItem>
@@ -571,12 +587,13 @@ function UIShowcaseContent() {
             </div>
           </div>
           <div className="af-showcase-card">
-            <h4>Notifications</h4>
-            <p>Use the global provider for short-lived operation feedback.</p>
+            <h4>{t("components.notifications")}</h4>
             <div className="af-showcase-row">
-              <Button onClick={() => notify({ status: "success", title: "Saved", message: "Workspace settings were updated." })}>Success</Button>
-              <Button onClick={() => notify({ status: "warning", title: "Attention", message: "A worker is using most of its memory." })}>Warning</Button>
-              <Button onClick={() => notify({ status: "error", title: "Request failed", message: "The service could not be reached." })}>Error</Button>
+              {(["info", "success", "warning", "error"] as const).map(status => (
+                <Button key={status} onClick={() => notify({ status, title: t(`status.${status}`), message: t(`toastDemo.${status}`) })}>
+                  {t(`status.${status}`)}
+                </Button>
+              ))}
             </div>
           </div>
           <div className="af-showcase-card">

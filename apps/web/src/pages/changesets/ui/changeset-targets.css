@@ -1,0 +1,31 @@
+.changeset-targets { min-width: 0; margin-block: 16px; overflow-wrap: anywhere; }
+.changeset-targets h4 { margin: 0 0 8px; }
+.changeset-targets .af-table { min-width: 0; table-layout: fixed; }
+.changeset-targets .af-table :is(th, td) { white-space: normal; padding: 8px; vertical-align: top; }
+.changeset-targets details, .changeset-targets .target-preview { margin-block: 8px; padding: 10px; border: 1px solid var(--af-color-border); border-radius: var(--af-radius-md); }
+.changeset-targets summary { cursor: pointer; }
+.changeset-targets ul { padding-inline-start: 20px; }
+.changeset-targets li + li { margin-block-start: 8px; }
+.changeset-targets .org-actions { flex-wrap: wrap; }
+.changeset-targets .repository-diff { overflow-x: auto; }
+
+@media (max-width: 640px) {
+  .changeset-target-matrix thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .changeset-target-matrix tbody { display: block; }
+  .changeset-target-matrix tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "repo merge" "branches pin";
+    align-items: baseline;
+    gap: 4px 8px;
+    padding: 8px;
+  }
+  .changeset-target-matrix tr + tr { border-top: 1px solid var(--af-color-border); }
+  .changeset-targets .changeset-target-matrix td { padding: 0; border: 0; }
+  .changeset-target-matrix td:first-child { grid-area: repo; font-weight: 600; }
+  .changeset-target-matrix td:nth-child(2) { grid-area: branches; }
+  .changeset-target-matrix td:nth-child(3) { grid-area: pin; }
+  .changeset-target-matrix td:last-child { grid-area: merge; }
+  .changeset-target-matrix td:is(:nth-child(2), :nth-child(3)) { color: var(--fgColor-muted); font-size: 12px; }
+  .changeset-target-matrix td:is(:nth-child(3), :last-child) { justify-self: end; }
+}

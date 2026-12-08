@@ -19,7 +19,7 @@ import type { RouteHandle } from "./navigation";
 import { OrganizationGate } from "./OrganizationGate";
 import { FocusedLayout } from "./layouts/FocusedLayout";
 import { AdminIdentityPage } from "../pages/organization/settings/AdminIdentityPage";
-import { ChangesetDetailRoute, ChangesetsRoute, ForgotPasswordRoute, LoginRoute, RegisterRoute, NotFound, NotificationsRoute, OrganizationIssuesRoute, OrganizationRoute, OrganizationGeneralSettingsRoute, OrganizationAuditSettingsRoute, OverviewRoute, PageError, PipelineEditorRoute, PipelineRunRoute, PipelinesRoute, PullRequestCompareRoute, PullRequestDetailRoute, PullRequestListRoute, ProjectsRedirect, ProjectsRoute, RepositoriesRoute, RepositoryCreateRoute, RepositoryDetailRoute, IssueDetailRoute, IssueCreateRoute, WebIDERoute, WorkspaceEditorRoute, ResourceRoute, RootError, SettingsRoute, ReviewRoute, EvalRoute, TrailsRoute } from "./RouteElements";
+import { ChangesetCreateRoute, ChangesetDetailRoute, ChangesetsRoute, ForgotPasswordRoute, LoginRoute, RegisterRoute, NotFound, NotificationsRoute, OrganizationIssuesRoute, OrganizationRoute, OrganizationGeneralSettingsRoute, OrganizationAuditSettingsRoute, OverviewRoute, PageError, PipelineEditorRoute, PipelineRunRoute, PipelinesRoute, PullRequestCompareRoute, PullRequestDetailRoute, PullRequestListRoute, ProjectsRedirect, ProjectsRoute, RepositoriesRoute, RepositoryCreateRoute, RepositoryDetailRoute, IssueDetailRoute, IssueCreateRoute, WebIDERoute, WorkspaceEditorRoute, ResourceRoute, RootError, SettingsRoute, ReviewRoute, EvalRoute, TrailsRoute } from "./RouteElements";
 
 /**
  * The only place that knows the whole URL tree (see ADR-008). Every leaf declares its label in `handle`;
@@ -167,6 +167,7 @@ export const routes: RouteObject[] = [
             element: <OrganizationGate variant="changesets" />,
             children: [
               organizationPage("changesets", "Changesets", <ChangesetsRoute />),
+              organizationPage("changesets/new", "New changeset", <ChangesetCreateRoute />),
               changesetDetail("overview"),
               changesetDetail("revisions"),
               changesetDetail("evaluation"),

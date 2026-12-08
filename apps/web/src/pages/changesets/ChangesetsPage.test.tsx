@@ -14,7 +14,7 @@ const organization: OrganizationSummary = { id: "org-demo", slug: "demo", name: 
 /** The list page reads its filters from the URL, so the URL alone decides what it shows. */
 const renderPage = (entry: string) => renderToStaticMarkup(
   <MemoryRouter initialEntries={[entry]}>
-    <ChangesetsPage organization={organization} onNotify={() => {}} />
+    <ChangesetsPage organization={organization} />
   </MemoryRouter>,
 );
 
@@ -31,10 +31,20 @@ describe("changeset list filters", () => {
     expect(renderPage("/orgs/demo/changesets")).not.toMatch(/is-selected[^>]*aria-label="Filter by status"/);
   });
 
+  it("shows a plain-language summary and leaves creation to the dedicated page", () => {
+    const html = renderPage("/orgs/demo/changesets");
+    expect(html).toContain("0 changesets");
+    expect(html).toContain("Organization-scoped delivery changesets");
+    expect(html).not.toContain("Initial branch (optional)");
+  });
+
   it("renders the list in the language the reader chose", async () => {
     await i18n.changeLanguage("zh-CN");
     try {
-      expect(renderPage("/orgs/demo/changesets")).toContain('>状态<svg');
+      const html = renderPage("/orgs/demo/changesets");
+      expect(html).toContain('>状态<svg');
+      expect(html).toContain("组织范围内的交付变更集");
+      expect(html).toContain("所有者");
     } finally {
       await i18n.changeLanguage("en-US");
     }

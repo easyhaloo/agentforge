@@ -326,9 +326,29 @@ test("repository Actions enables and disables the live Changeset revision trigge
   await page.screenshot({ path: testInfo.outputPath("revision-trigger-enabled.png") });
 
   await page.goto(`${orgPath}/changesets`);
-  await page.getByRole("textbox", { name: "Title", exact: true }).fill("Trigger revision CI");
-  await selectOption(page, page.getByRole("combobox", { name: "Repository", exact: true }), /actions-qa · main$/);
-  await page.getByRole("button", { name: "New", exact: true }).click();
+  // The redesigned list page routes creation to the Compare → Create page, which submits
+  // cross-repository targets. The trigger workflow needs the legacy single-repository
+  // changeset contract, so create it directly through the legacy API body.
+  const me = await page.evaluate(async () => {
+    const response = await fetch("/api/v1/me", { credentials: "include" });
+    if (!response.ok) throw new Error(`Could not load session: ${response.status}`);
+    return response.json() as { organizations: { id: string; slug?: string }[] };
+  });
+  const org = me.organizations[0];
+  const changesetsAPI = `/api/v1/organizations/${org.id}/changesets`;
+  const creation = page.waitForResponse(response => response.url().endsWith(changesetsAPI) && response.request().method() === "POST");
+  await page.evaluate(async ({ api, repository, title }) => {
+    const csrf = document.cookie.split("; ").find(part => part.startsWith("__Host-agentforge_csrf="));
+    const token = csrf ? decodeURIComponent(csrf.split("=")[1]) : "";
+    const response = await fetch(api, {
+      method: "POST", credentials: "include",
+      headers: { "Content-Type": "application/json", "X-CSRF-Token": token },
+      body: JSON.stringify({ repository, title }),
+    });
+    if (!response.ok) throw new Error(`changeset creation failed: ${response.status} ${await response.text()}`);
+  }, { api: changesetsAPI, repository: `${org.slug}/actions-qa`, title: "Trigger revision CI" });
+  expect((await creation).status()).toBe(201);
+  await page.reload();
   await page.getByRole("link", { name: "Trigger revision CI", exact: true }).click();
   await page.getByRole("navigation", { name: "Changeset sections" }).getByRole("link", { name: "Revisions" }).click();
   const revisionsURL = page.url();

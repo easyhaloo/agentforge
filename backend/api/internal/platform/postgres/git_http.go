@@ -92,21 +92,31 @@ func (s *Store) organizationWriteAllowed(ctx context.Context, organization strin
 // LockGitPolicy serializes native pushes and regular merges against concurrent
 // repository policy updates. Integration promotion takes the same row lock.
 func (s *Store) LockGitPolicy(ctx context.Context, organization, repository string) (githttp.PushPolicy, func(), error) {
+	policies, release, err := s.LockGitPolicies(ctx, organization, []string{repository})
+	return policies[repository], release, err
+}
+
+// LockGitPolicies uses one transaction regardless of the number of participating repositories.
+func (s *Store) LockGitPolicies(ctx context.Context, organization string, repositories []string) (map[string]githttp.PushPolicy, func(), error) {
 	tx, err := s.lockPool.Begin(ctx)
 	if err != nil {
-		return githttp.PushPolicy{}, nil, fmt.Errorf("begin Git branch lock: %w", err)
+		return nil, nil, fmt.Errorf("begin Git branch lock: %w", err)
 	}
 	release := func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		_ = tx.Rollback(ctx)
 	}
-	policy, err := lockGitPolicyRow(ctx, tx, organization, repository)
-	if err != nil {
-		release()
-		return githttp.PushPolicy{}, nil, err
+	policies := make(map[string]githttp.PushPolicy, len(repositories))
+	for _, repository := range repositories {
+		policy, err := lockGitPolicyRow(ctx, tx, organization, repository)
+		if err != nil {
+			release()
+			return nil, nil, err
+		}
+		policies[repository] = policy
 	}
-	return policy, release, nil
+	return policies, release, nil
 }
 
 func lockGitPolicyRow(ctx context.Context, tx pgx.Tx, organization, repository string) (githttp.PushPolicy, error) {

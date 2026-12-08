@@ -37,7 +37,7 @@ export function getFocusTrapTargetIndex(
   return null;
 }
 
-export type ButtonVariant = "primary" | "secondary" | "danger" | "ghost";
+export type ButtonVariant = "primary" | "secondary" | "danger" | "ghost" | "danger-ghost";
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
   loading?: boolean;
@@ -91,6 +91,22 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
         <span className="af-button__tooltip" role="tooltip" id={`${props.id ?? ""}-inactive-reason`.trim()}>{inactiveReason}</span>
       ) : null}
     </button>
+  );
+});
+
+export interface IconButtonProps extends Omit<ButtonProps, "children"> {
+  icon: OcticonName;
+  "aria-label": string;
+}
+
+export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton({
+  icon, "aria-label": label, title = label, variant = "ghost", className = "", loading, ...props
+}, ref) {
+  return (
+    <Button {...props} ref={ref} variant={variant} className={`af-icon-button ${className}`.trim()}
+      aria-label={label} title={title} loading={loading}>
+      {!loading && <Octicon name={icon} aria-hidden="true" />}
+    </Button>
   );
 });
 
@@ -679,6 +695,7 @@ export interface TabsItem {
 
 export interface TabsProps {
   id?: string;
+  variant?: "default" | "underline";
   items: readonly TabsItem[];
   value: string;
   onChange: (value: string) => void;
@@ -698,7 +715,9 @@ export function getNextEnabledTabIndex(items: readonly TabsItem[], currentIndex:
   return currentIndex;
 }
 
-export function Tabs({ id, items, value, onChange, ariaLabel, className = "" }: TabsProps) {
+export function Tabs({ id, items, value, onChange, ariaLabel, variant = "default", className = "" }: TabsProps) {
+  const underline = variant === "underline";
+  const TabButton = underline ? "button" : Button;
   const generatedId = useId();
   const baseId = id ?? generatedId;
   const buttonRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -713,12 +732,12 @@ export function Tabs({ id, items, value, onChange, ariaLabel, className = "" }: 
   };
 
   return (
-    <div className={`af-tabs ${className}`.trim()} role="tablist" aria-label={ariaLabel}>
+    <div className={`${underline ? "af-underline-nav" : "af-tabs"} ${className}`.trim()} role="tablist" aria-label={ariaLabel}>
       {items.map((item, index) => (
-        <Button
+        <TabButton
           key={item.key}
           ref={(node) => { buttonRefs.current[index] = node; }}
-          variant="ghost"
+          {...(underline ? { className: `af-underline-nav__item${value === item.key ? " is-active" : ""}` } : { variant: "ghost" as const })}
           type="button"
           role="tab"
           id={`${baseId}-tab-${item.key}`}
@@ -734,8 +753,8 @@ export function Tabs({ id, items, value, onChange, ariaLabel, className = "" }: 
             }
           }}
         >
-          {item.label}
-        </Button>
+          {underline ? <span className="af-underline-nav__pill">{item.label}</span> : item.label}
+        </TabButton>
       ))}
     </div>
   );

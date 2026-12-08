@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { changesetAPI, repositoryPreviewAPI, type OrganizationSummary, type PullRequestComparison, type RepositoryPreviewRef } from "../../shared/api/identity";
 import { translateError } from "../../shared/api/errors";
 import { issueDetailPath, pullRequestPath } from "../../shared/routing";
-import { Button, Input, Popover, Select, TextArea } from "../../shared/ui";
+import { Input, SplitButton, Select, TextArea } from "../../shared/ui";
 import { RepositoryDiffViewer } from "../repositories/RepositoryDiffViewer";
 import "./list-compare.css";
 
@@ -150,38 +150,11 @@ export function PullRequestComparePage({ organization, repository, handle }: Pro
             rows={6}
           />
           <fieldset className="af-pr-compare__form-actions" disabled={creating}>
-            <Button type="submit" variant="primary" disabled={!title.trim() || invalidIssue}>
-              {creating ? t("pulls:create.creating") : draft ? draftLabel : readyLabel}
-            </Button>
-            <Popover
-              ariaLabel={modeMenuLabel}
-              triggerClassName="af-button af-button--primary"
-              trigger={<>
-                <Octicon name="chevron-down" size={16} />
-                <span className="af-pr-compare__sr-only">{modeMenuLabel}</span>
-              </>}
-            >
-              {dismiss => <div role="menu" aria-label={modeMenuLabel} onKeyDown={event => {
-                if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-                event.preventDefault();
-                const [readyOption, draftOption] = event.currentTarget.querySelectorAll<HTMLButtonElement>("[role=menuitemradio]");
-                (event.target === readyOption ? draftOption : readyOption).focus();
-              }}>
-                <Button className="af-action-row" role="menuitemradio" aria-checked={!draft} onClick={() => { setDraft(false); dismiss(); }}>
-                  <Octicon name="check" size={16} />
-                  {readyLabel}
-                </Button>
-                <Button className="af-action-row" role="menuitemradio" aria-checked={draft}
-                  aria-labelledby="af-pr-compare-draft-label" aria-describedby="af-pr-compare-draft-help"
-                  onClick={() => { setDraft(true); dismiss(); }}>
-                  <Octicon name="check" size={16} />
-                  <span>
-                    <span id="af-pr-compare-draft-label">{draftLabel}</span>
-                    <small id="af-pr-compare-draft-help">{t("pulls:create.draftHelp")}</small>
-                  </span>
-                </Button>
-              </div>}
-            </Popover>
+            <SplitButton ariaLabel={modeMenuLabel} value={draft} onChange={setDraft} submitDisabled={!title.trim() || invalidIssue}
+              loading={creating} loadingLabel={t("pulls:create.creating")} options={[
+                { value: false, label: readyLabel },
+                { value: true, label: draftLabel, description: t("pulls:create.draftHelp") },
+              ]} />
           </fieldset>
         </form>
 

@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
-import { Modal } from "./index";
+import { Modal, Tabs } from "./index";
 import {
   ActionList,
   ActionListGroup,
@@ -30,6 +30,24 @@ import {
 } from "./primer";
 
 describe("GitHub Primer shared primitives", () => {
+  it("uses Primer underlines while retaining tab selection, panel linkage and keyboard focus", async () => {
+    const user = userEvent.setup();
+    function Example() {
+      const [value, setValue] = useState("a");
+      return <Tabs id="preview" variant="underline" ariaLabel="Preview" value={value} onChange={setValue}
+        items={[{ key: "a", label: "First" }, { key: "b", label: "Unavailable", disabled: true }, { key: "c", label: "Last" }]} />;
+    }
+    render(<Example />);
+    expect(screen.getByRole("tablist")).toHaveClass("af-underline-nav");
+    await user.tab();
+    await user.keyboard("{ArrowRight}");
+    const last = screen.getByRole("tab", { name: "Last", selected: true });
+    expect(last).toHaveFocus();
+    expect(last).toHaveClass("af-underline-nav__item", "is-active");
+    expect(last).toHaveAttribute("aria-controls", "preview-panel");
+    expect(screen.getByRole("tab", { name: "First" })).not.toHaveClass("is-active");
+  });
+
   it("previews commit metadata on focus and expands the full multiline message on demand", async () => {
     const user = userEvent.setup();
     const body = "Describe the change.\n\nInclude follow-up notes.";

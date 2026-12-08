@@ -93,20 +93,28 @@ func (p *LocalGitProvider) SupportsMergePreview(ctx context.Context) bool {
 }
 
 func (p *LocalGitProvider) PreviewMerge(ctx context.Context, org, repository string, input MergeRequest) (MergePreview, error) {
-	return p.merge(ctx, org, repository, input, false)
+	return p.merge(ctx, org, repository, input, previewOnly)
 }
 
 // PrepareCandidate keeps the clean candidate reachable for a later isolated build.
 func (p *LocalGitProvider) PrepareCandidate(ctx context.Context, org, repository string, input MergeRequest) (MergePreview, error) {
-	return p.merge(ctx, org, repository, input, true)
+	return p.merge(ctx, org, repository, input, retainCandidate)
 }
 
-func (p *LocalGitProvider) merge(ctx context.Context, org, repository string, input MergeRequest, retain bool) (MergePreview, error) {
+type candidateMode int
+
+const (
+	previewOnly candidateMode = iota
+	retainCandidate
+	importCandidate
+)
+
+func (p *LocalGitProvider) merge(ctx context.Context, org, repository string, input MergeRequest, mode candidateMode) (MergePreview, error) {
 	var result MergePreview
 	switch input.Strategy {
 	case "", "merge-commit", "ff-only":
 	case "squash", "rebase":
-		if !retain {
+		if mode == previewOnly {
 			return result, ErrRepositoryInvalid
 		}
 	default:
@@ -137,12 +145,16 @@ func (p *LocalGitProvider) merge(ctx context.Context, org, repository string, in
 	if err != nil || result.Status != "clean" {
 		return result, err
 	}
-	if retain {
+	if mode != previewOnly {
 		ref := candidateRef(result.CandidateSHA)
 		if _, err := previewGit(ctx, temp, "update-ref", ref, result.CandidateSHA); err != nil {
 			return result, ErrPreviewUnavailable
 		}
-		if _, err := previewGit(ctx, path, "-c", "protocol.file.allow=always", "fetch", "--no-tags", "--no-write-fetch-head", "--no-auto-maintenance", "--", temp, ref+":"+ref); err != nil {
+		refspec := ref
+		if mode == retainCandidate {
+			refspec += ":" + ref
+		}
+		if _, err := previewGit(ctx, path, "-c", "protocol.file.allow=always", "fetch", "--no-tags", "--no-write-fetch-head", "--no-auto-maintenance", "--", temp, refspec); err != nil {
 			return result, ErrPreviewUnavailable
 		}
 	}
