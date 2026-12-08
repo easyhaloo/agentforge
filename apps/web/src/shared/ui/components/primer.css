@@ -39,6 +39,8 @@
   line-height: 18px;
   white-space: nowrap;
 }
+.af-label--multiline { height: auto; min-height: 20px; white-space: normal; overflow-wrap: anywhere; }
+.af-label--multiline > svg { flex: none; }
 .af-label--accent {
   background: var(--bgColor-accent-muted);
   border-color: var(--borderColor-accent-muted);
@@ -136,6 +138,8 @@
   font-size: 14px;
   color: var(--fgColor-default);
 }
+.af-box__header > :is(h2, h3, h4) { margin: 0; font-size: inherit; overflow-wrap: anywhere; }
+.af-box__row > .af-commit-card { flex: 1; }
 .af-box__row {
   display: flex;
   align-items: center;
@@ -325,6 +329,8 @@
 .af-action-list__item--danger {
   color: var(--fgColor-danger);
 }
+.af-action-list__item--danger:hover:not(:disabled) { background: var(--bgColor-danger-muted); }
+.af-action-list__lead small { display: block; color: var(--fgColor-muted); }
 .af-action-list__lead {
   display: inline-flex;
   align-items: center;

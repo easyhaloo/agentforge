@@ -1,4 +1,20 @@
 {
+  "markdownEditor": {
+    "write": "Write",
+    "preview": "Preview",
+    "formatting": "Formatting",
+    "empty": "Nothing to preview",
+    "supported": "Markdown is supported",
+    "heading": "Heading",
+    "bold": "Bold",
+    "italic": "Italic",
+    "quote": "Quote",
+    "code": "Code",
+    "link": "Link",
+    "list-unordered": "Unordered list",
+    "list-ordered": "Ordered list",
+    "tasklist": "Task list"
+  },
   "displayDensity": {
     "label": "Display density",
     "default": "Default display density",
@@ -53,6 +69,12 @@
     "close": "Close",
     "confirm": "Confirm",
     "loading": "Loading"
+  },
+  "toastDemo": {
+    "info": "A background task has been queued.",
+    "success": "Workspace settings were updated.",
+    "warning": "A worker is using most of its memory.",
+    "error": "The service could not be reached."
   },
   "status": {
     "success": "Success",

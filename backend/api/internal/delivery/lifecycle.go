@@ -37,7 +37,7 @@ func (c *Changeset) Lifecycle() Lifecycle {
 		return LifecycleClosed
 	}
 	revisionID := c.currentRevisionID()
-	if revisionID == "" {
+	if (c.PullRequest == nil && c.Draft) || revisionID == "" {
 		return LifecycleDraft
 	}
 	if evaluation, ok := c.latestEvaluation(revisionID); ok && evaluation.Status == EvaluationFailed {

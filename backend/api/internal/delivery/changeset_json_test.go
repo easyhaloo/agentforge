@@ -143,7 +143,7 @@ func TestChangesetJSONPointerAndValueMarshalIdentically(t *testing.T) {
 // correctly: field order, omitempty fields, HTML escaping and timestamps.
 func TestChangesetJSONPopulatedChangesetIsUnchanged(t *testing.T) {
 	const at = `"2026-11-17T10:00:00Z"`
-	want := `{"id":"cs-full","created_by":"author","repository":"org/repo","title":"Ship \u003cfeature\u003e \u0026 more",` +
+	want := `{"targets":[],"description":"","draft":false,"id":"cs-full","created_by":"author","repository":"org/repo","title":"Ship \u003cfeature\u003e \u0026 more",` +
 		`"revisions":[{"id":"rev-1","ref":"feature","commit_sha":"0123456789012345678901234567890123456789","parent_sha":"abcdefabcdefabcdefabcdefabcdefabcdefabcd","created_at":` + at + `}],` +
 		`"evaluations":[{"id":"eval-1","revision_id":"rev-1","base_sha":"base-sha","status":"passed","summary":"all checks passed","created_at":` + at + `}],` +
 		`"evidence":[{"id":"ev-1","revision_id":"rev-1","evaluation_id":"eval-1","kind":"evaluation-report","uri":"artifact://sha256/abc","sha256":"abc123","size":42,"status":"active","created_at":` + at + `}],` +

@@ -181,14 +181,15 @@ type changesetListResponse struct {
 }
 
 type createChangesetRequest struct {
-	Repository      string  `json:"repository"`
-	Title           string  `json:"title"`
-	SourceBranch    *string `json:"source_branch,omitempty"`
-	BaseBranch      *string `json:"base_branch,omitempty"`
-	ExpectedHeadSHA *string `json:"expected_head_sha,omitempty"`
-	IssueNumber     *int32  `json:"issue_number,omitempty"`
-	Description     *string `json:"description,omitempty"`
-	Draft           *bool   `json:"draft,omitempty"`
+	Targets         []createTargetRequest `json:"targets,omitempty"`
+	Repository      string                `json:"repository"`
+	Title           string                `json:"title"`
+	SourceBranch    *string               `json:"source_branch,omitempty"`
+	BaseBranch      *string               `json:"base_branch,omitempty"`
+	ExpectedHeadSHA *string               `json:"expected_head_sha,omitempty"`
+	IssueNumber     *int32                `json:"issue_number,omitempty"`
+	Description     *string               `json:"description,omitempty"`
+	Draft           *bool                 `json:"draft,omitempty"`
 }
 
 type problemResponse struct {
@@ -519,6 +520,17 @@ func (d DeliveryDependencies) createChangeset(w http.ResponseWriter, r *http.Req
 	if !decodeJSON(w, r, &input) {
 		return
 	}
+	if !wellFormedText(input.Title) || (input.Description != nil && !wellFormedText(*input.Description)) {
+		writeProblem(w, http.StatusBadRequest, "Invalid changeset text", "Title and description must be valid text without NUL characters")
+		return
+	}
+	if input.Targets != nil {
+		if len(input.Targets) == 0 || input.Repository != "" || input.BaseBranch != nil || input.SourceBranch != nil || input.ExpectedHeadSHA != nil || input.IssueNumber != nil {
+			writeProblem(w, http.StatusBadRequest, "Invalid changeset targets", "Supply at least one target and put repository and branch fields inside targets")
+			return
+		}
+		input.Repository = input.Targets[0].Repository
+	}
 	if input.IssueNumber != nil {
 		if *input.IssueNumber <= 0 || input.BaseBranch == nil {
 			writeProblem(w, http.StatusBadRequest, "Invalid linked issue", "A positive issue number can be linked only when creating a pull request")
@@ -538,7 +550,7 @@ func (d DeliveryDependencies) createChangeset(w http.ResponseWriter, r *http.Req
 		writeProblem(w, http.StatusInternalServerError, "Unable to create changeset", "An identifier could not be generated")
 		return
 	}
-	if d.Catalog != nil {
+	if input.Targets == nil && d.Catalog != nil {
 		repositories, catalogErr := d.Catalog.ListRepositories(r.Context(), principal.OrganizationID)
 		if catalogErr != nil {
 			writeProblem(w, 503, "Repository catalog unavailable", "Registered repositories could not be verified")
@@ -562,9 +574,17 @@ func (d DeliveryDependencies) createChangeset(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	// When base_branch is provided, create a pull request
-	isPR := input.BaseBranch != nil
-	if isPR {
+	if input.Description != nil {
+		changeset.Description = *input.Description
+	}
+	if input.Draft != nil {
+		changeset.Draft = *input.Draft
+	}
+	if input.Targets != nil {
+		if !d.createTargetRevision(w, r, principal, changeset, input.Targets) {
+			return
+		}
+	} else if input.BaseBranch != nil {
 		if d.Git == nil {
 			writeProblem(w, http.StatusServiceUnavailable, "Git provider unavailable", "Configure the trusted Git provider before creating pull requests")
 			return
@@ -617,19 +637,11 @@ func (d DeliveryDependencies) createChangeset(w http.ResponseWriter, r *http.Req
 		}
 
 		// Create PullRequest metadata
-		description := ""
-		if input.Description != nil {
-			description = *input.Description
-		}
-		draft := false
-		if input.Draft != nil {
-			draft = *input.Draft
-		}
 		changeset.PullRequest = &delivery.PullRequest{
 			BaseBranch:   baseBranch,
 			SourceBranch: sourceBranch,
-			Description:  description,
-			Draft:        draft,
+			Description:  changeset.Description,
+			Draft:        changeset.Draft,
 			Closed:       false,
 			Comments:     []delivery.PRComment{},
 		}
@@ -722,9 +734,7 @@ func (d DeliveryDependencies) addRevision(w http.ResponseWriter, r *http.Request
 		writeProblem(w, http.StatusServiceUnavailable, "Git provider unavailable", "Configure the trusted local Git provider before creating revisions")
 		return
 	}
-	var input struct {
-		Ref string `json:"ref"`
-	}
+	var input addRevisionRequest
 	if !decodeJSON(w, r, &input) {
 		return
 	}
@@ -732,39 +742,14 @@ func (d DeliveryDependencies) addRevision(w http.ResponseWriter, r *http.Request
 	if !ok {
 		return
 	}
-	if pull := stored.Changeset.PullRequest; pull != nil {
-		if input.Ref != pull.SourceBranch {
-			writeProblem(w, 422, "Invalid source branch", "Refresh from the pull request source branch")
+	if len(stored.Changeset.Targets) != 0 {
+		if !d.refreshTargetRevision(w, r, principal, stored.Changeset, input) {
 			return
 		}
-		input.Ref = "refs/heads/" + pull.SourceBranch
-	}
-	revision, err := d.Git.ResolveRevision(r.Context(), principal.OrganizationID, stored.Changeset.Repository, input.Ref)
-	if err != nil {
-		writeProblem(w, http.StatusUnprocessableEntity, "Git revision unavailable", "The requested ref could not be resolved in the organization's configured repository")
+	} else if input.Targets != nil {
+		writeProblem(w, http.StatusBadRequest, "Invalid revision targets", "This changeset accepts a single ref")
 		return
-	}
-	if current, ok := stored.Changeset.CurrentRevision(); stored.Changeset.PullRequest != nil && ok && current.CommitSHA == revision.CommitSHA {
-		writeProblem(w, 409, "Revision unchanged", "The source branch has no new commit")
-		return
-	}
-	id, err := newID()
-	if err != nil {
-		writeProblem(w, 500, "Unable to create revision", "An identifier could not be generated")
-		return
-	}
-	if pull := stored.Changeset.PullRequest; pull != nil {
-		base, baseErr := d.Git.ResolveRevision(r.Context(), principal.OrganizationID, stored.Changeset.Repository, "refs/heads/"+pull.BaseBranch)
-		if baseErr != nil {
-			writeProblem(w, http.StatusUnprocessableEntity, "Base branch unavailable", "The base branch could not be resolved")
-			return
-		}
-		err = stored.Changeset.AddPullRequestRevision(delivery.ID(id), revision, base.CommitSHA, principal.UserID, time.Now().UTC())
-	} else {
-		err = stored.Changeset.AddGitRevision(delivery.ID(id), revision.Ref, revision.CommitSHA, revision.ParentSHA, principal.UserID, time.Now().UTC())
-	}
-	if err != nil {
-		writeDeliveryError(w, err)
+	} else if !d.addSingleRevision(w, r, principal, stored.Changeset, input.Ref) {
 		return
 	}
 	updated, err := d.Repository.Update(r.Context(), principal.OrganizationID, stored.Changeset, stored.Version)
@@ -773,6 +758,45 @@ func (d DeliveryDependencies) addRevision(w http.ResponseWriter, r *http.Request
 		return
 	}
 	writeJSON(w, http.StatusOK, toChangesetResponse(updated))
+}
+
+func (d DeliveryDependencies) addSingleRevision(w http.ResponseWriter, r *http.Request, principal Principal, changeset *delivery.Changeset, ref string) bool {
+	if pull := changeset.PullRequest; pull != nil {
+		if ref != pull.SourceBranch {
+			writeProblem(w, 422, "Invalid source branch", "Refresh from the pull request source branch")
+			return false
+		}
+		ref = "refs/heads/" + pull.SourceBranch
+	}
+	revision, err := d.Git.ResolveRevision(r.Context(), principal.OrganizationID, changeset.Repository, ref)
+	if err != nil {
+		writeProblem(w, http.StatusUnprocessableEntity, "Git revision unavailable", "The requested ref could not be resolved in the organization's configured repository")
+		return false
+	}
+	if current, ok := changeset.CurrentRevision(); changeset.PullRequest != nil && ok && current.CommitSHA == revision.CommitSHA {
+		writeProblem(w, 409, "Revision unchanged", "The source branch has no new commit")
+		return false
+	}
+	id, err := newID()
+	if err != nil {
+		writeProblem(w, 500, "Unable to create revision", "An identifier could not be generated")
+		return false
+	}
+	if pull := changeset.PullRequest; pull != nil {
+		base, baseErr := d.Git.ResolveRevision(r.Context(), principal.OrganizationID, changeset.Repository, "refs/heads/"+pull.BaseBranch)
+		if baseErr != nil {
+			writeProblem(w, http.StatusUnprocessableEntity, "Base branch unavailable", "The base branch could not be resolved")
+			return false
+		}
+		err = changeset.AddPullRequestRevision(delivery.ID(id), revision, base.CommitSHA, principal.UserID, time.Now().UTC())
+	} else {
+		err = changeset.AddGitRevision(delivery.ID(id), revision.Ref, revision.CommitSHA, revision.ParentSHA, principal.UserID, time.Now().UTC())
+	}
+	if err != nil {
+		writeDeliveryError(w, err)
+		return false
+	}
+	return true
 }
 
 func (d DeliveryDependencies) saveChangesetFile(w http.ResponseWriter, r *http.Request) {
@@ -810,6 +834,10 @@ func (d DeliveryDependencies) saveChangesetFile(w http.ResponseWriter, r *http.R
 	}
 	stored, ok := d.load(w, r, principal.OrganizationID)
 	if !ok {
+		return
+	}
+	if len(stored.Changeset.Targets) != 0 {
+		writeProblem(w, http.StatusConflict, "Target branch update required", "Commit changes to a target source branch and refresh the changeset revision")
 		return
 	}
 	if stored.Changeset.PullRequest != nil {
@@ -932,50 +960,20 @@ func (d DeliveryDependencies) recordEvaluation(w http.ResponseWriter, r *http.Re
 		writeProblem(w, 409, "Revision required", "Resolve a Git commit before evaluating this changeset")
 		return
 	}
-	if d.Catalog == nil {
-		writeProblem(w, 503, "Repository catalog unavailable", "The target branch cannot be verified")
-		return
-	}
-	repositories, catalogErr := d.Catalog.ListRepositories(r.Context(), principal.OrganizationID)
-	if catalogErr != nil {
-		writeProblem(w, 503, "Repository catalog unavailable", "The target branch could not be loaded")
-		return
-	}
-	baseRef := ""
-	for _, repository := range repositories {
-		if repository.Slug == stored.Changeset.Repository {
-			baseRef = repository.DefaultBranch
-			break
-		}
-	}
-	if baseRef == "" {
-		writeProblem(w, 409, "Repository not registered", "Register this repository before evaluating changesets")
-		return
-	}
-	if pull := stored.Changeset.PullRequest; pull != nil {
-		baseRef = "refs/heads/" + pull.BaseBranch
-	}
-	baseRevision, baseErr := d.Git.ResolveRevision(r.Context(), principal.OrganizationID, stored.Changeset.Repository, baseRef)
-	if baseErr != nil {
-		writeProblem(w, 409, "Target branch unavailable", "The registered default branch could not be resolved")
-		return
-	}
 	evaluationID, err := newID()
 	if err != nil {
 		writeProblem(w, 500, "Unable to create evaluation job", "An identifier could not be generated")
 		return
 	}
-	job := delivery.EvaluationJob{ID: evaluationID, OrganizationID: principal.OrganizationID, ChangesetID: stored.Changeset.ID, RevisionID: revision.ID, Repository: stored.Changeset.Repository, BaseSHA: baseRevision.CommitSHA, RevisionSHA: revision.CommitSHA}
-	result, evalErr := d.Evaluator.Evaluate(r.Context(), job)
-	if result.JobID != job.ID || result.OrganizationID != job.OrganizationID || result.ChangesetID != job.ChangesetID || result.RevisionID != job.RevisionID || result.BaseSHA != job.BaseSHA || result.RevisionSHA != job.RevisionSHA {
-		writeProblem(w, 502, "Invalid evaluation result", "The trusted evaluator returned a result that does not match the server-issued job identity and immutable revision")
+	result, baseSHA, ok := d.evaluateRevision(w, r, principal.OrganizationID, stored.Changeset, revision, evaluationID)
+	if !ok {
 		return
 	}
-	status := delivery.EvaluationPassed
-	if evalErr != nil || !result.Passed {
-		status = delivery.EvaluationFailed
+	status := delivery.EvaluationFailed
+	if result.Passed {
+		status = delivery.EvaluationPassed
 	}
-	if err = stored.Changeset.RecordEvaluationAgainstBase(delivery.ID(evaluationID), revision.ID, baseRevision.CommitSHA, status, result.Summary, principal.UserID, time.Now().UTC()); err != nil {
+	if err = stored.Changeset.RecordEvaluationAgainstBase(delivery.ID(evaluationID), revision.ID, baseSHA, status, result.Summary, principal.UserID, time.Now().UTC()); err != nil {
 		writeDeliveryError(w, err)
 		return
 	}
@@ -1181,6 +1179,14 @@ func (d DeliveryDependencies) mergeChangeset(w http.ResponseWriter, r *http.Requ
 	if !ok {
 		return
 	}
+	if len(stored.Changeset.Targets) > 0 {
+		if input.TargetRef != "" || input.MergeMethod != "" || input.CommitMessage != nil {
+			writeProblem(w, 422, "Invalid merge options", "Each repository uses its recorded target branch and merge policy")
+			return
+		}
+		d.mergeTargets(w, r, principal, stored)
+		return
+	}
 	repo := stored.Changeset.Repository
 	policy, unlockRepository, locked := d.lockBranchMergePolicy(w, r, principal.OrganizationID, repo)
 	if !locked {
@@ -1268,34 +1274,8 @@ func (d DeliveryDependencies) mergeChangeset(w http.ResponseWriter, r *http.Requ
 		writeProblem(w, 409, "Evaluation is stale", "The target branch changed after evaluation; rerun trusted evaluation before merging")
 		return
 	}
-	checks := githttp.BranchRequiredWorkflows(policy.RefRules, allowedTarget, policy.DefaultBranch)
-	if len(checks) > 0 {
-		local, _ := d.Git.(*delivery.LocalGitProvider)
-		err := local.CheckRequiredWorkflowBase(r.Context(), principal.OrganizationID, repo, baseRevision.CommitSHA, revision.CommitSHA, checks)
-		if errors.Is(err, githttp.ErrStrictWorkflowBase) {
-			writeProblem(w, 409, "Source branch is behind", err.Error())
-			return
-		}
-		if err != nil {
-			writeProblem(w, 503, "Required workflows unavailable", "The source branch could not be verified")
-			return
-		}
-		store, ok := d.Runs.(interface {
-			CheckRequiredWorkflows(context.Context, string, *delivery.Changeset, delivery.Revision, string, map[string]bool) error
-		})
-		if !ok {
-			writeProblem(w, 503, "Required workflows unavailable", "The repository workflow results could not be verified")
-			return
-		}
-		err = store.CheckRequiredWorkflows(r.Context(), principal.OrganizationID, stored.Changeset, revision, baseRevision.CommitSHA, checks)
-		if errors.Is(err, githttp.ErrRequiredWorkflows) {
-			writeProblem(w, 409, "Required workflows pending", err.Error())
-			return
-		}
-		if err != nil {
-			writeProblem(w, 503, "Required workflows unavailable", "The repository workflow results could not be verified")
-			return
-		}
+	if !d.checkMergeWorkflows(w, r, principal.OrganizationID, repo, stored.Changeset, revision, baseRevision.CommitSHA, allowedTarget, policy) {
+		return
 	}
 	if input.CommitMessage != nil && strategy != "merge-commit" && strategy != "squash" {
 		writeProblem(w, 422, "Invalid commit message", "Only merge and squash commits support a custom message")
@@ -1370,6 +1350,39 @@ func (d DeliveryDependencies) mergeChangeset(w http.ResponseWriter, r *http.Requ
 	writeJSON(w, http.StatusOK, toChangesetResponse(updated))
 }
 
+func (d DeliveryDependencies) checkMergeWorkflows(w http.ResponseWriter, r *http.Request, org, repo string, changeset *delivery.Changeset, revision delivery.Revision, base, branch string, policy githttp.PushPolicy) bool {
+	checks := githttp.BranchRequiredWorkflows(policy.RefRules, branch, policy.DefaultBranch)
+	if len(checks) > 0 {
+		local, _ := d.Git.(*delivery.LocalGitProvider)
+		err := local.CheckRequiredWorkflowBase(r.Context(), org, repo, base, revision.CommitSHA, checks)
+		if errors.Is(err, githttp.ErrStrictWorkflowBase) {
+			writeProblem(w, 409, "Source branch is behind", err.Error())
+			return false
+		}
+		if err != nil {
+			writeProblem(w, 503, "Required workflows unavailable", "The source branch could not be verified")
+			return false
+		}
+		store, ok := d.Runs.(interface {
+			CheckRequiredWorkflows(context.Context, string, *delivery.Changeset, delivery.Revision, string, map[string]bool) error
+		})
+		if !ok {
+			writeProblem(w, 503, "Required workflows unavailable", "The repository workflow results could not be verified")
+			return false
+		}
+		err = store.CheckRequiredWorkflows(r.Context(), org, changeset, revision, base, checks)
+		if errors.Is(err, githttp.ErrRequiredWorkflows) {
+			writeProblem(w, 409, "Required workflows pending", err.Error())
+			return false
+		}
+		if err != nil {
+			writeProblem(w, 503, "Required workflows unavailable", "The repository workflow results could not be verified")
+			return false
+		}
+	}
+	return true
+}
+
 func (d DeliveryDependencies) lockBranchMergePolicy(w http.ResponseWriter, r *http.Request, org, repo string) (githttp.PushPolicy, func(), bool) {
 	if d.Catalog == nil || d.Locker == nil {
 		writeProblem(w, 503, "Repository merge lock unavailable", "A repository catalog and distributed lock are required before merging")
@@ -1423,6 +1436,10 @@ func (d DeliveryDependencies) getChangesetComparison(w http.ResponseWriter, r *h
 	}
 	stored, ok := d.load(w, r, principal.OrganizationID)
 	if !ok {
+		return
+	}
+	if len(stored.Changeset.Targets) != 0 {
+		d.compareChangesetTargets(w, r, principal, stored.Changeset)
 		return
 	}
 	if stored.Changeset.PullRequest == nil {
@@ -1488,12 +1505,8 @@ func (d DeliveryDependencies) changeState(w http.ResponseWriter, r *http.Request
 	if !decodeJSON(w, r, &input) {
 		return
 	}
-	if input.Action != "close" && input.Action != "reopen" && !(prOnly && (input.Action == "ready" || input.Action == "draft")) {
-		detail := "action must be close or reopen"
-		if prOnly {
-			detail = "action must be ready, draft, close, or reopen"
-		}
-		writeProblem(w, http.StatusBadRequest, "Invalid action", detail)
+	if input.Action != "close" && input.Action != "reopen" && input.Action != "ready" && input.Action != "draft" {
+		writeProblem(w, http.StatusBadRequest, "Invalid action", "action must be ready, draft, close, or reopen")
 		return
 	}
 	stored, ok := d.load(w, r, principal.OrganizationID)

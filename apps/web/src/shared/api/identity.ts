@@ -177,27 +177,43 @@ export type ChangesetReview = {
   created_at: string;
 };
 
+export type ChangesetTarget = { repository: string; base_branch: string; source_branch: string };
+export type RevisionTarget = { repository: string; ref: string; commit_sha: string; parent_sha?: string; base_sha: string };
+export type MergeTarget = { repository: string; target_ref: string; merge_commit_sha: string };
+
+export type Revision = {
+  id: string; ref: string; commit_sha: string; parent_sha?: string; base_sha?: string; created_at: string;
+  targets?: RevisionTarget[];
+};
+export type Merge = {
+  id: string; revision_id: string; actor: string; target_ref: string; commit_sha: string; created_at: string;
+  targets?: MergeTarget[];
+};
+export type Changeset = {
+  id: string;
+  created_by: string;
+  repository: string;
+  title: string;
+  targets?: ChangesetTarget[];
+  description?: string;
+  draft?: boolean;
+  source_branch?: string;
+  closed?: boolean;
+  closed_at?: string;
+  closed_by?: string;
+  required_approvals?: number;
+  revisions: Revision[];
+  evaluations: Array<{ id: string; revision_id: string; base_sha?: string; status: string; summary: string; created_at: string }>;
+  evidence: Array<{ id: string; revision_id: string; evaluation_id: string; kind: string; uri: string; sha256?: string; size?: number; status: string; created_at: string }>;
+  reviews: ChangesetReview[];
+  merge?: Merge;
+  audit: Array<{ sequence: number; actor: string; operation: string; target_id: string; outcome: string; at: string }>;
+  pull_request?: PullRequestMetadata;
+};
 export type StoredChangeset = {
   checks?: CommitChecksSummary;
   pull_number?: number;
-  changeset: {
-    id: string;
-    created_by: string;
-    repository: string;
-    title: string;
-    source_branch?: string;
-    closed?: boolean;
-    closed_at?: string;
-    closed_by?: string;
-    required_approvals?: number;
-    revisions: Array<{ id: string; ref: string; commit_sha: string; parent_sha?: string; base_sha?: string; created_at: string }>;
-    evaluations: Array<{ id: string; revision_id: string; base_sha?: string; status: string; summary: string; created_at: string }>;
-    evidence: Array<{ id: string; revision_id: string; evaluation_id: string; kind: string; uri: string; sha256?: string; size?: number; status: string; created_at: string }>;
-    reviews: ChangesetReview[];
-    merge?: { id: string; revision_id: string; actor: string; target_ref: string; commit_sha: string; created_at: string };
-    audit: Array<{ sequence: number; actor: string; operation: string; target_id: string; outcome: string; at: string }>;
-    pull_request?: PullRequestMetadata;
-  };
+  changeset: Changeset;
   status: ChangesetStatus;
   version: number;
   created_at: string;
@@ -297,6 +313,8 @@ export type RepositoryCommit = {
   verification?: { verified: boolean; reason?: string; key_id?: string; verified_at?: string };
 };
 export type PullRequestComparison = RepositoryCompare & { commits: RepositoryCommit[]; commits_truncated: boolean };
+export type ChangesetTargetComparison = ChangesetTarget & PullRequestComparison;
+export type ChangesetComparison = PullRequestComparison | { targets: ChangesetTargetComparison[] };
 export type PullBranchMethod = "merge" | "rebase";
 export type PullRequestRequiredWorkflows = {
   branch_update?: { base_sha: string; methods: PullBranchMethod[]; signoff_required: boolean };
@@ -465,22 +483,44 @@ export const workspaceAPI = {
     }),
 };
 
+type CreateOptions = { description?: string; draft?: boolean };
+type CreateWithTargets = CreateOptions & { title: string; targets: (ChangesetTarget & { expected_head_sha?: string })[] };
+
+function createChangeset(organizationID: string, input: CreateWithTargets): Promise<StoredChangeset>;
+function createChangeset(organizationID: string, repository: string, title: string, sourceBranch?: string, options?: CreateOptions): Promise<StoredChangeset>;
+function createChangeset(organizationID: string, input: string | CreateWithTargets, title?: string, sourceBranch?: string, options: CreateOptions = {}) {
+  const body = typeof input === "string"
+    ? { repository: input, title, source_branch: sourceBranch, description: options.description, draft: options.draft }
+    : { targets: input.targets, title: input.title, description: input.description, draft: input.draft };
+  return request<StoredChangeset>(`/api/v1/organizations/${encodeURIComponent(organizationID)}/changesets`, {
+    method: "POST", body: JSON.stringify(body),
+  });
+}
+
 export const changesetAPI = {
   saveFile: (organizationID: string, id: string, input: { path: string; base_commit_sha: string; base_blob_sha: string; content: string; signoff?: boolean }) => request<{ changeset: StoredChangeset; path: string; branch: string; commit_sha: string; blob_sha: string }>(`/api/v1/organizations/${encodeURIComponent(organizationID)}/changesets/${encodeURIComponent(id)}/files`, { method: "PUT", body: JSON.stringify(input) }),
 
   get: (organizationID: string, id: string) => request<StoredChangeset>(`/api/v1/organizations/${encodeURIComponent(organizationID)}/changesets/${encodeURIComponent(id)}`),
-  updateState: (organizationID: string, id: string, action: "close" | "reopen") =>
+  updateState: (organizationID: string, id: string, action: "close" | "reopen" | "ready" | "draft") =>
     request<StoredChangeset>(`/api/v1/organizations/${encodeURIComponent(organizationID)}/changesets/${encodeURIComponent(id)}/state`, {
       method: "POST", body: JSON.stringify({ action }),
     }),
-  addRevision: (organizationID: string,id: string,ref: string) => request<StoredChangeset>(`/api/v1/organizations/${encodeURIComponent(organizationID)}/changesets/${encodeURIComponent(id)}/revisions`,{method:"POST",body:JSON.stringify({ref})}),
+  addRevision: (organizationID: string, id: string, input: string | Pick<RevisionTarget, "repository" | "ref">[]) =>
+    request<StoredChangeset>(`/api/v1/organizations/${encodeURIComponent(organizationID)}/changesets/${encodeURIComponent(id)}/revisions`, {
+      method: "POST", body: JSON.stringify(typeof input === "string" ? { ref: input } : { targets: input }),
+    }),
   evaluate: (organizationID: string,id: string) => request<StoredChangeset>(`/api/v1/organizations/${encodeURIComponent(organizationID)}/changesets/${encodeURIComponent(id)}/evaluations`,{method:"POST",body:JSON.stringify({})}),
   attachEvidence: (organizationID: string,id: string,evaluationID: string) => request<StoredChangeset>(`/api/v1/organizations/${encodeURIComponent(organizationID)}/changesets/${encodeURIComponent(id)}/evidence`,{method:"POST",body:JSON.stringify({evaluation_id:evaluationID})}),
   assignReview: (organizationID: string,id: string,reviewerID: string,comment: string) => request<StoredChangeset>(`/api/v1/organizations/${encodeURIComponent(organizationID)}/changesets/${encodeURIComponent(id)}/reviews`,{method:"POST",body:JSON.stringify({reviewer_id:reviewerID,comment})}),
   decideReview: (organizationID: string,id: string,reviewID: string,approved: boolean,comment: string) => request<StoredChangeset>(`/api/v1/organizations/${encodeURIComponent(organizationID)}/changesets/${encodeURIComponent(id)}/reviews/${encodeURIComponent(reviewID)}/decision`,{method:"POST",body:JSON.stringify({approved,comment})}),
   getMergeMessage: (organizationID: string, id: string, method: "merge" | "squash", signal: AbortSignal) =>
     request<PullRequestMergeMessage>(`/api/v1/organizations/${encodeURIComponent(organizationID)}/changesets/${encodeURIComponent(id)}/merge?method=${method}`, { signal }),
-  merge: (organizationID: string, id: string, targetRef: string, mergeMethod?: PullRequestMergeMethod, commitMessage?: PullRequestMergeInput) =>
+  previewTarget: (organizationID: string, target: ChangesetTarget, signal: AbortSignal) =>
+    request<components["schemas"]["MergePreview"]>(`/api/v1/organizations/${encodeURIComponent(organizationID)}/merge-preview`, {
+      method: "POST", signal,
+      body: JSON.stringify({ repository: target.repository, target: target.base_branch, sources: [target.source_branch] }),
+    }),
+  merge: (organizationID: string, id: string, targetRef?: string, mergeMethod?: PullRequestMergeMethod, commitMessage?: PullRequestMergeInput) =>
     request<StoredChangeset>(`/api/v1/organizations/${encodeURIComponent(organizationID)}/changesets/${encodeURIComponent(id)}/merge`, {
       method: "POST", body: JSON.stringify({ target_ref: targetRef, merge_method: mergeMethod, commit_message: commitMessage }),
     }),
@@ -498,10 +538,7 @@ export const changesetAPI = {
     query.set("offset", String(filters.offset ?? 0));
     return request<ChangesetPage>(`/api/v1/organizations/${encodeURIComponent(organizationID)}/changesets?${query.toString()}`, { signal });
   },
-  create: (organizationID: string, repository: string, title: string, sourceBranch?: string) =>
-    request<StoredChangeset>(`/api/v1/organizations/${encodeURIComponent(organizationID)}/changesets`, {
-      method: "POST", body: JSON.stringify({ repository, title, source_branch: sourceBranch }),
-    }),
+  create: createChangeset,
   createPullRequest: (organizationID: string, repository: string, title: string, baseBranch: string, sourceBranch: string, expectedHeadSHA: string, description: string, draft: boolean, issueNumber?: number) =>
     request<StoredChangeset>(`/api/v1/organizations/${encodeURIComponent(organizationID)}/changesets`, {
       method: "POST", body: JSON.stringify({ repository, title, base_branch: baseBranch, source_branch: sourceBranch, expected_head_sha: expectedHeadSHA, description, draft, issue_number: issueNumber }),
@@ -527,7 +564,7 @@ export const changesetAPI = {
       method: "PATCH", body: JSON.stringify({ resolved }),
     }),
   getComparison: (organizationID: string, id: string) =>
-    request<PullRequestComparison>(`/api/v1/organizations/${encodeURIComponent(organizationID)}/changesets/${encodeURIComponent(id)}/comparison`),
+    request<ChangesetComparison>(`/api/v1/organizations/${encodeURIComponent(organizationID)}/changesets/${encodeURIComponent(id)}/comparison`),
   updatePullBranch: (organizationID: string, id: string, input: { revision_id: string; base_sha: string; method: PullBranchMethod; signoff: boolean }) =>
     request<StoredChangeset>(`/api/v1/organizations/${encodeURIComponent(organizationID)}/changesets/${encodeURIComponent(id)}/pull-request/update-branch`, { method: "POST", body: JSON.stringify(input) }),
   getRequiredWorkflows: (organizationID: string, id: string, signal: AbortSignal) =>

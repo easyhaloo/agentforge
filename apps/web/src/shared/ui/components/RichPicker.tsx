@@ -1,10 +1,10 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
-import { Octicon } from "../../shared/ui/components/Octicon";
+import { Octicon } from "./Octicon";
 import { useTranslation } from "react-i18next";
-import { Button, Input } from "../../shared/ui/components";
-import "./RepositoryCreatePicker.css";
+import { Button, Input } from "./index";
+import "./RichPicker.css";
 
-export type RepositoryCreatePickerOption = {
+export type RichPickerOption = {
   value: string;
   label: string;
   description?: string;
@@ -12,31 +12,37 @@ export type RepositoryCreatePickerOption = {
   disabled?: boolean;
 };
 
-export type RepositoryCreatePickerProps = {
+export type RichPickerProps = {
   label: string;
   value: string;
   onChange: (value: string) => void;
-  options: readonly RepositoryCreatePickerOption[];
+  options: readonly RichPickerOption[];
+  prefix?: string;
   heading?: string;
   searchLabel?: string;
   emptyLabel?: string;
   align?: "start" | "end";
   disabled?: boolean;
   id?: string;
+  "aria-labelledby"?: string;
+  "aria-describedby"?: string;
 };
 
-export function RepositoryCreatePicker({
+export function RichPicker({
   label,
   value,
   onChange,
   options,
+  prefix,
   heading,
   searchLabel,
   emptyLabel,
   align = "start",
   disabled = false,
   id,
-}: RepositoryCreatePickerProps) {
+  "aria-labelledby": labelledBy,
+  "aria-describedby": describedBy,
+}: RichPickerProps) {
   const { t } = useTranslation("common");
   const generatedId = useId();
   const triggerId = id ?? generatedId;
@@ -178,7 +184,7 @@ export function RepositoryCreatePicker({
     return () => document.removeEventListener("pointerdown", handlePointerDown);
   }, [open]);
 
-  const handleSelect = (option: RepositoryCreatePickerOption) => {
+  const handleSelect = (option: RichPickerOption) => {
     if (option.disabled) return;
     onChange(option.value);
     setOpen(false);
@@ -287,20 +293,21 @@ export function RepositoryCreatePicker({
   };
 
   return (
-    <div className="repo-create-picker" ref={rootRef} onBlur={handleRootBlur}>
-      <span id={triggerLabelId} className="repo-create-picker__sr-only">
+    <div className="af-rich-picker" ref={rootRef} onBlur={handleRootBlur}>
+      <span id={triggerLabelId} className="af-rich-picker__sr-only">
         {label}
       </span>
       <Button
         ref={triggerRef}
         id={triggerId}
         type="button"
-        className="repo-create-picker__trigger"
+        className="af-rich-picker__trigger"
         disabled={disabled}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? listboxId : undefined}
-        aria-describedby={triggerLabelId}
+        aria-labelledby={labelledBy && `${labelledBy} ${triggerId}-value`}
+        aria-describedby={describedBy ?? (labelledBy ? undefined : triggerLabelId)}
         onMouseDown={(event) => { if (open) event.preventDefault(); }}
         onClick={() => {
           if (open) triggerRef.current?.focus();
@@ -308,38 +315,38 @@ export function RepositoryCreatePicker({
         }}
         onKeyDown={handleTriggerKeyDown}
       >
-        <span className="repo-create-picker__trigger-content">
+        <span className="af-rich-picker__trigger-content">
           {selectedOption?.icon && (
-            <span className="repo-create-picker__trigger-icon" aria-hidden="true">
+            <span className="af-rich-picker__trigger-icon" aria-hidden="true">
               {selectedOption.icon}
             </span>
           )}
-          <span className="repo-create-picker__trigger-label">
-            {selectedOption?.label || label}
+          <span id={`${triggerId}-value`} className="af-rich-picker__trigger-label">
+            {prefix && <span aria-hidden="true">{prefix} </span>}{selectedOption?.label || label}
           </span>
         </span>
         <Octicon name="chevron-down"
           size={14}
-          className="repo-create-picker__trigger-chevron"
+          className="af-rich-picker__trigger-chevron"
         />
       </Button>
 
       {open && (
         <div
           ref={popoverRef}
-          className="repo-create-picker__popover"
+          className="af-rich-picker__popover"
         >
           {heading && (
-            <div className="repo-create-picker__heading">{heading}</div>
+            <div className="af-rich-picker__heading">{heading}</div>
           )}
 
           {hasSearch && (
-            <div className="repo-create-picker__search">
-              <Octicon name="search" size={14} className="repo-create-picker__search-icon" />
+            <div className="af-rich-picker__search">
+              <Octicon name="search" size={14} className="af-rich-picker__search-icon" />
               <Input
                 ref={searchInputRef}
                 type="text"
-                className="repo-create-picker__search-input"
+                className="af-rich-picker__search-input"
                 placeholder={searchLabel}
                 aria-label={searchLabel}
                 aria-expanded="true"
@@ -358,7 +365,7 @@ export function RepositoryCreatePicker({
           <div
             ref={listboxRef}
             id={listboxId}
-            className="repo-create-picker__options"
+            className="af-rich-picker__options"
             role="listbox"
             aria-labelledby={triggerId}
             aria-activedescendant={activeOptionId}
@@ -366,7 +373,7 @@ export function RepositoryCreatePicker({
             onKeyDown={hasSearch ? undefined : handleKeyDown}
           >
             {filteredOptions.length === 0 ? (
-              <div className="repo-create-picker__empty" role="status">
+              <div className="af-rich-picker__empty" role="status">
                 {emptyLabel || t("components.noOptions")}
               </div>
             ) : (
@@ -378,30 +385,30 @@ export function RepositoryCreatePicker({
                     key={option.value}
                     id={`${triggerId}-option-${option.value}`}
                     role="option"
-                    className={`repo-create-picker__option${
-                      isSelected ? " repo-create-picker__option--selected" : ""
-                    }${option.disabled ? " repo-create-picker__option--disabled" : ""
-                    }${isActive ? " repo-create-picker__option--active" : ""}`}
+                    className={`af-rich-picker__option${
+                      isSelected ? " af-rich-picker__option--selected" : ""
+                    }${option.disabled ? " af-rich-picker__option--disabled" : ""
+                    }${isActive ? " af-rich-picker__option--active" : ""}`}
                     aria-selected={isSelected}
                     aria-disabled={option.disabled || undefined}
                     onMouseDown={handleOptionMouseDown}
                     onClick={() => handleSelect(option)}
                   >
-                    <Octicon name="check" size={14} className="repo-create-picker__option-check" />
+                    <Octicon name="check" size={14} className="af-rich-picker__option-check" />
                     {option.icon && (
                       <span
-                        className="repo-create-picker__option-icon"
+                        className="af-rich-picker__option-icon"
                         aria-hidden="true"
                       >
                         {option.icon}
                       </span>
                     )}
-                    <span className="repo-create-picker__option-content">
-                      <span className="repo-create-picker__option-label">
+                    <span className="af-rich-picker__option-content">
+                      <span className="af-rich-picker__option-label">
                         {option.label}
                       </span>
                       {option.description && (
-                        <span className="repo-create-picker__option-description">
+                        <span className="af-rich-picker__option-description">
                           {option.description}
                         </span>
                       )}

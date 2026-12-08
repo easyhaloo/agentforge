@@ -206,7 +206,7 @@ test("reviews an updated pull request and merges only its verified revision", as
     await page.getByLabel("Title", { exact: true }).fill(title);
     await page.getByLabel("Description", { exact: true }).fill("A real pull request from the Git test repository. Fixes: #2.");
     await page.getByRole("button", { name: "Additional options", exact: true }).click();
-    const creationMenu = page.getByRole("dialog", { name: "Additional options" });
+    const creationMenu = page.getByRole("menu", { name: "Additional options" });
     await expect(creationMenu.getByRole("menuitemradio", { name: "New pull request", exact: true })).toHaveAttribute("aria-checked", "true");
     await creationMenu.scrollIntoViewIfNeeded();
     await page.screenshot({ path: testInfo.outputPath("pull-request-create-draft-menu.png"), animations: "disabled" });

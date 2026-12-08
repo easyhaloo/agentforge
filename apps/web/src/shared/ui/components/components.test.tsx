@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom/vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { act, fireEvent, render, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -11,6 +11,7 @@ import {
   DataTable,
   Drawer,
   DatePicker,
+  IconButton,
   Input,
   Modal,
   Popover,
@@ -22,7 +23,7 @@ import {
   getFocusTrapTargetIndex,
 } from "./index";
 import { Checkbox, RadioGroup, Switch, TextArea } from "./form-controls";
-import { Alert, Empty, Loading, Skeleton, NotificationProvider } from "./feedback";
+import { Alert, Empty, Loading, Skeleton, NotificationProvider, useNotification } from "./feedback";
 
 beforeAll(async () => {
   await i18n.changeLanguage("en-US");
@@ -147,6 +148,21 @@ describe("shared UI primitives", () => {
     expect(html).toContain("af-button--primary");
     expect(html).toContain('disabled=""');
     expect(html).toContain('aria-busy="true"');
+  });
+
+  it("renders a named icon-only button with shared variants and native disabled behavior", () => {
+    const onClick = vi.fn();
+    const view = render(<IconButton icon="x" aria-label="Remove" onClick={onClick} />);
+    const button = view.getByRole("button", { name: "Remove" });
+    expect(button).toHaveClass("af-button--ghost");
+    expect(button).toHaveAttribute("title", "Remove");
+    expect(button.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+    fireEvent.click(button);
+    view.rerender(<IconButton icon="x" aria-label="Remove" variant="danger" disabled onClick={onClick} />);
+    expect(button).toHaveClass("af-button--danger");
+    expect(button).toBeDisabled();
+    fireEvent.click(button);
+    expect(onClick).toHaveBeenCalledTimes(1);
   });
 
   it("keeps inactive buttons focusable, annotated and clickable", async () => {
@@ -428,6 +444,44 @@ describe("shared UI primitives", () => {
     expect(html).toContain('aria-label="Notifications"');
     expect(html).toContain("Application");
   });
+});
+
+describe("Toast notifications", () => {
+  const statuses = ["info", "success", "warning", "error"] as const;
+
+  function Trigger() {
+    const { notify } = useNotification();
+    return <button onClick={() => statuses.forEach(status => notify({
+      status, title: status, message: `${status} message`, duration: status === "info" ? 500 : 0,
+    }))}>Notify</button>;
+  }
+
+  afterEach(async () => {
+    vi.useRealTimers();
+    await act(() => i18n.changeLanguage("en-US"));
+  });
+
+  it.each([["en-US", "Dismiss notification"], ["zh-CN", "关闭通知"]])(
+    "announces four statuses and dismisses individual notifications in %s", async (locale, closeLabel) => {
+      await i18n.changeLanguage(locale);
+      vi.useFakeTimers();
+      const view = render(<NotificationProvider><Trigger /></NotificationProvider>);
+      fireEvent.click(view.getByRole("button", { name: "Notify" }));
+      for (const status of statuses) {
+        const toast = view.getByText(`${status} message`).closest("[role]");
+        expect(toast).toHaveClass(`af-notification--${status}`);
+        expect(toast).toHaveAttribute("role", status === "error" ? "alert" : "status");
+        expect(toast?.querySelector("strong")).toHaveTextContent(status);
+        expect(toast?.querySelector(".af-notification__icon svg")).toBeInTheDocument();
+        expect(within(toast as HTMLElement).getByRole("button", { name: closeLabel })).toHaveAttribute("title", closeLabel);
+      }
+      fireEvent.click(within(view.getByRole("alert")).getByRole("button", { name: closeLabel }));
+      expect(view.queryByRole("alert")).toBeNull();
+      act(() => vi.advanceTimersByTime(500));
+      expect(view.queryByText("info message")).toBeNull();
+      expect(view.getAllByRole("status")).toHaveLength(2);
+    },
+  );
 });
 
 describe("Drawer animations", () => {

@@ -176,8 +176,15 @@ func (p *LocalGitProvider) ResolveRevision(ctx context.Context, organizationID, 
 	if err != nil {
 		return GitRevision{}, ErrRepositoryInvalid
 	}
-	parent, _ := p.run(ctx, path, "rev-parse", commit+"^")
-	return GitRevision{CommitSHA: commit, ParentSHA: parent, Ref: ref}, nil
+	history, err := p.run(ctx, path, "rev-list", "--parents", "-1", commit)
+	if err != nil {
+		return GitRevision{}, fmt.Errorf("read revision parents: %w", err)
+	}
+	revision := GitRevision{CommitSHA: commit, Ref: ref}
+	if parents := strings.Fields(history); len(parents) > 1 {
+		revision.ParentSHA = parents[1]
+	}
+	return revision, nil
 }
 
 // ResolveBranchSHA requires an exact branch ref, without revision syntax or Git's ref name fallback.

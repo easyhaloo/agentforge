@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { themeColor } from "./support/theme-color";
 import { installApiMocks } from "./support/api-mocks";
 
 test.beforeEach(async ({ page }) => {
@@ -278,3 +279,31 @@ test("drawer respects prefers-reduced-motion", async ({ page }) => {
 
   expect(hasNoTransition).toBeTruthy();
 });
+
+for (const [language, names] of [["en-US", ["Info", "Success", "Warning", "Error"]], ["zh-CN", ["信息", "成功", "警告", "错误"]]] as const) {
+  test(`showcase Toast variants use semantic colors and keyboard dismissal in ${language}`, async ({ page }) => {
+    await installApiMocks(page);
+    await page.evaluate(lang => localStorage.setItem("agentforge-language", lang), language);
+    await page.goto("/dev/ui");
+    const tokens = ["accent", "success", "attention", "danger"];
+    for (const [index, name] of names.entries()) {
+      const trigger = page.getByRole("button", { name, exact: true });
+      await trigger.click();
+      const toast = page.locator(".af-notification").filter({ has: page.locator("strong", { hasText: name }) });
+      await expect(toast).toHaveRole(index === 3 ? "alert" : "status");
+      await expect(toast).toHaveCSS("font-size", "14px");
+      await expect(toast).toHaveCSS("border-radius", "6px");
+      await expect(toast.locator("strong")).toHaveCSS("font-weight", "600");
+      const icon = toast.locator(".af-notification__icon");
+      await expect(icon).toHaveCSS("background-color", await themeColor(page, `--bgColor-${tokens[index]}-emphasis`));
+      await expect(icon).toHaveCSS("color", await themeColor(page, "--fgColor-onEmphasis"));
+      expect(await icon.evaluate(node => node.clientHeight)).toBe(await toast.evaluate(node => node.clientHeight));
+      const close = toast.getByRole("button", { name: language === "en-US" ? "Dismiss notification" : "关闭通知" });
+      await page.keyboard.press("Tab");
+      await close.focus();
+      await expect(close).toHaveCSS("outline-style", "solid");
+      await close.press("Enter");
+      await expect(toast).toBeHidden();
+    }
+  });
+}

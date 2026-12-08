@@ -42,7 +42,7 @@ export const agentForgeTokens = {
   radius: { small: 5, medium: 7, large: 10, xlarge: 12, full: 9999 },
   spacing: { 1: 4, 2: 8, 3: 12, 4: 16, 5: 20, 6: 24, 8: 32 },
   controlHeight: { small: 28, medium: 32, large: 40 },
-  zIndex: { dropdown: 5, sticky: 6, overlay: 10, toast: 20 },
+  zIndex: { dropdown: 5, sticky: 6, overlay: 10, toast: 70 },
 } as const;
 
 export type AgentForgeTokens = typeof agentForgeTokens;

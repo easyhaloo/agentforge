@@ -26,6 +26,7 @@ describe("RepositoryDiffViewer", () => {
     ].join("\n");
     const html = renderToStaticMarkup(<RepositoryDiffViewer patch={patch} />);
 
+    expect(html).toContain("<h4>src/example.ts</h4>");
     expect(html).toContain('data-highlight-engine="pending"');
     expect(html).toContain("repository-diff__line--remove");
     expect(html).toContain("repository-diff__line--add");
@@ -33,6 +34,11 @@ describe("RepositoryDiffViewer", () => {
     expect(html).toContain("<span></span><span>2</span>");
     expect(html).toContain("-const value = 1;");
     expect(html).toContain("+const value = 2;");
+  });
+
+  it("shows both paths for a renamed file", () => {
+    const patch = "diff --git a/old name.md b/new name.md\nrename from old name.md\nrename to new name.md";
+    expect(renderToStaticMarkup(<RepositoryDiffViewer patch={patch} />)).toContain("<h4>old name.md → new name.md</h4>");
   });
 
   it("applies Shiki token colors asynchronously without changing diff row structure", async () => {

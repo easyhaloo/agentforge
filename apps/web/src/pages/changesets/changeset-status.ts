@@ -1,4 +1,5 @@
 import type { TFunction } from "i18next";
+import type { LabelVariant } from "../../shared/ui";
 import type { ChangesetStatus } from "../../shared/api/identity";
 
 /**
@@ -14,10 +15,10 @@ export function changesetStatusLabel(status: ChangesetStatus, t: TFunction): str
 }
 
 /** Merged and ready to merge read as success, failures and change requests as danger, the rest as muted. */
-export function changesetStatusClass(status: ChangesetStatus): string {
-  if (status === "merged" || status === "ready_to_merge") return "status success";
-  if (status === "evaluation_failed" || status === "changes_requested") return "status danger";
-  return "status muted";
+export function changesetStatusVariant(status: ChangesetStatus): LabelVariant {
+  if (status === "merged" || status === "ready_to_merge") return "success";
+  if (status === "evaluation_failed" || status === "changes_requested") return "danger";
+  return "default";
 }
 
 /** The translation key of each review status the server reports. */

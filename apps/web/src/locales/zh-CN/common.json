@@ -1,4 +1,20 @@
 {
+  "markdownEditor": {
+    "write": "编写",
+    "preview": "预览",
+    "formatting": "格式工具栏",
+    "empty": "暂无可预览的内容",
+    "supported": "支持 Markdown",
+    "heading": "标题",
+    "bold": "粗体",
+    "italic": "斜体",
+    "quote": "引用",
+    "code": "代码",
+    "link": "链接",
+    "list-unordered": "无序列表",
+    "list-ordered": "有序列表",
+    "tasklist": "任务列表"
+  },
   "displayDensity": {
     "label": "显示密度",
     "default": "默认显示密度",
@@ -53,6 +69,12 @@
     "close": "关闭",
     "confirm": "确认",
     "loading": "加载中"
+  },
+  "toastDemo": {
+    "info": "后台任务已加入队列。",
+    "success": "工作区设置已更新。",
+    "warning": "工作节点的内存即将耗尽。",
+    "error": "无法连接到服务。"
   },
   "status": {
     "success": "成功",

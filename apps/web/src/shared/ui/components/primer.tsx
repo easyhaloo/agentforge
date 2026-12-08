@@ -40,18 +40,20 @@ export type LabelVariant = "default" | "accent" | "success" | "done" | "attentio
 
 export interface LabelProps extends HTMLAttributes<HTMLSpanElement> {
   variant?: LabelVariant;
+  multiline?: boolean;
   children: ReactNode;
 }
 
 export function Label({
   variant = "default",
+  multiline = false,
   className = "",
   children,
   ...rest
 }: LabelProps) {
   const variantClass = variant === "default" ? "" : `af-label--${variant}`;
   return (
-    <span {...rest} className={`af-label ${variantClass} ${className}`.trim()}>
+    <span {...rest} className={`af-label ${variantClass} ${multiline ? "af-label--multiline" : ""} ${className}`.trim()}>
       {children}
     </span>
   );
@@ -318,6 +320,7 @@ export function ActionListItem({
 
 export interface ActionMenuItem {
   id: string;
+  description?: string;
   label: ReactNode;
   icon?: ReactNode;
   href?: string;
@@ -329,6 +332,7 @@ export interface ActionMenuItem {
 }
 
 export interface ActionMenuProps {
+  disabled?: boolean;
   trigger: ReactNode;
   triggerVariant?: ButtonProps["variant"];
   triggerSize?: ButtonProps["size"];
@@ -337,8 +341,9 @@ export interface ActionMenuProps {
   items: readonly ActionMenuItem[];
 }
 
-export function ActionMenu({ trigger, triggerVariant = "secondary", triggerSize = "middle", triggerClassName = "", ariaLabel, items }: ActionMenuProps) {
-  return <Popover trigger={trigger} ariaLabel={ariaLabel} role="menu" fitViewport
+export function ActionMenu({ trigger, disabled, triggerVariant = "secondary", triggerSize = "middle", triggerClassName = "", ariaLabel, items }: ActionMenuProps) {
+  const menuId = useId();
+  return <Popover trigger={trigger} disabled={disabled} ariaLabel={ariaLabel} role="menu" fitViewport
     triggerClassName={`af-button af-button--${triggerVariant} af-button--${triggerSize} ${triggerClassName}`.trim()}>
     {dismiss => <ActionList onKeyDown={event => {
       const keys = ["ArrowDown", "ArrowUp", "Home", "End"];
@@ -352,13 +357,17 @@ export function ActionMenu({ trigger, triggerVariant = "secondary", triggerSize 
         : (index + step + enabled.length) % enabled.length;
       enabled[next]?.focus();
     }}>
-      {items.map(({ id, label, icon, href, to, onSelect, disabled, checked, checkable }) => {
+      {items.map(({ id, label, description, icon, href, to, onSelect, disabled, checked, checkable }) => {
+        const labelId = `${menuId}-${id}`;
         const content = <span className="af-action-list__lead">
-          {icon && <span className="af-action-list__icon" aria-hidden="true">{icon}</span>}{label}
+          {icon && <span className="af-action-list__icon" aria-hidden="true">{icon}</span>}
+          {description ? <span><span id={labelId}>{label}</span><small id={`${labelId}-help`}>{description}</small></span> : label}
         </span>;
         const props = {
           role: checkable ? `menuitem${checkable}` : "menuitem",
           "aria-checked": checkable ? checked : undefined,
+          "aria-labelledby": description ? labelId : undefined,
+          "aria-describedby": description ? `${labelId}-help` : undefined,
           className: "af-action-list__item",
           tabIndex: -1,
           onClick: () => { dismiss(); onSelect?.(); },

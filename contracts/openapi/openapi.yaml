@@ -1744,7 +1744,7 @@ paths:
           schema: { type: integer, minimum: 0, default: 0 }
         - in: query
           name: repository
-          description: Exact repository match.
+          description: Exact match on the primary or any participating repository.
           schema: { type: string }
         - in: query
           name: status
@@ -1839,7 +1839,7 @@ paths:
     post:
       operationId: addRevision
       summary: Add a revision and stale prior evidence and reviews
-      description: The Git provider resolves the ref to an immutable commit SHA in the registered organization repository. Previous revision evidence and reviews become stale.
+      description: The Git provider resolves the ref to an immutable commit SHA in the registered organization repository. An explicit target refresh creates a joint revision even if its SHA is unchanged. Other targets retain their pins. Previous revision evidence and reviews become stale.
       security: [{ sessionCookie: [], csrfCookie: [], csrfToken: [] }]
       parameters:
         - in: path
@@ -1852,9 +1852,18 @@ paths:
           application/json:
             schema:
               type: object
-              required: [ref]
+              oneOf: [{ required: [ref] }, { required: [targets] }]
               properties:
                 ref: { type: string, minLength: 1 }
+                targets:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    required: [repository, ref]
+                    properties:
+                      repository: { type: string }
+                      ref: { type: string }
       responses:
         "200":
           description: Updated changeset
@@ -2088,7 +2097,7 @@ paths:
     post:
       operationId: mergeChangeset
       summary: Merge the current revision after server-side gate revalidation
-      description: Requires a passing evaluation, active revision-bound evidence and an approved review. Matching branch rulesets may block the merge or require a linked pull request targeting this exact branch with all inline conversations resolved. The Git provider applies the permitted merge method and persists the resulting commit SHA.
+      description: Requires a passing evaluation, active revision-bound evidence and an approved review. Matching branch rulesets may block the merge or require a linked pull request targeting this exact branch with all inline conversations resolved. The Git provider applies the permitted merge method and persists the resulting commit SHA. For target-based changesets submit an empty object. All targets are checked before updating any branch. A conflict returns 409. Success records a merge commit SHA per repository.
       security: [{ sessionCookie: [], csrfCookie: [], csrfToken: [] }]
       requestBody:
         required: true
@@ -2096,7 +2105,7 @@ paths:
           application/json:
             schema:
               type: object
-              required: [target_ref]
+              oneOf: [{ maxProperties: 0 }, { required: [target_ref] }]
               properties:
                 target_ref: { type: string, minLength: 1 }
                 merge_method: { type: string, enum: [merge, squash, rebase] }
@@ -2133,7 +2142,7 @@ paths:
     get:
       operationId: getChangesetComparison
       summary: Get the comparison (diff) for the active revision
-      description: Returns the three-dot diff between the base and the current revision. For pull requests, uses the evaluated base SHA if available, otherwise the base branch. For non-PR changesets, uses the repository default branch.
+      description: Returns the three-dot diff between the base and the current revision. For pull requests, uses the evaluated base SHA if available, otherwise the base branch. For target-based changesets each comparison uses its pinned base and head. For legacy non-PR changesets, uses the repository default branch.
       security: [{ sessionCookie: [] }]
       responses:
         "200":
@@ -2141,14 +2150,18 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                required: [base_sha, head_sha, patch]
-                properties:
-                  base_sha: { type: string, pattern: "^[0-9a-f]{40,64}$" }
-                  head_sha: { type: string, pattern: "^[0-9a-f]{40,64}$" }
-                  patch: { type: string }
-                  commits: { type: array, items: { type: object } }
-                  commits_truncated: { type: boolean }
+                oneOf:
+                  - $ref: "#/components/schemas/ChangesetComparison"
+                  - type: object
+                    required: [targets]
+                    properties:
+                      targets:
+                        type: array
+                        items:
+                          allOf:
+                            - $ref: "#/components/schemas/ChangesetTarget"
+                            - $ref: "#/components/schemas/ChangesetComparison"
+                            - required: [base_branch, source_branch, commits, commits_truncated]
         "401": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
@@ -2258,8 +2271,8 @@ paths:
         schema: { type: string }
     post:
       operationId: changeChangesetState
-      summary: Close or reopen a changeset
-      description: Closes or reopens a changeset or pull request. Only the author, organization owner or admin can change the state. Merged changesets cannot be closed or reopened.
+      summary: Change the open or draft state of a changeset
+      description: Closes, reopens, marks draft, or marks ready. Only the author, organization owner or admin can change the state. Merged changesets cannot be closed or reopened.
       security: [{ sessionCookie: [], csrfCookie: [], csrfToken: [] }]
       requestBody:
         required: true
@@ -2269,7 +2282,7 @@ paths:
               type: object
               required: [action]
               properties:
-                action: { type: string, enum: [close, reopen] }
+                action: { type: string, enum: [close, reopen, draft, ready] }
       responses:
         "200":
           description: Updated changeset
@@ -3226,21 +3239,62 @@ components:
         status: { type: string, enum: [ok, ready, not_ready] }
     CreateChangeset:
       type: object
-      required: [repository, title]
+      required: [title]
+      oneOf:
+        - required: [repository]
+          not: { required: [targets] }
+        - required: [targets]
+          not: { anyOf: [{ required: [base_branch] }, { required: [source_branch] }, { required: [expected_head_sha] }, { required: [issue_number] }, { required: [repository] }] }
       additionalProperties: false
       properties:
         repository: { type: string, minLength: 1 }
+        targets:
+          type: array
+          minItems: 1
+          description: Distinct registered repositories in display order. Each omitted branch defaults to the registered default branch.
+          items:
+            allOf:
+              - $ref: "#/components/schemas/ChangesetTarget"
+              - properties:
+                  expected_head_sha: { type: string }
         title: { type: string, minLength: 1 }
         source_branch: { type: string, minLength: 1, maxLength: 245, description: Optional non-default branch to resolve and record as the initial revision. }
         base_branch: { type: string, minLength: 1, maxLength: 245, description: "When provided, creates a pull request. Requires source_branch. The base branch to merge into." }
         expected_head_sha: { type: string, pattern: "^[0-9a-f]{40,64}$", description: "Optional. When provided, validates that the source branch HEAD matches this SHA." }
-        description: { type: string, description: "Optional pull request description." }
-        draft: { type: boolean, description: "Optional. If true, creates the pull request as draft." }
+        description: { type: string, description: "Optional changeset description." }
+        draft: { type: boolean, description: "Optional. If true, creates the changeset as draft." }
         issue_number: { type: integer, format: int32, minimum: 1, description: "For organization owners and admins, atomically link the new pull request to this issue in the same repository." }
+    ChangesetTarget:
+      type: object
+      required: [repository]
+      properties:
+        repository: { type: string, minLength: 1 }
+        base_branch: { type: string, minLength: 1 }
+        source_branch: { type: string, minLength: 1 }
+    ChangesetComparison:
+      type: object
+      required: [base_sha, head_sha, patch]
+      properties:
+        base_sha: { type: string }
+        head_sha: { type: string }
+        patch: { type: string }
+        commits: { type: array, items: { type: object } }
+        commits_truncated: { type: boolean }
     Revision:
       type: object
       required: [id, ref, commit_sha, created_at]
       properties:
+        targets:
+          type: array
+          items:
+            type: object
+            required: [repository, ref, base_sha, commit_sha]
+            properties:
+              repository: { type: string }
+              ref: { type: string }
+              base_sha: { type: string }
+              commit_sha: { type: string }
+              parent_sha: { type: string }
         id: { type: string }
         ref: { type: string }
         commit_sha: { type: string, pattern: "^[0-9a-f]{40,64}$" }
@@ -3287,6 +3341,15 @@ components:
       type: object
       required: [id, revision_id, actor, target_ref, commit_sha, created_at]
       properties:
+        targets:
+          type: array
+          items:
+            type: object
+            required: [repository, target_ref, merge_commit_sha]
+            properties:
+              repository: { type: string }
+              target_ref: { type: string }
+              merge_commit_sha: { type: string }
         id: { type: string }
         revision_id: { type: string }
         actor: { type: string }
@@ -3333,7 +3396,7 @@ components:
         pull_number: { type: integer, minimum: 1 }
         changeset:
           type: object
-          required: [id, created_by, repository, title, revisions, evaluations, evidence, reviews, audit]
+          required: [id, created_by, repository, title, targets, description, draft, revisions, evaluations, evidence, reviews, audit]
           properties:
             id: { type: string }
             created_by: { type: string }
@@ -3343,6 +3406,9 @@ components:
             closed: { type: boolean, default: false }
             closed_at: { type: string, format: date-time }
             closed_by: { type: string }
+            targets: { type: array, items: { $ref: "#/components/schemas/ChangesetTarget" } }
+            description: { type: string }
+            draft: { type: boolean }
             required_approvals: { type: integer, minimum: 1, default: 1 }
             revisions: { type: array, items: { $ref: "#/components/schemas/Revision" } }
             evaluations: { type: array, items: { $ref: "#/components/schemas/Evaluation" } }

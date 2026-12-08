@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/easyhaloo/agentforge/backend/api/internal/delivery"
 	"github.com/easyhaloo/agentforge/backend/api/internal/execution"
@@ -187,4 +188,62 @@ func TestRepositoryWorkflowTriggersAndRerun(t *testing.T) {
 	lockMust(t, err)
 	post(triggers, `{"kind":"schedule","version":1,"everySeconds":60}`, 403)
 	post(workflow+"/disable", `{"revision":5}`, 403)
+}
+
+func TestEachChangesetTargetCountsOnceAndTriggersItsOwnWorkflow(t *testing.T) {
+	ctx := t.Context()
+	store, h, _, _, _ := integrationFixture(t)
+	org := h.organizationID
+	const primary = "team/repo"
+	const secondary = "team/web"
+	_, err := store.RegisterRepository(ctx, delivery.RepositoryMetadata{OrganizationID: org, Slug: secondary, DefaultBranch: "main", CreatedBy: h.userID})
+	lockMust(t, err)
+	version, err := store.PipelineVersion(ctx, org, "p", 1)
+	lockMust(t, err)
+	now := time.Now().UTC()
+	c, err := delivery.NewChangeset("joint", primary, "Release", h.userID, now)
+	lockMust(t, err)
+	pins := []delivery.RevisionTarget{
+		{Repository: primary, Ref: "topic", CommitSHA: strings.Repeat("a", 40), BaseSHA: strings.Repeat("b", 40)},
+		{Repository: secondary, Ref: "topic", CommitSHA: strings.Repeat("c", 40), BaseSHA: strings.Repeat("d", 40)},
+	}
+	for _, pin := range pins {
+		workflow := "ci-" + strings.TrimPrefix(pin.Repository, "team/")
+		_, err := store.CreateRepositoryPipeline(ctx, org, workflow, h.userID, pin.Repository, &version.Definition)
+		lockMust(t, err)
+		_, err = store.ChangePipeline(ctx, org, workflow, h.userID, "publish", 1, nil)
+		lockMust(t, err)
+		_, err = store.EnableWorkflowTrigger(ctx, org, workflow, h.userID, "changeset_revision", "", 1, 0)
+		lockMust(t, err)
+		c.Targets = append(c.Targets, delivery.ChangesetTarget{Repository: pin.Repository, BaseBranch: "main", SourceBranch: "topic"})
+	}
+	lockMust(t, c.AddTargetRevision("r1", pins, h.userID, now))
+	stored, err := store.Create(ctx, org, c)
+	lockMust(t, err)
+	// Replaying aggregate history on a metadata update cannot enqueue duplicates.
+	c.Description = "new description"
+	_, err = store.Update(ctx, org, c, stored.Version)
+	lockMust(t, err)
+	activities, err := store.RepositoryActivities(ctx, org)
+	lockMust(t, err)
+	if len(activities) != 2 {
+		t.Fatalf("catalog activities: %+v", activities)
+	}
+	for _, a := range activities {
+		if a.ChangesetCount != 1 {
+			t.Fatalf("%s changeset count = %d, want 1", a.Slug, a.ChangesetCount)
+		}
+	}
+	for _, pin := range pins {
+		var count int
+		var head, base string
+		err := store.pool.QueryRow(ctx, `SELECT count(*), coalesce(min(e.source->>'sha'),''), coalesce(min(e.source->>'baseSha'),'')
+     FROM pipeline_trigger_events e JOIN pipeline_trigger_bindings b ON b.id=e.binding_id
+     WHERE b.organization_id=$1 AND b.repository=$2 AND e.source->>'repository'=$2 AND e.source->>'kind'='changeset_revision'
+       AND e.source->>'changesetId'='joint' AND e.source->>'revisionId'='r1'`, org, pin.Repository).Scan(&count, &head, &base)
+		lockMust(t, err)
+		if count != 1 || head != pin.CommitSHA || base != pin.BaseSHA {
+			t.Fatalf("%s: count %d, head %s, base %s; want one event for %+v", pin.Repository, count, head, base, pin)
+		}
+	}
 }

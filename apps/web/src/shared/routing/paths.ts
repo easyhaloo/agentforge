@@ -84,6 +84,10 @@ export function repositoryChangesetsPath(handle: string, repository: string, opt
 export const changesetTabs = ["overview", "revisions", "evaluation", "review", "files", "merge"] as const;
 export type ChangesetTab = typeof changesetTabs[number];
 
+export function changesetNewPath(handle: string): string {
+  return `${orgPath(handle, "changesets")}/new`;
+}
+
 /** The changeset detail page; the overview is the page itself, the other parts are a suffix. */
 export function changesetPath(handle: string, changesetID: string, tab: ChangesetTab = "overview"): string {
   const base = `${orgPath(handle, "changesets")}/${encodeURIComponent(changesetID)}`;

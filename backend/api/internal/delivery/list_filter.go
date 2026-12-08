@@ -101,7 +101,7 @@ func FilterAndPage(items []StoredChangeset, filter ListFilter, limit, offset int
 
 // matches reports whether c satisfies every non-empty field; query is already trimmed and lowered.
 func (f ListFilter) matches(c *Changeset, query string) bool {
-	if f.Repository != "" && c.Repository != f.Repository {
+	if f.Repository != "" && c.Repository != f.Repository && !slices.ContainsFunc(c.Targets, func(t ChangesetTarget) bool { return t.Repository == f.Repository }) {
 		return false
 	}
 	if f.Status != "" && c.Lifecycle() != f.Status {
@@ -124,7 +124,7 @@ func (f ListFilter) matches(c *Changeset, query string) bool {
 			return true
 		}
 	}
-	return false
+	return slices.ContainsFunc(c.Targets, func(t ChangesetTarget) bool { return strings.Contains(strings.ToLower(t.Repository), query) })
 }
 
 func (c *Changeset) reviewAssignedTo(revisionID ID, reviewer string) bool {

@@ -479,3 +479,58 @@ func TestPostgresBackedListRefusesMalformedTextWithA400(t *testing.T) {
 		t.Fatalf("well-formed get: status=%d body=%s, want 200", response.Code, response.Body.String())
 	}
 }
+
+func TestPostgresTargetListParityAcrossMembershipChanges(t *testing.T) {
+	ctx, store := listFilterOpenStore(t)
+	org := listFilterOrganization(t, ctx, store, "target-parity")
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	c, err := delivery.NewChangeset("cross", "primary", "Release", "author", now)
+	listFilterMust(t, err)
+	c.Draft, c.Description = true, "paired releases"
+	first := delivery.ChangesetTarget{Repository: "primary", BaseBranch: "main", SourceBranch: "topic"}
+	secondary := delivery.ChangesetTarget{Repository: "secondary", BaseBranch: "stable", SourceBranch: "backport"}
+	c.Targets = []delivery.ChangesetTarget{first, secondary}
+	const sha = "0123456789012345678901234567890123456789"
+	pin := func(t delivery.ChangesetTarget) delivery.RevisionTarget {
+		return delivery.RevisionTarget{Repository: t.Repository, Ref: t.SourceBranch, CommitSHA: sha, BaseSHA: sha}
+	}
+	listFilterMust(t, c.AddTargetRevision("v1", []delivery.RevisionTarget{pin(first), pin(secondary)}, "author", now))
+	cross, err := store.Create(ctx, org, c)
+	listFilterMust(t, err)
+	legacy, err := delivery.NewChangeset("legacy", "secondary", "Legacy", "author", now)
+	listFilterMust(t, err)
+	listFilterMust(t, legacy.CloseChangeset("author", now))
+	single, err := store.Create(ctx, org, legacy)
+	listFilterMust(t, err)
+	check := func() {
+		t.Helper()
+		stored, err := store.Get(ctx, org, c.ID)
+		listFilterMust(t, err)
+		got := stored.Changeset
+		if !slices.Equal(got.Targets, c.Targets) || c.Description != got.Description || c.Draft != got.Draft || len(c.Revisions) != len(got.Revisions) {
+			t.Fatalf("stored changeset=%+v", got)
+		}
+		for i, r := range c.Revisions {
+			if !slices.Equal(got.Revisions[i].Targets, r.Targets) {
+				t.Fatalf("stored revision=%+v, want %+v", got.Revisions[i], r)
+			}
+		}
+		for _, f := range []delivery.ListFilter{{Repository: "secondary"}, {Repository: "secondary", State: "closed"}, {Query: "SECONDARY"}, {Repository: "primary", Query: "SECONDARY"}} {
+			for _, offset := range []int{0, 1, 2} {
+				items, counts, err := store.List(ctx, org, f, 1, offset)
+				listFilterMust(t, err)
+				want, wantCounts := delivery.FilterAndPage([]delivery.StoredChangeset{cross, single}, f, 1, offset)
+				if counts != wantCounts || !slices.Equal(listFilterIDs(items), listFilterIDs(want)) {
+					t.Fatalf("filter=%+v offset=%d got %v %+v, want %v %+v", f, offset, listFilterIDs(items), counts, listFilterIDs(want), wantCounts)
+				}
+			}
+		}
+	}
+	check()
+	c.Draft = false
+	c.Targets = []delivery.ChangesetTarget{first}
+	listFilterMust(t, c.AddTargetRevision("v2", []delivery.RevisionTarget{pin(first)}, "author", now))
+	cross, err = store.Update(ctx, org, c, cross.Version)
+	listFilterMust(t, err)
+	check()
+}
